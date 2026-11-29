@@ -66,7 +66,11 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   by our own private parts, may change in any release, with its readers'
   exact version pins and the manifest of versions that work together; C3's
   "only add", C4 and A4 bind the public ones. §2 marks each seam.
-
+- An expired list and the adapter (plugin standard §11): when the list has
+  only expired, the adapter commit the host last approved keeps running,
+  with a warning. Nothing new is approved, and a cycle plugin is still
+  skipped. Unsigned and badly signed lists, lower serials and revocations
+  are handled as before.
 - Cycle plugins (plugin standard §2b): a blessed plugin of `kind:
   "cycle"` that the host loads into the agent of a cycle, so the agent
   gains a feature, under one term with every other plugin. It runs in the

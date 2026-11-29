@@ -665,10 +665,18 @@ first.
   branch without a reviewed pull request is never signed as blessed. A
   batch merge is signed only when every pull request in it was approved on
   its final head.
-- **An expired list skips blessed entries too.** A host that holds an
+- **An expired list skips blessed entries, except an adapter in use.** A host that holds an
   expired or unsigned list keeps no blessed entry running on its own: an
   adapter plugin's port fails as §2a says, a cycle plugin is skipped and
-  the cycle records it.
+  the cycle records it. There is one exception, for an adapter plugin
+  only. When the list the host holds has only expired, the adapter commit
+  the host last approved keeps running and the host warns, so a list that
+  cannot be refreshed does not stop the host. "Only expired" means that
+  the list's signature verifies and its serial is not lower than one the
+  host has accepted. An expired list approves nothing new: the exception
+  covers no other commit, no commit the host knows is revoked, and no
+  cycle plugin. It changes nothing for an unsigned or badly signed list, a
+  lower serial or a revocation.
 - **The audit and the signing are apart.** The audit jobs that run
   plugin code have no signing identity, no secrets and no network. The
   one job that signs runs no plugin code.
@@ -698,7 +706,10 @@ first.
 
 *Checked:* the audit pipeline's record for each entry, its SLSA provenance,
 and the host's refusal of a lower serial, an expired list or an unsigned
-one, shown by its tests. Its tests also show a blessed repository's commit
+one, shown by its tests. Its tests show that, with a list that has only
+expired, the adapter commit it last approved keeps running with a warning,
+no other commit is approved, a revoked commit does not run and a cycle
+plugin is skipped. Its tests also show a blessed repository's commit
 refused when it is not on the protected branch, when its manifest asks
 beyond its blessing, and when the repository is not the blessed id; the
 signing job's tests show a tree mismatch and an unreviewed push left
