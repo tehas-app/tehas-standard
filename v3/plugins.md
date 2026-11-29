@@ -624,23 +624,28 @@ first.
   only those may hold adapters or cycle plugins. Blessed code is trusted like the host's
   own, the truth of its answers included. It changes only at a host
   release (its default entry) or by an admin's pin, never by a newer
-  signed entry on its own, and its repository requires an approving
-  review of every change by the reviewing account (below): the signing job
-  checks that the merge of the commit it signs had an approving review by
-  exactly that account, on the head whose tree it signs, and signs nothing
-  without one.
-- **The reviewing account.** Each host names one reviewing account: a
-  person's own account of the repository owner's, to which no agent ever
-  holds a credential, held with a hardware key and never signed in where
-  agents run. The host keeps its account name and the code host's
-  immutable account id in a gate file of its repository. An approving
-  review counts for a blessing, for a release's default-entry file, and
-  for the other gate files only when it comes from that account; an
-  approval by any other account does not count, whatever its account type,
-  because a person's agents may sign in as that person.
+  signed entry on its own. Every change to its repository reaches the
+  protected default branch through a pull request (below).
+- **Where a blessing's trust rests.** A host either names a reviewing
+  account (below) or names none. With one, a blessed change needs that
+  account's approving review. With none, a blessing rests on whoever can
+  merge to the host's protected default branch and to the blessed
+  repository's, and the host's spec says so.
+- **The reviewing account, where a host names one.** A host MAY name one
+  reviewing account: a person's own account of the repository owner's, to
+  which no agent ever holds a credential, held with a hardware key and
+  never signed in where agents run. The host keeps its account name and
+  the code host's immutable account id in a gate file of its repository.
+  An approving review counts for a blessing, for a release's default-entry
+  file, and for the other gate files only when it comes from that account;
+  an approval by any other account does not count, whatever its account
+  type, because a person's agents may sign in as that person. The signing
+  job then checks that the merge of the commit it signs had an approving
+  review by exactly that account, on the head whose tree it signs, and
+  signs nothing without one.
 - **What a blessing names.** A blessing is the owner's own act, never
-  delegated, and it is kept where changing it needs a person's review (a
-  gate file of the host's repository). It names:
+  delegated, and it is kept in a gate file of the host's repository. It
+  names:
   - the repository by its code host's stable id, not only its name, so a
     renamed repository keeps its blessing and a new repository that takes
     an old name gets none;
@@ -650,21 +655,22 @@ first.
 - **The default-entry file is a gate file.** A release ships its default
   entries for blessed plugins in a file of the host's repository. A
   default entry lets a blessed commit run on every host of that release,
-  so it blesses a commit as the blessing itself does, and the file needs
-  the same review as the blessing: a gate file, with the reviewing
-  account's code-owner approval.
+  so it blesses a commit as the blessing itself does, and the file is a
+  gate file, under the same rules as the blessing (the reviewing
+  account's code-owner approval, where the host names one).
 - **Only commits of the protected branch.** A blessed commit is reachable
   from the repository's protected default branch and is in the signed list
   as blessed. A host refuses a pin to any other commit of a blessed
   repository, one reached through a fork or a branch included, rather than
   trusting it.
-- **The reviewed tree is the merged tree.** The signing job compares the
-  tree of the commit it signs with the tree of the head the person
-  approved, and signs nothing when they differ: a squash, a rebase or a
-  batch merge that brought in anything unreviewed. A commit pushed to the
-  branch without a reviewed pull request is never signed as blessed. A
-  batch merge is signed only when every pull request in it was approved on
-  its final head.
+- **The merged tree is the pull request's tree.** The signing job compares
+  the tree of the commit it signs with the tree of the final head of the
+  pull request that merged it (the head the reviewing account approved,
+  where the host names one), and signs nothing when they differ: a squash,
+  a rebase or a batch merge that brought in anything else. A commit pushed
+  to the branch without a pull request is never signed as blessed. A batch
+  merge is signed only when every pull request in it meets this on its
+  final head.
 - **An expired list skips blessed entries, except an adapter in use.** A host that holds an
   expired or unsigned list keeps no blessed entry running on its own: an
   adapter plugin's port fails as §2a says, a cycle plugin is skipped and
@@ -686,11 +692,12 @@ first.
   before any merge, blocks deletion and force-push, and names no bypass
   actor; the gate files (the blessing, the default-entry file, the signing
   identities, the reviewing account, the audit pipeline, the release
-  workflow and the checker of these very rules) need the reviewing
-  account's code-owner approval; and a check of these settings runs in the
-  host's CI, on every pull request and on a schedule, and fails closed:
-  protection found off, a bypass actor found, or a gate file without its
-  code owner fails the build rather than passes unnoticed.
+  workflow and the checker of these very rules) each have a code owner,
+  and need the reviewing account's code-owner approval where the host
+  names one; and a check of these settings runs in the host's CI, on every
+  pull request and on a schedule, and fails closed: protection found off,
+  a bypass actor found, a setting it cannot read, or a gate file without
+  its code owner fails the build rather than passes unnoticed.
 - **Provenance.** The audit pipeline's signed list and the host's engine
   release each carry SLSA v1.1 Build Level 2 provenance or better.
 - **Revocation.** A revoked commit is turned off at the next update, with
@@ -712,11 +719,11 @@ no other commit is approved, a revoked commit does not run and a cycle
 plugin is skipped. Its tests also show a blessed repository's commit
 refused when it is not on the protected branch, when its manifest asks
 beyond its blessing, and when the repository is not the blessed id; the
-signing job's tests show a tree mismatch and an unreviewed push left
-unsigned, and an approval by an account other than the reviewing account
-left unsigned. The settings check's own tests show it failing on a disabled
-ruleset, on a bypass actor, and on a gate file whose code-owner rule is
-off.
+signing job's tests show a tree mismatch and a push without a pull
+request left unsigned and, where a reviewing account is named, an approval
+by any other account left unsigned. The settings check's own tests show it
+failing on a disabled ruleset, on a bypass actor, on a setting it cannot
+read, and on a gate file with no code owner.
 
 *Patterns* ([patterns.md](patterns.md) §8): vet the artifact you run, defence in depth.
 
