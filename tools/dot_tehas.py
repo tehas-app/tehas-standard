@@ -69,6 +69,7 @@ MENTIONS = ("AGENTS.md", "docs/architecture.md", "docs/architecture-review.md",
 VERSION = re.compile(r"v[1-9][0-9]*(\.[1-9][0-9]*)?")
 KEY = re.compile(r"^\s*([A-Za-z0-9_-]+)\s*=")
 HEADER = re.compile(r"^\s*\[")
+TABLE = re.compile(r"^\s*(\[\[?)\s*([A-Za-z0-9_.-]+)\s*(\]\]?)\s*(#.*)?$")
 
 
 class Refused(Exception):
@@ -116,12 +117,14 @@ def source_of(path, version):
 
 
 def read(root, path):
-    with open(os.path.join(root, path), encoding="utf-8") as f:
+    with open(os.path.join(root, path), encoding="utf-8", newline="") as f:
         return f.read()
 
 
 def write(root, path, text):
     full = os.path.join(root, path)
+    if os.path.islink(full):
+        raise Refused(f"{path}: a symlink; a vendored file is the file itself")
     os.makedirs(os.path.dirname(full), exist_ok=True)
     with open(full, "wb") as f:
         f.write(text if isinstance(text, bytes) else text.encode("utf-8"))
@@ -130,10 +133,11 @@ def write(root, path, text):
 def blocks(text):
     """The text as [header line index or None, [lines]] blocks, one per table."""
     out, cur = [], [None, []]
-    for i, line in enumerate(text.split("\n")):
-        if HEADER.match(line):
+    for line in text.split("\n"):
+        m = TABLE.match(line)
+        if m or HEADER.match(line):
             out.append(cur)
-            cur = [line.strip(), []]
+            cur = [f"{m.group(1)}{m.group(2)}{m.group(3)}" if m else line.strip(), []]
         cur[1].append(line)
     out.append(cur)
     return out
@@ -161,7 +165,9 @@ def split(text, defs, where):
     definition differs."""
     doc = tomllib.loads(text)
     problems, taken = [], []
-    for c in doc.get("check", []):
+    for n, c in enumerate(doc.get("check", []), 1):
+        if not isinstance(c.get("id"), str):
+            raise Refused(f"{where}: check {n} has no id; fix the configuration first")
         d = defs.get(c.get("id"))
         if d is None:
             continue
@@ -181,7 +187,10 @@ def split(text, defs, where):
                 lines = [lines[0]] + without_keys(lines[1:], DEFINED)
         out += lines
     result = "\n".join(out)
-    after = {c["id"]: c for c in tomllib.loads(result).get("check", [])}
+    try:
+        after = {c.get("id"): c for c in tomllib.loads(result).get("check", [])}
+    except tomllib.TOMLDecodeError as e:
+        raise Refused(f"{where}: taking the library's keys out left text that is not TOML ({e}); split it by hand")
     for c in doc.get("check", []):
         want = {k: v for k, v in c.items() if not (c["id"] in taken and k in DEFINED)}
         if after.get(c["id"]) != want:
@@ -210,6 +219,12 @@ def pointer_text(text, version, profiles, sums):
            "profiles = [" + ", ".join(f'"{p}"' for p in profiles) + "]", "", "[sha256]"]
     pin += [f'"{p}" = "{sums[p]}"' for p in sorted(sums)]
     return body + "\n" + "\n".join(pin) + "\n"
+
+
+def comment_mentions(text):
+    """mentions() in TOML comment lines only, so no value of a check changes
+    after the read-back."""
+    return "\n".join(mentions(l) if l.lstrip().startswith("#") else l for l in text.split("\n"))
 
 
 def mentions(text):
@@ -241,6 +256,9 @@ def defs_of(standard, version, profiles):
     for p in profiles:
         data = standard.read(f"{version}/checks/{p}.toml")
         for c in tomllib.loads(data.decode("utf-8")).get("check", []):
+            if c["id"] in out:
+                raise Refused(f"{version}/checks/{p}.toml: check {c['id']} is defined by "
+                              f"{version}/checks/{out[c['id']]['profile']}.toml too")
             out[c["id"]] = dict(c, profile=p)
     return out
 
@@ -268,10 +286,10 @@ def migrate(root, version, standard):
     os.makedirs(os.path.join(root, DOT), exist_ok=True)
     git("mv", POINTER, f"{DOT}/{POINTER}", cwd=root)
     git("mv", CONFIG, f"{DOT}/{CONFIG}", cwd=root)
-    write(root, f"{DOT}/{CONFIG}", mentions(config))
+    write(root, f"{DOT}/{CONFIG}", comment_mentions(config))
     for path, data in vendored.items():
         write(root, path, data)
-    write(root, f"{DOT}/{POINTER}", pointer_text(mentions(pointer), version, used,
+    write(root, f"{DOT}/{POINTER}", pointer_text(comment_mentions(pointer), version, used,
                                                  {p: sha(d) for p, d in vendored.items()}))
     changed = [f"{DOT}/{POINTER}", f"{DOT}/{CONFIG}", *sorted(vendored)]
     for path in sorted(files):

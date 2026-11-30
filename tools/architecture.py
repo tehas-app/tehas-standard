@@ -145,9 +145,9 @@ Where the files are. tehas's own metadata lives in `.tehas/`: the
 pointer is `.tehas/tehas.toml` and the checks `.tehas/architecture.toml`.
 Each is read there when it is there, else at the root (`tehas.toml`,
 `architecture.toml`), as before; a head that keeps both copies of one is
-refused. Without `--config`, the base's configuration is found the same
-way in the base, so the pull request that moves the files is compared
-with the base's root files.
+refused. Without `--config`, or with `--config` naming either of the two
+paths, the base's configuration is found the same way in the base, so the
+pull request that moves the files is compared with the base's root files.
 
 The check libraries (from v2.1). tehas-standard writes the definitions of
 the checks it shares, one library per language profile
@@ -166,9 +166,13 @@ The pin, in the pointer: `[checks] profiles` names the libraries the
 repository uses, and `[sha256]` maps each vendored file (each library
 named, and the scripts the repository copies from the standard, this one
 among them) to its sha256. Each must be tracked, a regular file, and
-match its hash, and each library named must be listed; otherwise the run
-stops. The base's checks are read with the base's libraries, so a new
-library version that changes a pattern is a changed scope, with its why.
+match its hash as git holds it (the index blob, unchanged in the work
+tree), each library named must be listed, and each must be used by a
+check; otherwise the run stops. The base's checks are read with the base's
+own libraries, held to the base's own pin, so a new library version that
+changes a pattern is a changed scope, with its why. A library the base
+names that is missing, off its pin or unreadable stops the run; the head's
+are never read in its place.
 Both tables are v2.1's: a pointer below v2.1 that holds one is refused.
 Nothing is fetched: taking a version is copying its files and their
 hashes, in a pull request.
@@ -1105,13 +1109,18 @@ class Commit:
 
 
 def run(root, config_path, base, summary, notes=(), level=ENFORCED, platform=None,
-        defs=None, base_config=None, base_defs=None):
+        defs=None, base_config=None, base_defs=None, profiles=(), pin_name=STANDARD_FILE):
     """The checks of `config_path` at `level`, the standard they run at,
     merged with the libraries' `defs`. The base's are `base_config` (the
     same path when not given) with `base_defs` (the head's when None)."""
     with open(os.path.join(root, config_path), encoding="utf-8") as f:
         text = f.read()
     doc = parse(text, config_path, level, defs)
+    used = {defs[c["id"]][1] for c in doc.get("check", []) if defs and c["id"] in defs}
+    for p in profiles:
+        if f"{LIBRARY_DIR}/{p}.toml" not in used:
+            raise ConfigError(f"{pin_name}: [checks] profiles names {p}, and no check uses it; "
+                              f"vendor and pin only the libraries the repository uses")
     files = tracked(root)
     read = reader(root)
     failures, rows, notes = [], [], list(notes)
@@ -1405,18 +1414,26 @@ def config_name(tree, history=False):
     return dotted if here else CONFIG_FILE
 
 
-def file_bytes(root, path):
-    """The bytes of the tracked regular file `path` under `root`, never through
-    a symlink (at the path or on the way to it), or ConfigError."""
+def pinned_bytes(root, path):
+    """The bytes of the tracked regular file `path` as git holds it (its
+    index blob, so line-ending conversion in the work tree does not change
+    it), or ConfigError: not tracked, a symlink or under one, or changed in
+    the work tree."""
     parts = path.split("/")
-    for i in range(1, len(parts) + 1):
+    for i in range(1, len(parts)):
         if os.path.islink(os.path.join(root, *parts[:i])):
-            raise ConfigError(f"{path}: a symlink, or under one; a vendored file is the file itself")
-    full = os.path.join(root, path)
-    if not os.path.isfile(full):
-        raise ConfigError(f"{path}: pinned in [sha256], and there is no such file")
-    with open(full, "rb") as f:
-        return f.read()
+            raise ConfigError(f"{path}: under a symlink; a vendored file is the file itself")
+    entry = git("ls-files", "-s", "-z", "--", path, cwd=root).split("\0")[0].split()
+    if len(entry) < 2:
+        raise ConfigError(f"{path}: pinned in [sha256], and not tracked; commit the vendored file")
+    if entry[0] == "120000":
+        raise ConfigError(f"{path}: a symlink; a vendored file is the file itself")
+    if entry[0] not in ("100644", "100755"):
+        raise ConfigError(f"{path}: not a regular file (mode {entry[0]})")
+    if subprocess.run(["git", "diff", "--quiet", "--", path], cwd=root).returncode != 0:
+        raise ConfigError(f"{path}: changed in the work tree; a vendored file is never edited. "
+                          f"Take it from the standard's tag again")
+    return git_bytes("cat-file", "blob", entry[1], cwd=root)
 
 
 def safe_path(path):
@@ -1460,11 +1477,8 @@ def pin_of(doc, name, found):
 
 def verify_pin(root, sums, name):
     """Each pinned file is tracked, the file itself, and has its sha256."""
-    files = set(tracked(root))
     for path in sorted(sums):
-        if path not in files:
-            raise ConfigError(f"{path}: pinned in {name} [sha256], and not tracked; commit the vendored file")
-        got = hashlib.sha256(file_bytes(root, path)).hexdigest()
+        got = hashlib.sha256(pinned_bytes(root, path)).hexdigest()
         if got != sums[path]:
             raise ConfigError(f"{path}: sha256 {got}, and {name} [sha256] pins {sums[path]}; the vendored copy "
                               f"is changed. Copy the file byte for byte from the standard's tag, or take a new "
@@ -1511,19 +1525,34 @@ def library(text, where, profile):
 
 
 def libraries_at_base(base):
-    """(the base's library checks, notes): its pointer's profiles read from
-    its own vendored libraries, so a library that changes a pattern is a
-    changed scope. When the base's pin cannot be read, None: its checks are
-    then read with the head's libraries, and the summary says so."""
+    """The base's library checks, read from the base's own vendored files and
+    held to the base's own pin, so a library that changes a pattern is a
+    changed scope. They are never borrowed from the head: a library the base
+    names that is missing, changed against its pin or not readable stops the
+    run, naming the file. A base whose pointer cannot be read at all lends
+    nothing: its checks are read with no library, and checks that need one
+    cannot be read either."""
     try:
         _, doc = pointer_doc(base, history=True)
-        checks = (doc or {}).get("checks", {})
-        profiles = checks.get("profiles", []) if isinstance(checks, dict) else []
-        if not (isinstance(profiles, list) and all(isinstance(p, str) and PROFILE.fullmatch(p) for p in profiles)):
-            raise ConfigError("[checks] profiles is not a list of names")
-        return libraries(base, profiles), []
-    except ConfigError as e:
-        return None, [f"The base's check libraries cannot be read ({e}); its checks are read with this head's."]
+    except Unreadable:
+        return {}
+    name = base.where(located(base, STANDARD_FILE, history=True)[0])
+    doc = doc or {}
+    checks, sums = doc.get("checks", {}), doc.get("sha256", {})
+    profiles = checks.get("profiles", []) if isinstance(checks, dict) else None
+    if not (isinstance(profiles, list) and all(isinstance(p, str) and PROFILE.fullmatch(p) for p in profiles)):
+        raise ConfigError(f"{name}: [checks] profiles is not a list of names; the base's checks cannot be read")
+    sums = sums if isinstance(sums, dict) else {}
+    for p in profiles:
+        path = f"{LIBRARY_DIR}/{p}.toml"
+        if base.read(path) is None:
+            raise ConfigError(f"{base.where(path)}: the base names the library {p}, and it is not there; "
+                              f"the base's checks cannot be read")
+        got = hashlib.sha256(git_bytes("show", f"{base.ref}:./{path}", cwd=base.root)).hexdigest()
+        if got != sums.get(path):
+            raise ConfigError(f"{base.where(path)}: sha256 {got}, and the base's pin says {sums.get(path)}; "
+                              f"the base's checks cannot be read with a library its pin does not hold")
+    return libraries(base, profiles)
 
 
 def libraries(tree, profiles):
@@ -1757,22 +1786,27 @@ def main(argv=None):
         name = located(head, STANDARD_FILE)[0]
         profiles, sums = pin_of(doc, name, found)
         verify_pin(a.root, sums, name)
-        config = a.config or config_name(head)
+        named = (CONFIG_FILE, f"{DOT}/{CONFIG_FILE}")
+        by_name = a.config is None or a.config in named
+        config = config_name(head) if by_name else a.config
+        if a.config is not None and by_name and a.config != config:
+            raise ConfigError(f"--config {a.config}: this repository's checks are {config}")
         notes, base_config, base_defs = [], None, None
         if a.base:
             verify_base(a.root, a.base)
             base = Commit(a.root, a.base)
             notes = no_downgrade(base, found, platform)
-            base_config = a.config or config_name(base, history=True)
-            base_defs, said = libraries_at_base(base)
-            notes += said
+            # a known name is found in the base the same way, so the pull
+            # request that moves the file is still compared with its base
+            base_config = config_name(base, history=True) if by_name else a.config
+            base_defs = libraries_at_base(base)
         enforced = found is not None and rank(found) >= rank(ENFORCED)
         if not enforced and not a.force:
             return skipped(found, a.summary, notes)
         defs = libraries(head, profiles)
         # --force below v2 runs v2's checks, and only those
         return run(a.root, config, a.base, a.summary, notes, found if enforced else ENFORCED, platform,
-                   defs, base_config, base_defs)
+                   defs, base_config, base_defs, profiles, name)
     except (ConfigError, OSError) as e:
         print(f"architecture: {e}", file=sys.stderr)
         return 2

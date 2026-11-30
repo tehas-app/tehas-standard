@@ -311,5 +311,70 @@ class Sync(unittest.TestCase):
         self.assertEqual(code, 0, out)
 
 
+class Review(unittest.TestCase):
+    """The review of #46: the read-back, ids, line endings, the config's
+    values after the read-back."""
+
+    def test_a_split_the_text_edit_cannot_make_is_refused(self):
+        multi = "pattern = \'\'\'/api/\nx = 1\'\'\'"
+        s = standard()
+        s.write("v2.1/checks/rust.toml", LIBRARY.format(pattern="/api/").replace("pattern = '/api/'", multi))
+        s.commit("v2.1x")
+        r = repository()
+        r.write("architecture.toml", CONFIG.format(pattern="/api/").replace("pattern = '/api/'", multi))
+        r.commit()
+        before = r.tree()
+        code, out = run("migrate", "--version", "v2.1", "--root", r.root, "--from", s.root, "--ref", "refs/tags/v2.1x", "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("split it by hand", out)
+        self.assertEqual(r.tree(), before)
+
+    def test_a_check_with_no_id_is_refused_without_a_traceback(self):
+        s, r = standard(), repository()
+        r.write("architecture.toml", CONFIG.format(pattern="/api/").replace('id = "own"\n', ""))
+        r.commit()
+        code, out = migrate(r, s)
+        self.assertEqual(code, 2, out)
+        self.assertIn("check 2 has no id", out)
+
+    def test_values_that_name_the_old_path_are_not_rewritten(self):
+        s, r = standard(), repository()
+        r.write("architecture.toml", CONFIG.format(pattern="/api/").replace(
+            'why = "the page\'s handler"', 'why = "architecture.toml is counted"'))
+        r.commit()
+        code, out = migrate(r, s)
+        self.assertEqual(code, 0, out)
+        text = r.read(".tehas/architecture.toml").decode()
+        self.assertIn('why = "architecture.toml is counted"', text)
+
+    def test_crlf_in_a_rewritten_file_is_kept(self):
+        s, r = standard(), repository()
+        r.write("AGENTS.md", AGENTS.replace("\n", "\r\n"))
+        r.commit()
+        migrate(r, s)
+        data = r.read("AGENTS.md")
+        self.assertIn(b"tehas-standard v2.1 (`.tehas/tehas.toml`):\r\n", data)
+        self.assertEqual(data.count(b"\n"), data.count(b"\r\n"))
+
+    def test_one_id_in_two_libraries_is_refused(self):
+        s = standard()
+        s.write("v2.1/checks/ts.toml", LIBRARY.format(pattern="/api/").replace('profile = "rust"', 'profile = "ts"'))
+        s.commit("v2.1y")
+        r = repository()
+        code, out = run("migrate", "--version", "v2.1", "--root", r.root, "--from", s.root, "--ref", "refs/tags/v2.1y", "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("check routes is defined by v2.1/checks/rust.toml too", out)
+
+    def test_sync_refuses_a_pinned_symlink(self):
+        s, r = standard(), repository()
+        migrate(r, s)
+        r.commit()
+        os.remove(os.path.join(r.root, "scripts/architecture_test.py"))
+        os.symlink("architecture.py", os.path.join(r.root, "scripts/architecture_test.py"))
+        code, out = run("sync", "--version", "v2.1", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("scripts/architecture_test.py: a symlink", out)
+
+
 if __name__ == "__main__":
     unittest.main()

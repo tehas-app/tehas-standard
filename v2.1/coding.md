@@ -173,8 +173,9 @@ keeps only what the language and its ecosystem expect.
 The script reads each file in `.tehas/` when it is there, and else at the
 root (`tehas.toml`, `architecture.toml`), so a repository moves its files
 in one pull request of its own. A repository never keeps both copies of one
-file; the script refuses that. With `--base`, the pull request that moves
-the files is compared with the base's root files. A later version drops the
+file; the script refuses that, also when `--config` names either path.
+With `--base`, the pull request that moves the files is compared with the
+base's root files. A later version drops the
 root fallback.
 
 The pointer names the standard in its `[standard]` table, by its full URL
@@ -242,15 +243,18 @@ profiles = ["rust"]
 ```
 
 - `[checks] profiles` names the libraries the repository uses, and only
-  those.
-- `[sha256]` maps each vendored file to its sha256: every library named,
-  and every script the repository copies from the standard's `tools/` and
-  runs (in CI or in its own verify script). A repository vendors only what
-  it runs. Its own scripts are not listed.
+  those: the script refuses a profile that no check uses.
+- `[sha256]` maps each vendored file to its sha256: every library named
+  (the script refuses one with no hash), and every script the repository
+  copies from the standard's `tools/` and runs, in CI or in its own verify
+  script. A repository vendors only what it runs. Its own scripts are not
+  listed. That each script it runs is listed is checked in review.
 - The script refuses a run when a pinned file is not tracked, is a
-  symlink, or differs from its hash, and when a library named has no hash.
-  It fetches nothing: CI stays offline.
+  symlink, is changed in the work tree, or differs from its hash. It
+  hashes the file as git holds it, so line-ending conversion on checkout
+  does not change the hash. It fetches nothing: CI stays offline.
 - Both tables are v2.1's: a pointer below `v2.1` that holds one is refused.
+  A pointer at `v2.1` that vendors nothing may leave both out.
 - Every repository of the tehas system pins the same version at a time, so
   the same code is counted the same way everywhere.
 
@@ -258,16 +262,20 @@ profiles = ["rust"]
 
 Taking a version is one pull request, made by the standard's
 `tools/dot_tehas.py sync --version <tag>` in the repository. It fetches
-tehas-standard at that tag with the repository's own `git fetch` of the
-public standard, copies the pinned files byte for byte, rewrites the
-version and the hashes in the pointer, and runs the architecture script.
+tehas-standard at that tag (one shallow `git fetch` of the public
+standard into a temporary repository, with no token), copies the pinned
+files byte for byte, rewrites the version and the hashes in the pointer,
+and runs the architecture script.
 
 **The upgrade rule.** A version that changes a library's pattern says in
 its changelog entry which checks' counts move. The repository that takes
 it re-measures, and sets each moved `max` to the measured count with a
-`why` naming the version. With `--base`, the base's checks are read with
-the base's libraries, so a changed pattern is a changed scope and needs
-that `why`.
+`why` naming the version; that the `why` names it is checked in review.
+With `--base`, the base's checks are read with the base's own libraries,
+held to the base's own pin, so a changed pattern is a changed scope and
+needs a new `why`. A library the base names that is missing, differs from
+the base's pin or cannot be read stops the run: the head's libraries are
+never read in its place.
 
 A repository moves to `.tehas/` with `tools/dot_tehas.py migrate`. It
 moves the two files with `git mv`, takes the library's definitions out of
