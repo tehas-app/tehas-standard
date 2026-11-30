@@ -1,5 +1,33 @@
 # Changelog
 
+## v2.1 (draft)
+
+- tehas's own metadata moves to `.tehas/` (v2.1/coding.md §4.1): the
+  pointer `.tehas/tehas.toml` and the checks `.tehas/architecture.toml`.
+  The script reads each there, else at the root, and refuses both copies
+  at once. With `--base`, the move is compared with the base's root files.
+- The check libraries (§4.2): tehas-standard defines the checks it
+  shares, one library per language profile, and each repository keeps
+  their scope and counts in a check of the same id. The script merges them
+  by id, and refuses a repository check that redefines a library key.
+  [v2.1/checks/rust.toml](v2.1/checks/rust.toml) holds `github-rest`,
+  `gh-argv`, `raw-statuses`, `docker-argv` and `systemd-calls`. A
+  repository at v2 that takes them keeps every count. Tests and the rules
+  for tests stay in each repository.
+- The pin (§4.3): `[checks] profiles` and `[sha256]` in the pointer. Each
+  vendored library and script is tracked, the file itself, and has its
+  sha256, or the run stops. A repository vendors only what it runs. CI
+  fetches nothing.
+- Taking a version (§4.4): `tools/dot_tehas.py sync --version <tag>`,
+  and `tools/dot_tehas.py migrate` for the move. Both are deterministic. A
+  version that changes a library pattern names the counts that move, and
+  the repository re-measures. With `--base`, the base's checks are read
+  with the base's libraries.
+- Counts that move in this version: none.
+- Later, not in v2.1: `untyped-signatures` and `untyped-fields` as the
+  script's built-in standards, and `git-argv` as one definition, under the
+  upgrade rule (tehas-app/tehas-standard#45).
+
 ## v3 (draft)
 
 - Cycle plugins (plugin standard §2b): a blessed plugin of `kind:

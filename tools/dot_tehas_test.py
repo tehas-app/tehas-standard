@@ -1,0 +1,380 @@
+#!/usr/bin/env python3
+# Copyright 2026 Jani Tarvainen
+# SPDX-License-Identifier: Apache-2.0
+"""Tests of tools/dot_tehas.py, on throwaway git repositories: a standard
+and a repository that follows it. No network. Run:
+python3 -I -m unittest discover -s tools -p '*_test.py'"""
+
+import hashlib
+import io
+import os
+import subprocess
+import sys
+import tempfile
+import tomllib
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+
+sys.dont_write_bytecode = True
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import dot_tehas  # noqa: E402
+
+URL = dot_tehas.STANDARD_URL
+
+LIBRARY = '''version = 1
+profile = "rust"
+
+[[check]]
+id = "routes"
+rule = "R1"
+what = "routes are written only in the adapter"
+pattern = '{pattern}'
+comment = "//"
+'''
+
+CONFIG = '''# The checks.
+
+version = 1
+
+[[check]]
+id = "routes"
+rule = "R1"
+what = "routes only in the adapter, as this repository said it"
+# the API's prefix
+pattern = '{pattern}'
+files = ["src/**/*.rs"]
+allowed = ["src/adapter.rs"]
+comment = "//"
+max = 1
+why = "the page, until step 4"
+
+[[check]]
+id = "own"
+rule = "R4"
+what = "no Value in a signature"
+pattern = '\\bValue\\b'
+files = ["src/**/*.rs"]
+max = 1
+why = "the page's handler"
+'''
+
+WORKFLOW = '''name: architecture
+on: pull_request
+jobs:
+  architecture:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python3 -I scripts/architecture_test.py
+      - run: python3 -I scripts/architecture.py --config architecture.toml
+'''
+
+AGENTS = '''# Agents
+
+This repository follows tehas-standard v2 (`tehas.toml`):
+https://github.com/tehas-app/tehas-standard/tree/v2/v2
+
+The counts are in `architecture.toml`; see also tehas-standard v2 below.
+'''
+
+
+def sh(*args, cwd):
+    subprocess.run(args, cwd=cwd, check=True, capture_output=True)
+
+
+class Git:
+    def __init__(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        unittest.addModuleCleanup(self.tmp.cleanup)
+        self.root = self.tmp.name
+        sh("git", "init", "-q", "-b", "main", cwd=self.root)
+        sh("git", "config", "user.email", "test@example.invalid", cwd=self.root)
+        sh("git", "config", "user.name", "test", cwd=self.root)
+
+    def write(self, path, data):
+        full = os.path.join(self.root, path)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "wb") as f:
+            f.write(data if isinstance(data, bytes) else data.encode())
+        sh("git", "add", path, cwd=self.root)
+
+    def read(self, path):
+        with open(os.path.join(self.root, path), "rb") as f:
+            return f.read()
+
+    def exists(self, path):
+        return os.path.exists(os.path.join(self.root, path))
+
+    def commit(self, tag=None):
+        sh("git", "commit", "-q", "-m", "x", cwd=self.root)
+        if tag:
+            sh("git", "tag", tag, cwd=self.root)
+
+    def tree(self):
+        return subprocess.run(["git", "write-tree"], cwd=self.root, capture_output=True, text=True).stdout.strip()
+
+
+def real(name):
+    with open(os.path.join(HERE, name), "rb") as f:
+        return f.read()
+
+
+def standard(pattern="/api/", tag="v2.1"):
+    s = Git()
+    s.write("v2.1/coding.md", "# Coding standard v2.1\n")
+    s.write("v2.1/checks/rust.toml", LIBRARY.format(pattern=pattern))
+    for name in ("architecture.py", "architecture_test.py", "api_changes.py", "api_changes_test.py"):
+        s.write(f"tools/{name}", real(name))
+    s.commit(tag)
+    return s
+
+
+def repository(pattern="/api/", extra=None):
+    r = Git()
+    r.write("tehas.toml", f'# The pointer.\n[standard]\nurl = "{URL}"\nversion = "v2"\n\n[platform]\nrust = "1.x"\n')
+    r.write("architecture.toml", CONFIG.format(pattern=pattern))
+    r.write("scripts/architecture.py", real("architecture.py"))
+    r.write("scripts/architecture_test.py", b"# the repository's old copy\n")
+    r.write("scripts/api_changes.py", b"# copied, but not run here\n")
+    r.write(".github/workflows/architecture.yml", WORKFLOW)
+    r.write("AGENTS.md", AGENTS)
+    r.write("CHANGELOG.md", "- architecture.toml gained a check\n")
+    r.write("src/adapter.rs", 'fn get() { call("/api/a") }\n')
+    r.write("src/web.rs", 'fn page(v: Value) {\n  call("/api/c")\n}\n')
+    for path, text in (extra or {}).items():
+        r.write(path, text)
+    r.commit()
+    return r
+
+
+def run(*args):
+    out, err = io.StringIO(), io.StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        code = dot_tehas.main(list(args))
+    return code, out.getvalue() + err.getvalue()
+
+
+def migrate(r, s, *more):
+    return run("migrate", "--version", "v2.1", "--root", r.root, "--from", s.root, "--no-run", *more)
+
+
+def architecture(r):
+    p = subprocess.run([sys.executable, "-I", "scripts/architecture.py", "--force"], cwd=r.root,
+                       capture_output=True, text=True)
+    return p.returncode, p.stdout + p.stderr
+
+
+class Migrate(unittest.TestCase):
+    def test_it_moves_splits_pins_vendors_and_rewrites(self):
+        s, r = standard(), repository()
+        code, out = migrate(r, s)
+        self.assertEqual(code, 0, out)
+        self.assertFalse(r.exists("tehas.toml") or r.exists("architecture.toml"))
+        config = tomllib.loads(r.read(".tehas/architecture.toml").decode())
+        routes, own = config["check"]
+        self.assertEqual(sorted(routes), ["allowed", "files", "id", "max", "why"])
+        self.assertIn("pattern", own)
+        self.assertIn(b"# The checks.", r.read(".tehas/architecture.toml"))
+        self.assertEqual(r.read(".tehas/checks/rust.toml"), s.read("v2.1/checks/rust.toml"))
+        self.assertEqual(r.read("scripts/architecture_test.py"), real("architecture_test.py"))
+        pointer = tomllib.loads(r.read(".tehas/tehas.toml").decode())
+        self.assertEqual(pointer["standard"]["version"], "v2.1")
+        self.assertEqual(pointer["platform"], {"rust": "1.x"})
+        self.assertEqual(pointer["checks"]["profiles"], ["rust"])
+        self.assertEqual(pointer["sha256"], {
+            p: hashlib.sha256(r.read(p)).hexdigest()
+            for p in (".tehas/checks/rust.toml", "scripts/architecture.py", "scripts/architecture_test.py")})
+        agents = r.read("AGENTS.md").decode()
+        self.assertIn("tehas-standard v2.1 (`.tehas/tehas.toml`)", agents)
+        self.assertIn("tree/v2.1/v2.1", agents)
+        self.assertIn("in `.tehas/architecture.toml`; see also tehas-standard v2 below", agents)
+        self.assertIn("--config .tehas/architecture.toml", r.read(".github/workflows/architecture.yml").decode())
+        code, out = architecture(r)
+        self.assertEqual(code, 0, out)
+        self.assertIn("| `routes` | R1 |  | 1 | 1 | holds |", out)
+
+    def test_the_move_keeps_history_and_stages_everything(self):
+        s, r = standard(), repository()
+        migrate(r, s)
+        status = subprocess.run(["git", "status", "--porcelain"], cwd=r.root, capture_output=True, text=True).stdout
+        self.assertIn("R  architecture.toml -> .tehas/architecture.toml", status)
+        self.assertNotIn("??", status)
+        self.assertNotRegex(status, r"(?m)^.M")
+
+    def test_scripts_the_repository_does_not_run_and_other_files_stay(self):
+        s, r = standard(), repository()
+        migrate(r, s)
+        self.assertEqual(r.read("scripts/api_changes.py"), b"# copied, but not run here\n")
+        self.assertNotIn("api_changes", r.read(".tehas/tehas.toml").decode())
+        self.assertEqual(r.read("CHANGELOG.md"), b"- architecture.toml gained a check\n")
+
+    def test_the_output_is_deterministic(self):
+        s = standard()
+        a, b = repository(), repository()
+        migrate(a, s)
+        migrate(b, s)
+        self.assertEqual(a.tree(), b.tree())
+
+    def test_a_library_id_with_another_definition_stops_the_run_and_writes_nothing(self):
+        s, r = standard(), repository(pattern="/v1/")
+        before = r.tree()
+        code, out = migrate(r, s)
+        self.assertEqual(code, 2, out)
+        self.assertIn("check routes: the library defines it, and pattern differ", out)
+        self.assertEqual(r.tree(), before)
+        self.assertTrue(r.exists("architecture.toml"))
+
+    def test_a_repository_that_uses_no_library_vendors_none(self):
+        s = standard()
+        r = repository()
+        r.write("architecture.toml", CONFIG.format(pattern="/api/").replace('id = "routes"', 'id = "mine"'))
+        r.commit()
+        code, out = migrate(r, s)
+        self.assertEqual(code, 0, out)
+        self.assertFalse(r.exists(".tehas/checks/rust.toml"))
+        pointer = tomllib.loads(r.read(".tehas/tehas.toml").decode())
+        self.assertEqual(pointer["checks"]["profiles"], [])
+        self.assertEqual(sorted(pointer["sha256"]), ["scripts/architecture.py", "scripts/architecture_test.py"])
+        code, out = architecture(r)
+        self.assertEqual(code, 0, out)
+
+    def test_a_moved_repository_is_refused(self):
+        s, r = standard(), repository()
+        migrate(r, s)
+        r.commit()
+        code, out = migrate(r, s)
+        self.assertEqual(code, 2, out)
+        self.assertIn(".tehas/tehas.toml is here already; take a version with `sync`", out)
+
+    def test_a_ref_that_is_not_there_is_refused(self):
+        s, r = standard(), repository()
+        code, out = run("migrate", "--version", "v2.2", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("git fetch", out)
+
+    def test_a_version_the_standard_lacks_is_refused(self):
+        s, r = standard(tag="v2.2"), repository()
+        code, out = run("migrate", "--version", "v2.2", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("has no v2.2/", out)
+
+
+class Sync(unittest.TestCase):
+    def moved(self):
+        s, r = standard(), repository()
+        migrate(r, s)
+        r.commit()
+        return s, r
+
+    def test_it_copies_the_pinned_files_and_rewrites_version_and_hashes(self):
+        s, r = self.moved()
+        s.write("v2.2/coding.md", "# Coding standard v2.2\n")
+        s.write("v2.2/checks/rust.toml", LIBRARY.format(pattern="/api/|Value"))
+        s.commit("v2.2")
+        code, out = run("sync", "--version", "v2.2", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(r.read(".tehas/checks/rust.toml"), s.read("v2.2/checks/rust.toml"))
+        pointer = tomllib.loads(r.read(".tehas/tehas.toml").decode())
+        self.assertEqual(pointer["standard"]["version"], "v2.2")
+        self.assertEqual(pointer["sha256"][".tehas/checks/rust.toml"],
+                         hashlib.sha256(s.read("v2.2/checks/rust.toml")).hexdigest())
+        self.assertEqual(r.read(".tehas/tehas.toml").decode().count("[checks]"), 1)
+        # the wider pattern moves the count: the upgrade rule's re-measure
+        code, out = architecture(r)
+        self.assertEqual(code, 1, out)
+        self.assertIn("routes (R1): 2 places, 1 allowed", out)
+
+    def test_sync_to_the_same_version_changes_nothing(self):
+        s, r = self.moved()
+        before = r.tree()
+        code, out = run("sync", "--version", "v2.1", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(r.tree(), before)
+
+    def test_a_pin_this_tool_does_not_vendor_is_refused(self):
+        s, r = self.moved()
+        text = r.read(".tehas/tehas.toml").decode() + '"scripts/verify.sh" = "' + "0" * 64 + '"\n'
+        r.write(".tehas/tehas.toml", text)
+        code, out = run("sync", "--version", "v2.1", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("scripts/verify.sh: pinned, and not a file this tool vendors", out)
+
+    def test_an_unmoved_repository_is_refused(self):
+        s, r = standard(), repository()
+        code, out = run("sync", "--version", "v2.1", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("move the repository with `migrate` first", out)
+
+    def test_the_run_ends_with_the_architecture_scripts_code(self):
+        s, r = self.moved()
+        code, out = run("sync", "--version", "v2.1", "--root", r.root, "--from", s.root)
+        self.assertEqual(code, 0, out)
+
+
+class Review(unittest.TestCase):
+    """The review of #46: the read-back, ids, line endings, the config's
+    values after the read-back."""
+
+    def test_a_split_the_text_edit_cannot_make_is_refused(self):
+        multi = "pattern = \'\'\'/api/\nx = 1\'\'\'"
+        s = standard()
+        s.write("v2.1/checks/rust.toml", LIBRARY.format(pattern="/api/").replace("pattern = '/api/'", multi))
+        s.commit("v2.1x")
+        r = repository()
+        r.write("architecture.toml", CONFIG.format(pattern="/api/").replace("pattern = '/api/'", multi))
+        r.commit()
+        before = r.tree()
+        code, out = run("migrate", "--version", "v2.1", "--root", r.root, "--from", s.root, "--ref", "refs/tags/v2.1x", "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("split it by hand", out)
+        self.assertEqual(r.tree(), before)
+
+    def test_a_check_with_no_id_is_refused_without_a_traceback(self):
+        s, r = standard(), repository()
+        r.write("architecture.toml", CONFIG.format(pattern="/api/").replace('id = "own"\n', ""))
+        r.commit()
+        code, out = migrate(r, s)
+        self.assertEqual(code, 2, out)
+        self.assertIn("check 2 has no id", out)
+
+    def test_values_that_name_the_old_path_are_not_rewritten(self):
+        s, r = standard(), repository()
+        r.write("architecture.toml", CONFIG.format(pattern="/api/").replace(
+            'why = "the page\'s handler"', 'why = "architecture.toml is counted"'))
+        r.commit()
+        code, out = migrate(r, s)
+        self.assertEqual(code, 0, out)
+        text = r.read(".tehas/architecture.toml").decode()
+        self.assertIn('why = "architecture.toml is counted"', text)
+
+    def test_crlf_in_a_rewritten_file_is_kept(self):
+        s, r = standard(), repository()
+        r.write("AGENTS.md", AGENTS.replace("\n", "\r\n"))
+        r.commit()
+        migrate(r, s)
+        data = r.read("AGENTS.md")
+        self.assertIn(b"tehas-standard v2.1 (`.tehas/tehas.toml`):\r\n", data)
+        self.assertEqual(data.count(b"\n"), data.count(b"\r\n"))
+
+    def test_one_id_in_two_libraries_is_refused(self):
+        s = standard()
+        s.write("v2.1/checks/ts.toml", LIBRARY.format(pattern="/api/").replace('profile = "rust"', 'profile = "ts"'))
+        s.commit("v2.1y")
+        r = repository()
+        code, out = run("migrate", "--version", "v2.1", "--root", r.root, "--from", s.root, "--ref", "refs/tags/v2.1y", "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("check routes is defined by v2.1/checks/rust.toml too", out)
+
+    def test_sync_refuses_a_pinned_symlink(self):
+        s, r = standard(), repository()
+        migrate(r, s)
+        r.commit()
+        os.remove(os.path.join(r.root, "scripts/architecture_test.py"))
+        os.symlink("architecture.py", os.path.join(r.root, "scripts/architecture_test.py"))
+        code, out = run("sync", "--version", "v2.1", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("scripts/architecture_test.py: a symlink", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

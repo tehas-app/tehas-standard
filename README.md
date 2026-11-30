@@ -5,15 +5,19 @@ any repository of the system, how the parts meet, and how a plugin is
 written and run.
 
 > **`v2` is tagged** (2026-11-26). The tehas system's first three parts
-> follow it and run its architecture script byte for byte. `v3` is a draft.
+> follow it and run its architecture script byte for byte. `v2.1` (a draft
+> minor) moves tehas's own files into `.tehas/` and adds the shared check
+> libraries and their pin. `v3` is a draft.
 
 ## The one pointer
 
 Each repository says which standard it follows, by its full URL, and which
-version, in one file at its root:
+version, in one file. From v2.1 it is `.tehas/tehas.toml`, beside the
+repository's other tehas metadata (`.tehas/architecture.toml`, the vendored
+check libraries); before v2.1 it is `tehas.toml` at the root:
 
 ```toml
-# tehas.toml, at the repository root
+# .tehas/tehas.toml
 [standard]
 url = "https://github.com/tehas-app/tehas-standard"
 version = "v3"
@@ -76,12 +80,15 @@ README.md           this page
 VERSIONS.md         the versions and what each holds
 CHANGELOG.md        what each tag changed
 v2/                 tehas-standard v2: coding, architecture, contracts, patterns
+v2.1/               tehas-standard v2.1: v2 plus the .tehas/ layout, the check
+                    libraries (v2.1/checks/) and the pin
 v3/                 tehas-standard v3: coding, architecture, contracts, plugins,
                     repository conventions, patterns, the architecture script's spec
 scripts/check.py    the repository's own check: links, tagged directories unchanged,
                     the architecture script's hash
 tools/              tools a part runs: api_changes.py, the API delta between two commits;
-                    architecture.py, the v2 architecture script (tools/README.md)
+                    architecture.py, the architecture script; dot_tehas.py, which
+                    moves a repository to .tehas/ and takes a version (tools/README.md)
 AGENTS.md           the rules for changing this repository
 LICENSE             CC-BY-4.0, for the text
 LICENSES/           Apache-2.0, for the scripts

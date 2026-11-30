@@ -550,7 +550,8 @@ class Standard(unittest.TestCase):
         os.symlink("real", os.path.join(r.root, ".tehas"))
         code, out = r.run()
         self.assertEqual(code, 2, out)
-        self.assertIn(".tehas/coding-standard: a symlink, or under one (.tehas)", out)
+        # the first file looked for under it is the pointer's .tehas/ copy
+        self.assertIn(".tehas/tehas.toml: a symlink, or under one (.tehas)", out)
 
     def test_a_symlinked_tehas_directory_at_the_base_is_refused(self):
         r = base_repo(standard=None)
@@ -1704,6 +1705,9 @@ class Published(unittest.TestCase):
         here = os.path.dirname(os.path.abspath(__file__))
         with open(os.path.join(here, "architecture.py"), "rb") as f:
             data = f.read()
+        if not os.path.exists(os.path.join(here, "architecture.py.sha256")):
+            # a vendored copy: its pin in .tehas/tehas.toml holds it instead
+            self.skipTest("no architecture.py.sha256 beside this copy")
         with open(os.path.join(here, "architecture.py.sha256"), encoding="utf-8") as f:
             published = f.read().split()[0]
         self.assertEqual(hashlib.sha256(data).hexdigest(), published)
@@ -1722,6 +1726,332 @@ def _toml(c):
             return str(x)
         return "'" + x + "'"
     return "version = 1\n[[check]]\n" + "".join(f"{k} = {v(x)}\n" for k, x in c.items())
+
+
+
+# The .tehas/ layout, the check libraries and the pin (v2.1).
+
+LIBRARY = '''version = 1
+profile = "rust"
+
+[[check]]
+id = "routes"
+rule = "R1"
+what = "routes only in the adapter"
+pattern = '{pattern}'
+comment = "//"
+'''
+
+SPLIT = '''version = 1
+
+[[check]]
+id = "routes"
+files = ["src/**/*.rs"]
+allowed = ["src/adapter.rs"]
+max = 1
+why = "the page, until step 4"
+{extra}
+[[check]]
+id = "untyped"
+rule = "R4"
+what = "no Value in a signature"
+mode = "spans"
+start = '\\bfn\\s+\\w+'
+end = '[{{;]'
+pattern = '\\bValue\\b'
+files = ["src/**/*.rs"]
+max = 1
+why = "the page's handler, until step 3"
+
+[[report]]
+id = "pub"
+rule = "R5"
+what = "public items"
+pattern = '^pub '
+files = ["src/**"]
+'''
+
+
+def sha(text):
+    import hashlib
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def pinned_pointer(version="v2.1", sums=None, profiles=("rust",)):
+    lines = [pointer(version), "[checks]", "profiles = [" + ", ".join(f'"{p}"' for p in profiles) + "]", "", "[sha256]"]
+    lines += [f'"{k}" = "{v}"' for k, v in (sums or {}).items()]
+    return "\n".join(lines) + "\n"
+
+
+def split_repo(pattern="/api/", extra="", library=None, version="v2.1"):
+    """A repository on the .tehas/ layout whose `routes` check takes its
+    definition from the vendored rust library."""
+    r = base_repo()
+    r.git("rm", "-qf", "tehas.toml", "architecture.toml")
+    lib = LIBRARY.format(pattern=pattern) if library is None else library
+    r.write(".tehas/checks/rust.toml", lib)
+    r.write(".tehas/architecture.toml", SPLIT.format(extra=extra))
+    r.write(".tehas/tehas.toml", pinned_pointer(version, {".tehas/checks/rust.toml": sha(lib)}))
+    return r
+
+
+def move(r):
+    os.makedirs(os.path.join(r.root, ".tehas"), exist_ok=True)
+    r.git("mv", "tehas.toml", ".tehas/tehas.toml")
+    r.git("mv", "architecture.toml", ".tehas/architecture.toml")
+
+
+class DotTehas(unittest.TestCase):
+    def test_the_root_layout_runs_as_before(self):
+        r = base_repo()
+        code, out = r.run()
+        self.assertEqual(code, 0, out)
+        self.assertIn("| `routes` | R1 |  | 1 | 1 | holds |", out)
+
+    def test_the_dot_tehas_layout_is_read(self):
+        r = base_repo()
+        move(r)
+        code, out = r.run()
+        self.assertEqual(code, 0, out)
+        self.assertIn("| `routes` | R1 |  | 1 | 1 | holds |", out)
+
+    def test_both_copies_of_one_file_are_refused(self):
+        for name in ("tehas.toml", "architecture.toml"):
+            with self.subTest(name=name):
+                r = base_repo()
+                r.write(f".tehas/{name}", open(os.path.join(r.root, name)).read())
+                code, out = r.run()
+                self.assertEqual(code, 2, out)
+                self.assertIn(f".tehas/{name} and {name} are both here", out)
+
+    def test_the_move_is_compared_with_the_base_root_files(self):
+        r = base_repo()
+        r.commit()
+        move(r)
+        code, out = r.run("--base", "main")
+        self.assertEqual(code, 0, out)
+        self.assertIn("| `routes` | R1 | 1 | 1 | 1 | holds |", out)
+
+    def test_a_library_check_merges_with_the_repositorys_scope(self):
+        r = split_repo()
+        code, out = r.run()
+        self.assertEqual(code, 0, out)
+        self.assertIn("| `routes` | R1 |  | 1 | 1 | holds |", out)
+        self.assertIn("| `untyped` | R4 |  | 1 | 1 | holds |", out)
+
+    def test_the_split_against_a_whole_base_check_is_no_rescope(self):
+        r = base_repo()
+        r.commit()
+        lib = LIBRARY.format(pattern="/api/")
+        r.git("rm", "-qf", "tehas.toml", "architecture.toml")
+        r.write(".tehas/checks/rust.toml", lib)
+        r.write(".tehas/architecture.toml", SPLIT.format(extra=""))
+        r.write(".tehas/tehas.toml", pinned_pointer("v2.1", {".tehas/checks/rust.toml": sha(lib)}))
+        code, out = r.run("--base", "main")
+        self.assertEqual(code, 0, out)
+        self.assertIn("| `routes` | R1 | 1 | 1 | 1 | holds |", out)
+
+    def test_a_repository_that_redefines_a_library_key_is_refused(self):
+        for extra in ["pattern = '/x/'", 'comment = "#"', 'rule = "R2"', 'what = "mine"']:
+            with self.subTest(extra=extra):
+                r = split_repo(extra=extra)
+                code, out = r.run()
+                self.assertEqual(code, 2, out)
+                key = extra.split(" ")[0]
+                self.assertIn(f"check routes: {key} is defined by the standard's library .tehas/checks/rust.toml", out)
+
+    def test_a_changed_library_is_refused(self):
+        r = split_repo()
+        r.write(".tehas/checks/rust.toml", LIBRARY.format(pattern="/ap/"))
+        code, out = r.run()
+        self.assertEqual(code, 2, out)
+        self.assertIn(".tehas/checks/rust.toml: sha256", out)
+        self.assertIn("the vendored copy is changed", out)
+
+    def test_a_vendored_script_is_held_to_its_hash(self):
+        r = split_repo()
+        lib = LIBRARY.format(pattern="/api/")
+        r.write("scripts/architecture.py", "# a copy\n")
+        sums = {".tehas/checks/rust.toml": sha(lib), "scripts/architecture.py": sha("# a copy\n")}
+        r.write(".tehas/tehas.toml", pinned_pointer("v2.1", sums))
+        code, out = r.run()
+        self.assertEqual(code, 0, out)
+        r.write("scripts/architecture.py", "# an edited copy\n")
+        code, out = r.run()
+        self.assertEqual(code, 2, out)
+        self.assertIn("scripts/architecture.py: sha256", out)
+
+    def test_a_pinned_file_must_be_tracked_and_not_a_link(self):
+        r = split_repo()
+        lib = LIBRARY.format(pattern="/api/")
+        with open(os.path.join(r.root, "untracked.py"), "w") as f:
+            f.write("x\n")
+        r.write(".tehas/tehas.toml", pinned_pointer("v2.1", {".tehas/checks/rust.toml": sha(lib), "untracked.py": sha("x\n")}))
+        code, out = r.run()
+        self.assertEqual(code, 2, out)
+        self.assertIn("untracked.py: pinned in [sha256], and not tracked", out)
+        os.remove(os.path.join(r.root, "untracked.py"))
+        os.symlink(".tehas/checks/rust.toml", os.path.join(r.root, "untracked.py"))
+        r.git("add", "untracked.py")
+        r.write(".tehas/tehas.toml", pinned_pointer("v2.1", {".tehas/checks/rust.toml": sha(lib), "untracked.py": sha(lib)}))
+        code, out = r.run()
+        self.assertEqual(code, 2, out)
+        self.assertIn("untracked.py: a symlink", out)
+
+    def test_a_library_named_must_be_pinned(self):
+        r = split_repo()
+        r.write(".tehas/tehas.toml", pinned_pointer("v2.1", {}))
+        code, out = r.run()
+        self.assertEqual(code, 2, out)
+        self.assertIn('[sha256] has no ".tehas/checks/rust.toml"', out)
+
+    def test_the_pin_is_v2_1s(self):
+        r = split_repo(version="v2")
+        code, out = r.run()
+        self.assertEqual(code, 2, out)
+        self.assertIn("[checks] and [sha256] are v2.1's; this pointer names v2", out)
+
+    def test_a_bad_pin_path_or_hash_is_refused(self):
+        for sums, said in [({"../x": "0" * 64}, "with no . or .. part"),
+                           ({"/etc/x": "0" * 64}, "with no . or .. part"),
+                           ({"a.py": "ABC"}, "64 lowercase hex digits")]:
+            with self.subTest(sums=sums):
+                r = split_repo()
+                lib = LIBRARY.format(pattern="/api/")
+                r.write(".tehas/tehas.toml", pinned_pointer("v2.1", {".tehas/checks/rust.toml": sha(lib), **sums}))
+                code, out = r.run()
+                self.assertEqual(code, 2, out)
+                self.assertIn(said, out)
+
+    def test_a_library_holds_definitions_only(self):
+        lib = LIBRARY.format(pattern="/api/") + 'files = ["src/**"]\nmax = 3\n'
+        r = split_repo(library=lib)
+        code, out = r.run()
+        self.assertEqual(code, 2, out)
+        self.assertIn("unknown key 'files' (scope and counts are the repository's)", out)
+        self.assertIn("unknown key 'max'", out)
+
+    def test_an_id_belongs_to_one_library(self):
+        r = split_repo()
+        lib = LIBRARY.format(pattern="/api/")
+        ts = lib.replace('profile = "rust"', 'profile = "ts"')
+        r.write(".tehas/checks/ts.toml", ts)
+        r.write(".tehas/tehas.toml", pinned_pointer("v2.1", {".tehas/checks/rust.toml": sha(lib), ".tehas/checks/ts.toml": sha(ts)},
+                                                    profiles=("rust", "ts")))
+        code, out = r.run()
+        self.assertEqual(code, 2, out)
+        self.assertIn("check routes is defined by .tehas/checks/rust.toml too", out)
+
+    def test_a_library_change_at_the_base_is_a_rescope(self):
+        r = split_repo(pattern="/ap/")
+        r.commit()
+        lib = LIBRARY.format(pattern="/api/")
+        r.write(".tehas/checks/rust.toml", lib)
+        r.write(".tehas/tehas.toml", pinned_pointer("v2.1", {".tehas/checks/rust.toml": sha(lib)}))
+        code, out = r.run("--base", "main")
+        self.assertEqual(code, 1, out)
+        self.assertIn("routes (R1): pattern changed from the base without a new why", out)
+
+    def test_an_unused_library_check_counts_nothing(self):
+        lib = LIBRARY.format(pattern="/api/")
+        lib += lib[lib.index("[[check]]"):].replace('id = "routes"', 'id = "elsewhere"')
+        r = split_repo(library=lib)
+        code, out = r.run()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("elsewhere", out)
+
+
+class BaseLibraries(unittest.TestCase):
+    """The base's checks are read with the base's own libraries, or the run
+    stops: never with the head's (review of #46)."""
+
+    def test_an_unreadable_base_library_stops_the_run(self):
+        # tehas-36's case: the base's library holds a key this script
+        # refuses; the head narrows the pattern, re-pins, and writes no why.
+        bad = LIBRARY.format(pattern="/a") + 'files = ["src/**"]\n'
+        r = split_repo(library=bad)
+        r.commit()
+        lib = LIBRARY.format(pattern="/api/zzz")
+        r.write(".tehas/checks/rust.toml", lib)
+        r.write(".tehas/tehas.toml", pinned_pointer("v2.1", {".tehas/checks/rust.toml": sha(lib)}))
+        r.write(".tehas/architecture.toml", SPLIT.format(extra="").replace("max = 1\nwhy = \"the page, until step 4\"", "max = 0", 1))
+        code, out = r.run("--base", "main")
+        self.assertEqual(code, 2, out)
+        self.assertIn("main:.tehas/checks/rust.toml", out)
+        self.assertNotIn("holds", out)
+
+    def test_a_base_library_that_differs_from_its_pin_stops_the_run(self):
+        r = split_repo()
+        lib = LIBRARY.format(pattern="/api/")
+        r.write(".tehas/checks/rust.toml", LIBRARY.format(pattern="/a"))  # pin still names /api/'s hash
+        r.commit()
+        r.write(".tehas/checks/rust.toml", lib)
+        code, out = r.run("--base", "main")
+        self.assertEqual(code, 2, out)
+        self.assertIn("main:.tehas/checks/rust.toml: sha256", out)
+
+    def test_a_base_library_named_but_missing_stops_the_run(self):
+        r = split_repo()
+        r.git("rm", "-q", "--cached", ".tehas/checks/rust.toml")
+        r.commit()
+        r.git("add", ".tehas/checks/rust.toml")
+        code, out = r.run("--base", "main")
+        self.assertEqual(code, 2, out)
+        self.assertIn("main:.tehas/checks/rust.toml", out)
+
+    def test_a_base_with_an_unreadable_pointer_borrows_no_library(self):
+        # the repair path: the base's split checks have no definition to
+        # merge with, so the base cannot be read, and the run stops
+        r = split_repo()
+        r.write(".tehas/tehas.toml", "[standard]\nversion = 3\n")
+        r.commit()
+        lib = LIBRARY.format(pattern="/api/")
+        r.write(".tehas/tehas.toml", pinned_pointer("v2.1", {".tehas/checks/rust.toml": sha(lib)}))
+        code, out = r.run("--base", "main")
+        self.assertEqual(code, 2, out)
+        self.assertNotIn("| `routes`", out)
+
+    def test_config_given_by_name_keeps_the_refusal_and_finds_the_base(self):
+        r = base_repo()
+        r.commit()
+        move(r)
+        code, out = r.run("--config", ".tehas/architecture.toml", "--base", "main")
+        self.assertEqual(code, 0, out)
+        self.assertIn("| `routes` | R1 | 1 | 1 | 1 | holds |", out)
+        r.write("architecture.toml", config())
+        code, out = r.run("--config", ".tehas/architecture.toml")
+        self.assertEqual(code, 2, out)
+        self.assertIn(".tehas/architecture.toml and architecture.toml are both here", out)
+
+    def test_a_profile_no_check_uses_is_refused(self):
+        r = split_repo()
+        r.write(".tehas/architecture.toml", config().replace('id = "routes"', 'id = "mine"'))
+        code, out = r.run()
+        self.assertEqual(code, 2, out)
+        self.assertIn("names rust, and no check uses it", out)
+
+    def test_the_pin_reads_the_committed_blob_so_line_endings_do_not_matter(self):
+        r = split_repo()
+        lib = LIBRARY.format(pattern="/api/")
+        r.git("config", "core.autocrlf", "true")
+        with open(os.path.join(r.root, ".gitattributes"), "w") as f:
+            f.write("*.toml text eol=crlf\n")
+        r.git("add", ".gitattributes")
+        r.commit()
+        os.remove(os.path.join(r.root, ".tehas/checks/rust.toml"))
+        r.git("checkout", "--", ".tehas/checks/rust.toml")
+        with open(os.path.join(r.root, ".tehas/checks/rust.toml"), "rb") as f:
+            self.assertIn(b"\r\n", f.read())
+        code, out = r.run()
+        self.assertEqual(code, 0, out)
+
+    def test_an_unstaged_edit_to_a_vendored_file_is_refused(self):
+        r = split_repo()
+        with open(os.path.join(r.root, ".tehas/checks/rust.toml"), "a") as f:
+            f.write("# edited\n")
+        code, out = r.run()
+        self.assertEqual(code, 2, out)
+        self.assertIn(".tehas/checks/rust.toml: changed in the work tree", out)
 
 
 if __name__ == "__main__":
