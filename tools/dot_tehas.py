@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+# Copyright 2026 Jani Tarvainen
+# SPDX-License-Identifier: Apache-2.0
+"""Move a repository to `.tehas/`, and take a tehas-standard version.
+
+    dot_tehas.py migrate --version TAG [--root DIR] [--from URL] [--ref REF]
+    dot_tehas.py sync    --version TAG [--root DIR] [--from URL] [--ref REF]
+
+`migrate` makes the pull request that moves a repository from the root
+files to `.tehas/` (coding standard v2.1 §4):
+
+1. `git mv` of `tehas.toml` to `.tehas/tehas.toml` and of
+   `architecture.toml` to `.tehas/architecture.toml`.
+2. Each check whose id a library of the standard defines, with the same
+   `rule` and the same keys that decide what is counted (`pattern` or
+   `standard`, `mode`, `comment`, `start`, `end`), loses those keys and its
+   `what`: the library's definition takes their place. A check of a
+   library's id with another definition stops the run; nothing is written.
+   The checks are edited as text, so comments and order stay, and the
+   result is read back: every check must merge to what it was, `what`
+   aside.
+3. The libraries the repository then uses are vendored, as
+   `.tehas/checks/<profile>.toml`, and so are the standard's scripts the
+   repository runs: each of `tools/architecture.py`,
+   `tools/architecture_test.py`, `tools/api_changes.py` and
+   `tools/api_changes_test.py` that `scripts/` already holds and that a CI
+   workflow or `scripts/verify.sh` names. Only those.
+4. The pointer names TAG and pins each vendored file's sha256
+   (`[checks]`, `[sha256]`).
+5. The known mentions of the old paths are rewritten (`AGENTS.md`, the
+   architecture docs, the CI workflows, `scripts/verify.sh`,
+   `scripts/check-generic.sh`), and `AGENTS.md`'s first naming of the
+   standard says TAG.
+
+`sync` takes another version: it copies each file `[sha256]` pins from
+that version, byte for byte, and rewrites the version and the hashes. A
+check whose library pattern changed is then a changed scope: re-measure and
+write each moved `max` with a why naming the version (v2.1 §4.4).
+
+Both read tehas-standard at `--ref` (default `refs/tags/TAG`) from
+`--from` (default the public standard): one shallow `git fetch` into a
+temporary repository, with no token. Both end by running the vendored
+`scripts/architecture.py --force` and exit with its code. The output is
+deterministic: the same repository, version and standard give the same
+files, so a pull request is made again on a newer tip instead of resolving
+conflicts by hand. Needs python3 (3.11 or later) and git.
+"""
+# tehas-standard v2.1
+
+import argparse
+import hashlib
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import tomllib
+
+STANDARD_URL = "https://github.com/tehas-app/tehas-standard"
+DOT = ".tehas"
+POINTER, CONFIG = "tehas.toml", "architecture.toml"
+LIBRARY_DIR = f"{DOT}/checks"
+SCRIPTS = ("architecture.py", "architecture_test.py", "api_changes.py", "api_changes_test.py")
+RUNNERS = (".github/workflows", "scripts/verify.sh")
+COUNTED = ("pattern", "standard", "mode", "comment", "start", "end")
+DEFINED = ("rule", "what") + COUNTED
+MENTIONS = ("AGENTS.md", "docs/architecture.md", "docs/architecture-review.md",
+            "docs/architecture-rubric.md", "scripts/verify.sh", "scripts/check-generic.sh")
+VERSION = re.compile(r"v[1-9][0-9]*(\.[1-9][0-9]*)?")
+KEY = re.compile(r"^\s*([A-Za-z0-9_-]+)\s*=")
+HEADER = re.compile(r"^\s*\[")
+
+
+class Refused(Exception):
+    pass
+
+
+def git(*args, cwd, data=False):
+    r = subprocess.run(["git", *args], cwd=cwd, capture_output=True)
+    if r.returncode != 0:
+        raise Refused(f"git {' '.join(args)}: {r.stderr.decode('utf-8', 'replace').strip() or 'failed'}")
+    return r.stdout if data else r.stdout.decode("utf-8")
+
+
+class Standard:
+    """tehas-standard at one commit, fetched once into a temporary repository."""
+
+    def __init__(self, source, ref):
+        self.tmp = tempfile.TemporaryDirectory()
+        git("init", "-q", "--bare", self.tmp.name, cwd=".")
+        git("fetch", "-q", "--depth", "1", source, ref, cwd=self.tmp.name)
+        self.commit = git("rev-parse", "FETCH_HEAD", cwd=self.tmp.name).strip()
+
+    def read(self, path):
+        """The bytes of `path` at the commit, or None."""
+        r = subprocess.run(["git", "show", f"{self.commit}:{path}"], cwd=self.tmp.name, capture_output=True)
+        return r.stdout if r.returncode == 0 else None
+
+    def profiles(self, version):
+        out = git("ls-tree", "--name-only", f"{self.commit}:{version}/checks", cwd=self.tmp.name)
+        return sorted(n[:-5] for n in out.split() if n.endswith(".toml"))
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def source_of(path, version):
+    """Where a vendored file comes from in the standard."""
+    if path.startswith(f"{LIBRARY_DIR}/") and path.endswith(".toml"):
+        return f"{version}/checks/{path[len(LIBRARY_DIR) + 1:]}"
+    if path.startswith("scripts/") and path[len("scripts/"):] in SCRIPTS:
+        return f"tools/{path[len('scripts/'):]}"
+    raise Refused(f"{path}: pinned, and not a file this tool vendors ({LIBRARY_DIR}/<profile>.toml, "
+                  f"scripts/{{{','.join(SCRIPTS)}}})")
+
+
+def read(root, path):
+    with open(os.path.join(root, path), encoding="utf-8") as f:
+        return f.read()
+
+
+def write(root, path, text):
+    full = os.path.join(root, path)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(full, "wb") as f:
+        f.write(text if isinstance(text, bytes) else text.encode("utf-8"))
+
+
+def blocks(text):
+    """The text as [header line index or None, [lines]] blocks, one per table."""
+    out, cur = [], [None, []]
+    for i, line in enumerate(text.split("\n")):
+        if HEADER.match(line):
+            out.append(cur)
+            cur = [line.strip(), []]
+        cur[1].append(line)
+    out.append(cur)
+    return out
+
+
+def without_keys(lines, keys):
+    """`lines` of one table without the key-value pairs named, each pair
+    from its key line to the line before the next key, header, blank line
+    or comment. The caller checks the result by reading it back."""
+    out, skipping = [], False
+    for line in lines:
+        m = KEY.match(line)
+        if m:
+            skipping = m.group(1) in keys
+        elif HEADER.match(line) or not line.strip() or line.lstrip().startswith("#"):
+            skipping = False
+        if not skipping:
+            out.append(line)
+    return out
+
+
+def split(text, defs, where):
+    """(the configuration's text with the library definitions taken out,
+    the ids taken), or Refused naming each check of a library's id whose
+    definition differs."""
+    doc = tomllib.loads(text)
+    problems, taken = [], []
+    for c in doc.get("check", []):
+        d = defs.get(c.get("id"))
+        if d is None:
+            continue
+        differ = [k for k in ("rule",) + COUNTED if c.get(k) != d.get(k)]
+        if differ:
+            problems.append(f"{where}: check {c['id']}: the library defines it, and {', '.join(differ)} differ. "
+                            f"Give the check an id of its own, or take the library's definition and re-measure")
+        else:
+            taken.append(c["id"])
+    if problems:
+        raise Refused("\n".join(problems))
+    out, ids = [], iter(c.get("id") for c in doc.get("check", []))
+    for header, lines in blocks(text):
+        if header == "[[check]]":
+            cid = next(ids)
+            if cid in taken:
+                lines = [lines[0]] + without_keys(lines[1:], DEFINED)
+        out += lines
+    result = "\n".join(out)
+    after = {c["id"]: c for c in tomllib.loads(result).get("check", [])}
+    for c in doc.get("check", []):
+        want = {k: v for k, v in c.items() if not (c["id"] in taken and k in DEFINED)}
+        if after.get(c["id"]) != want:
+            raise Refused(f"{where}: check {c['id']}: taking the library's keys out changed it; split it by hand")
+    return result, taken
+
+
+def pointer_text(text, version, profiles, sums):
+    """The pointer with `[standard] version` set and `[checks]`, `[sha256]`
+    written last, in a fixed order."""
+    out, table, done = [], None, False
+    for header, lines in blocks(text):
+        if header in ("[checks]", "[sha256]"):
+            continue
+        for line in lines:
+            m = KEY.match(line)
+            if header == "[standard]" and m and m.group(1) == "version":
+                line, done = f'version = "{version}"', True
+            out.append(line)
+    if not done:
+        raise Refused(f"{POINTER}: no [standard] version to set")
+    body = "\n".join(out).rstrip("\n")
+    pin = ["", "[checks]", "# What this repository vendors from the standard at this version, and",
+           "# each file's sha256 (coding standard v2.1 section 4.3). Written by",
+           "# tehas-standard's tools/dot_tehas.py; never edited by hand.",
+           "profiles = [" + ", ".join(f'"{p}"' for p in profiles) + "]", "", "[sha256]"]
+    pin += [f'"{p}" = "{sums[p]}"' for p in sorted(sums)]
+    return body + "\n" + "\n".join(pin) + "\n"
+
+
+def mentions(text):
+    text = re.sub(r"(?<![\w./-])architecture\.toml\b", f"{DOT}/architecture.toml", text)
+    return re.sub(r"(?<![\w./-])tehas\.toml\b", f"{DOT}/tehas.toml", text)
+
+
+def agents(text, version):
+    """AGENTS.md's first naming of the standard, and its link, at `version`."""
+    text = re.sub(r"tehas-standard v[0-9]+(\.[0-9]+)?", f"tehas-standard {version}", text, count=1)
+    return re.sub(r"(tehas-standard/tree/)v[0-9.]+/v[0-9.]+", rf"\g<1>{version}/{version}", text, count=1)
+
+
+def tracked(root):
+    return set(p for p in git("ls-files", "-z", cwd=root).split("\0") if p)
+
+
+def runs(root, files, name):
+    """Whether a CI workflow or scripts/verify.sh names scripts/<name>."""
+    for p in sorted(files):
+        if p.startswith(RUNNERS[0] + "/") or p == RUNNERS[1]:
+            if f"scripts/{name}" in read(root, p):
+                return True
+    return False
+
+
+def defs_of(standard, version, profiles):
+    out = {}
+    for p in profiles:
+        data = standard.read(f"{version}/checks/{p}.toml")
+        for c in tomllib.loads(data.decode("utf-8")).get("check", []):
+            out[c["id"]] = dict(c, profile=p)
+    return out
+
+
+def migrate(root, version, standard):
+    files = tracked(root)
+    for name in (POINTER, CONFIG):
+        if f"{DOT}/{name}" in files:
+            raise Refused(f"{DOT}/{name} is here already; take a version with `sync`")
+        if name not in files:
+            raise Refused(f"{name}: not tracked at the root; nothing to move")
+    if standard.read(f"{version}/coding.md") is None:
+        raise Refused(f"the standard at {standard.commit[:12]} has no {version}/")
+    defs = defs_of(standard, version, standard.profiles(version))
+    config, taken = split(read(root, CONFIG), defs, CONFIG)
+    used = sorted({defs[i]["profile"] for i in taken})
+    vendored = {f"{LIBRARY_DIR}/{p}.toml": standard.read(f"{version}/checks/{p}.toml") for p in used}
+    for name in SCRIPTS:
+        if f"scripts/{name}" in files and runs(root, files, name):
+            data = standard.read(f"tools/{name}")
+            if data is None:
+                raise Refused(f"scripts/{name}: runs here, and the standard at {version} has no tools/{name}")
+            vendored[f"scripts/{name}"] = data
+    pointer = read(root, POINTER)
+    os.makedirs(os.path.join(root, DOT), exist_ok=True)
+    git("mv", POINTER, f"{DOT}/{POINTER}", cwd=root)
+    git("mv", CONFIG, f"{DOT}/{CONFIG}", cwd=root)
+    write(root, f"{DOT}/{CONFIG}", mentions(config))
+    for path, data in vendored.items():
+        write(root, path, data)
+    write(root, f"{DOT}/{POINTER}", pointer_text(mentions(pointer), version, used,
+                                                 {p: sha(d) for p, d in vendored.items()}))
+    changed = [f"{DOT}/{POINTER}", f"{DOT}/{CONFIG}", *sorted(vendored)]
+    for path in sorted(files):
+        if path in MENTIONS or (path.startswith(".github/workflows/") and path.endswith((".yml", ".yaml"))):
+            if path in vendored:
+                continue
+            text = read(root, path)
+            new = mentions(text)
+            if path == "AGENTS.md":
+                new = agents(new, version)
+            if new != text:
+                write(root, path, new)
+                changed.append(path)
+    git("add", "--", *changed, cwd=root)
+    return taken, sorted(vendored)
+
+
+def sync(root, version, standard):
+    path = f"{DOT}/{POINTER}"
+    if not os.path.isfile(os.path.join(root, path)):
+        raise Refused(f"{path}: not here; move the repository with `migrate` first")
+    text = read(root, path)
+    doc = tomllib.loads(text)
+    sums = doc.get("sha256", {})
+    profiles = doc.get("checks", {}).get("profiles", [])
+    new = {}
+    for p in sorted(sums):
+        data = standard.read(source_of(p, version))
+        if data is None:
+            raise Refused(f"{p}: the standard at {version} has no {source_of(p, version)}")
+        write(root, p, data)
+        new[p] = sha(data)
+    write(root, path, pointer_text(text, version, profiles, new))
+    git("add", "--", path, *sorted(new), cwd=root)
+    return sorted(new)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("command", choices=("migrate", "sync"))
+    ap.add_argument("--version", required=True, help="the standard's version, a tag such as v2.1")
+    ap.add_argument("--root", default=".")
+    ap.add_argument("--from", dest="source", default=STANDARD_URL, help="where tehas-standard is fetched from")
+    ap.add_argument("--ref", help="the commit to read (default refs/tags/VERSION)")
+    ap.add_argument("--no-run", action="store_true", help="do not run scripts/architecture.py afterwards")
+    a = ap.parse_args(argv)
+    try:
+        if not VERSION.fullmatch(a.version):
+            raise Refused(f"--version {a.version!r}: a version such as v2.1")
+        standard = Standard(a.source, a.ref or f"refs/tags/{a.version}")
+        if a.command == "migrate":
+            taken, vendored = migrate(a.root, a.version, standard)
+            print(f"Moved to {DOT}/ at {a.version} ({standard.commit}).")
+            print(f"Checks now defined by the library: {', '.join(taken) or 'none'}.")
+        else:
+            vendored = sync(a.root, a.version, standard)
+            print(f"Took {a.version} ({standard.commit}).")
+        print(f"Vendored: {', '.join(vendored) or 'nothing'}.")
+    except (Refused, OSError, tomllib.TOMLDecodeError) as e:
+        print(f"dot_tehas: {e}", file=sys.stderr)
+        return 2
+    sys.stdout.flush()
+    if a.no_run:
+        return 0
+    return subprocess.run([sys.executable, "-I", "scripts/architecture.py", "--force"], cwd=a.root).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())

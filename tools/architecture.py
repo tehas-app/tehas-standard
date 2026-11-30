@@ -141,6 +141,38 @@ base was not compared. A run without `--base` (a push) compares with nothing: th
 pull request's run guards the step, and a workflow that wants the guard on
 a push passes the push's previous commit as `--base`.
 
+Where the files are. tehas's own metadata lives in `.tehas/`: the
+pointer is `.tehas/tehas.toml` and the checks `.tehas/architecture.toml`.
+Each is read there when it is there, else at the root (`tehas.toml`,
+`architecture.toml`), as before; a head that keeps both copies of one is
+refused. Without `--config`, the base's configuration is found the same
+way in the base, so the pull request that moves the files is compared
+with the base's root files.
+
+The check libraries (from v2.1). tehas-standard writes the definitions of
+the checks it shares, one library per language profile
+(`checks/<profile>.toml` in the standard); a repository vendors each one it
+uses, byte for byte from the tag it follows, as
+`.tehas/checks/<profile>.toml`. A library holds `version = 1`, its
+`profile` and `[[check]]` tables of `id`, `rule`, `what` and the keys that
+decide what is counted: `pattern` or `standard`, `mode`, `comment`,
+`start`, `end`. The repository's `[[check]]` of the same id holds the rest
+(`files`, `allowed`, `only`, `never`, `max`, `why`): the two are merged by
+id, and a repository check that sets a key the library defines is
+refused. A library check no repository check names counts nothing. A
+repository may keep checks of its own, with ids the libraries do not use.
+
+The pin, in the pointer: `[checks] profiles` names the libraries the
+repository uses, and `[sha256]` maps each vendored file (each library
+named, and the scripts the repository copies from the standard, this one
+among them) to its sha256. Each must be tracked, a regular file, and
+match its hash, and each library named must be listed; otherwise the run
+stops. The base's checks are read with the base's libraries, so a new
+library version that changes a pattern is a changed scope, with its why.
+Both tables are v2.1's: a pointer below v2.1 that holds one is refused.
+Nothing is fetched: taking a version is copying its files and their
+hashes, in a pull request.
+
 Exit codes: 0 every check holds or the test is skipped, 1 a check fails, 2 the configuration or
 the repository cannot be read. Needs python3 (3.11 or later) and git. No
 network.
@@ -149,6 +181,7 @@ network.
 
 import argparse
 import errno
+import hashlib
 import os
 import posixpath
 import re
@@ -176,6 +209,18 @@ SHOWN = 20
 # [platform]; other tables have other owners.
 STANDARD_FILE = "tehas.toml"
 OLD_STANDARD_FILE = ".tehas/coding-standard"  # the pointer's name before v2; read only for v1
+CONFIG_FILE = "architecture.toml"
+DOT = ".tehas"  # where tehas's own metadata lives; the root is the fallback
+
+# The check libraries and the pin (from v2.1).
+PINNED_FROM = "v2.1"
+LIBRARY_DIR = ".tehas/checks"
+LIBRARY_TOP = {"version", "profile", "check"}
+LIBRARY_KEYS = {"id", "rule", "what", "pattern", "standard", "mode", "comment", "start", "end"}
+DEFINED_BY_LIBRARY = LIBRARY_KEYS - {"id"}
+PIN_TABLES = {"checks", "sha256"}
+PROFILE = re.compile(r"[a-z][a-z0-9-]*")
+SHA256 = re.compile(r"[0-9a-f]{64}")
 STANDARD_KEYS = {"url", "version"}
 STANDARD_URL = "https://github.com/tehas-app/tehas-standard"  # the standard this script checks
 PLATFORM_ALLOWED = {"rust": {"1.x"}, "typescript": {"7.x"}}  # each toolchain's majors at v2 and v3
@@ -303,15 +348,28 @@ def matches_any(path, globs):
     return any(g.match(path) for g in globs)
 
 
-def parse(text, where, level=ENFORCED):
+def parse(text, where, level=ENFORCED, defs=None):
     """The configuration, every problem at once. A check's rule is one of
-    the rules of `level`, the standard the checks run at."""
+    the rules of `level`, the standard the checks run at. `defs` are the
+    libraries' checks by id ({id: (definition, library)}): a check of the
+    same id takes its definition from there and may not set it itself."""
     last = RULES[major(level)]
     try:
         doc = tomllib.loads(text)
     except tomllib.TOMLDecodeError as e:
         raise ConfigError(f"{where}: {e}")
     problems = []
+    if defs and isinstance(doc.get("check"), list):
+        merged = []
+        for c in doc["check"]:
+            if isinstance(c, dict) and isinstance(c.get("id"), str) and c["id"] in defs:
+                definition, lib = defs[c["id"]]
+                for k in sorted(DEFINED_BY_LIBRARY & c.keys()):
+                    problems.append(f"{where}: check {c['id']}: {k} is defined by the standard's library {lib}; "
+                                    f"leave it out, or give the check an id of its own")
+                c = {**definition, **{k: v for k, v in c.items() if k not in DEFINED_BY_LIBRARY}}
+            merged.append(c)
+        doc["check"] = merged
     for k in doc:
         if k not in TOP_KEYS:
             problems.append(f"{where}: unknown key {k!r}")
@@ -1046,11 +1104,14 @@ class Commit:
         return decoded(git_bytes("show", f"{self.ref}:./{name}", cwd=self.root), self.where(name))
 
 
-def run(root, config_path, base, summary, notes=(), level=ENFORCED, platform=None):
-    """The checks of `config_path` at `level`, the standard they run at."""
+def run(root, config_path, base, summary, notes=(), level=ENFORCED, platform=None,
+        defs=None, base_config=None, base_defs=None):
+    """The checks of `config_path` at `level`, the standard they run at,
+    merged with the libraries' `defs`. The base's are `base_config` (the
+    same path when not given) with `base_defs` (the head's when None)."""
     with open(os.path.join(root, config_path), encoding="utf-8") as f:
         text = f.read()
-    doc = parse(text, config_path, level)
+    doc = parse(text, config_path, level, defs)
     files = tracked(root)
     read = reader(root)
     failures, rows, notes = [], [], list(notes)
@@ -1064,11 +1125,12 @@ def run(root, config_path, base, summary, notes=(), level=ENFORCED, platform=Non
     base_checks = None
     base_reports = None
     if base:
-        base_text = Commit(root, base).read(config_path)
+        base_config = base_config or config_path
+        base_text = Commit(root, base).read(base_config)
         if base_text is None:
-            notes.append(f"The base {base} has no {config_path}; nothing to compare with.")
+            notes.append(f"The base {base} has no {base_config}; nothing to compare with.")
         else:
-            base_doc = parse(base_text, f"{base}:{config_path}", level)
+            base_doc = parse(base_text, f"{base}:{base_config}", level, defs if base_defs is None else base_defs)
             base_checks = {c["id"]: c for c in base_doc.get("check", [])}
             base_reports = {r["id"]: r for r in base_doc.get("report", [])}
 
@@ -1281,20 +1343,204 @@ def pointer(tree, history=False):
     old file saying `v2` (until the move lands), or both files through a
     commit that skipped the check, so neither rule applies there, and the
     higher of the two counts."""
-    text, old_text = tree.read(STANDARD_FILE), tree.read(OLD_STANDARD_FILE)
+    found, doc = pointer_doc(tree, history)
+    return found, (None if doc is None else doc.get("platform"))
+
+
+def pointer_doc(tree, history=False):
+    """(the standard a tree names, its pointer as parsed TOML or None); see
+    pointer(). A tree's pointer is read once: the answer, or the refusal, is
+    kept on the tree."""
+    kept = getattr(tree, "pointer_kept", None)
+    if kept is None or kept[0] != history:
+        try:
+            kept = (history, read_pointer(tree, history), None)
+        except ConfigError as e:
+            kept = (history, None, e)
+        tree.pointer_kept = kept
+    if kept[2] is not None:
+        raise kept[2]
+    return kept[1]
+
+
+def read_pointer(tree, history):
+    name, text = located(tree, STANDARD_FILE, history)
+    old_text = tree.read(OLD_STANDARD_FILE)
     if not history and text is not None and old_text is not None:
-        raise ConfigError(f"{OLD_STANDARD_FILE} and {STANDARD_FILE} are both here; keep {STANDARD_FILE} alone")
+        raise ConfigError(f"{OLD_STANDARD_FILE} and {name} are both here; keep {name} alone")
     found, doc = [], None
     if text is not None:
-        doc = parse_toml(text, tree.where(STANDARD_FILE))
-        found.append(standard_in_doc(doc, tree.where(STANDARD_FILE)))
+        doc = parse_toml(text, tree.where(name))
+        found.append(standard_in_doc(doc, tree.where(name)))
     if old_text is not None:
         old = standard_in_line(old_text, tree.where(OLD_STANDARD_FILE))
         if not history and old != "v1":
             raise ConfigError(f"{OLD_STANDARD_FILE} says {old}; move it to {STANDARD_FILE} as [standard] "
                               f"url = \"{STANDARD_URL}\", version = \"{old}\"")
         found.append(old)
-    return (max(found, key=rank) if found else None), (None if doc is None else doc.get("platform"))
+    return (max(found, key=rank) if found else None), doc
+
+
+def located(tree, name, history=False):
+    """(the path, its text) of one of tehas's files: `.tehas/<name>` when it
+    is there, else `<name>` at the root; (the root path, None) when neither
+    is. At the head both at once are refused: one copy is the truth. The
+    base is history, and its `.tehas/` copy counts."""
+    dotted = f"{DOT}/{name}"
+    text = tree.read(dotted)
+    if text is not None:
+        if not history and tree.read(name) is not None:
+            raise ConfigError(f"{dotted} and {name} are both here; keep {dotted} alone")
+        return dotted, text
+    return name, tree.read(name)
+
+
+def config_name(tree, history=False):
+    """The configuration's path: `.tehas/architecture.toml` when it is there,
+    else `architecture.toml`. Only its place is decided here; run() reads it."""
+    dotted = f"{DOT}/{CONFIG_FILE}"
+    here = tree.read(dotted) is not None
+    if here and not history and tree.read(CONFIG_FILE) is not None:
+        raise ConfigError(f"{dotted} and {CONFIG_FILE} are both here; keep {dotted} alone")
+    return dotted if here else CONFIG_FILE
+
+
+def file_bytes(root, path):
+    """The bytes of the tracked regular file `path` under `root`, never through
+    a symlink (at the path or on the way to it), or ConfigError."""
+    parts = path.split("/")
+    for i in range(1, len(parts) + 1):
+        if os.path.islink(os.path.join(root, *parts[:i])):
+            raise ConfigError(f"{path}: a symlink, or under one; a vendored file is the file itself")
+    full = os.path.join(root, path)
+    if not os.path.isfile(full):
+        raise ConfigError(f"{path}: pinned in [sha256], and there is no such file")
+    with open(full, "rb") as f:
+        return f.read()
+
+
+def safe_path(path):
+    """A path inside the repository, written plainly: relative, no `.` or
+    `..` part, no empty part, no backslash."""
+    return (isinstance(path, str) and path and not path.startswith("/") and "\\" not in path
+            and all(p not in ("", ".", "..") for p in path.split("/")))
+
+
+def pin_of(doc, name, found):
+    """(the profiles, {path: sha256}) the pointer pins, checked, or ((), {})
+    when it pins nothing. Both tables are v2.1's."""
+    doc = doc or {}
+    if not PIN_TABLES & doc.keys():
+        return (), {}
+    if found is None or rank(found) < rank(PINNED_FROM):
+        raise ConfigError(f"{name}: [checks] and [sha256] are {PINNED_FROM}'s; this pointer names "
+                          f"{found or 'no standard'}. Raise it to {PINNED_FROM}, or take the tables out")
+    checks, sums = doc.get("checks", {}), doc.get("sha256", {})
+    if not isinstance(checks, dict) or not isinstance(sums, dict):
+        raise ConfigError(f"{name}: [checks] and [sha256] must be tables")
+    extra = sorted(set(checks) - {"profiles"})
+    if extra:
+        raise ConfigError(f"{name}: [checks] has keys this script does not know: {', '.join(extra)}")
+    profiles = checks.get("profiles", [])
+    if not (isinstance(profiles, list) and all(isinstance(p, str) and PROFILE.fullmatch(p) for p in profiles)):
+        raise ConfigError(f"{name}: [checks] profiles must be a list of names such as \"rust\"")
+    if len(set(profiles)) != len(profiles):
+        raise ConfigError(f"{name}: [checks] profiles names a profile twice")
+    for path, digest in sums.items():
+        if not safe_path(path):
+            raise ConfigError(f"{name}: [sha256] {path!r}: a path in the repository, relative, with no . or .. part")
+        if not (isinstance(digest, str) and SHA256.fullmatch(digest)):
+            raise ConfigError(f"{name}: [sha256] {path}: the sha256 in 64 lowercase hex digits")
+    for p in profiles:
+        if f"{LIBRARY_DIR}/{p}.toml" not in sums:
+            raise ConfigError(f"{name}: [checks] profiles names {p}, and [sha256] has no "
+                              f"\"{LIBRARY_DIR}/{p}.toml\"; pin each library the repository uses")
+    return tuple(profiles), dict(sums)
+
+
+def verify_pin(root, sums, name):
+    """Each pinned file is tracked, the file itself, and has its sha256."""
+    files = set(tracked(root))
+    for path in sorted(sums):
+        if path not in files:
+            raise ConfigError(f"{path}: pinned in {name} [sha256], and not tracked; commit the vendored file")
+        got = hashlib.sha256(file_bytes(root, path)).hexdigest()
+        if got != sums[path]:
+            raise ConfigError(f"{path}: sha256 {got}, and {name} [sha256] pins {sums[path]}; the vendored copy "
+                              f"is changed. Copy the file byte for byte from the standard's tag, or take a new "
+                              f"version with its hashes")
+
+
+def library(text, where, profile):
+    """A check library's checks by id, every problem at once."""
+    try:
+        doc = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as e:
+        raise ConfigError(f"{where}: {e}")
+    problems = [f"{where}: unknown key {k!r}" for k in doc if k not in LIBRARY_TOP]
+    if doc.get("version") != 1:
+        problems.append(f"{where}: version must be 1")
+    if doc.get("profile") != profile:
+        problems.append(f"{where}: profile must be {profile!r}, the name of its file")
+    entries = doc.get("check", [])
+    if not (isinstance(entries, list) and all(isinstance(c, dict) for c in entries)):
+        problems.append(f"{where}: check must be an array of tables ([[check]])")
+        entries = []
+    out = {}
+    for n, c in enumerate(entries, 1):
+        name = f"{where}: check {c.get('id', n)!s}"
+        problems += [f"{name}: unknown key {k!r} (scope and counts are the repository's)"
+                     for k in sorted(c.keys() - LIBRARY_KEYS)]
+        problems += [f"{name}: {k} is missing" for k in sorted({"id", "rule", "what"} - c.keys())]
+        if ("pattern" in c) == ("standard" in c):
+            problems.append(f"{name}: name exactly one of pattern and standard")
+        for k in ("pattern", "start", "end"):
+            if k in c:
+                try:
+                    re.compile(c[k])
+                except (re.error, TypeError) as e:
+                    problems.append(f"{name}: {k}: {e}")
+        cid = c.get("id")
+        if isinstance(cid, str):
+            if cid in out:
+                problems.append(f"{name}: the id is used twice")
+            out[cid] = dict(c)
+    if problems:
+        raise ConfigError("\n".join(problems))
+    return out
+
+
+def libraries_at_base(base):
+    """(the base's library checks, notes): its pointer's profiles read from
+    its own vendored libraries, so a library that changes a pattern is a
+    changed scope. When the base's pin cannot be read, None: its checks are
+    then read with the head's libraries, and the summary says so."""
+    try:
+        _, doc = pointer_doc(base, history=True)
+        checks = (doc or {}).get("checks", {})
+        profiles = checks.get("profiles", []) if isinstance(checks, dict) else []
+        if not (isinstance(profiles, list) and all(isinstance(p, str) and PROFILE.fullmatch(p) for p in profiles)):
+            raise ConfigError("[checks] profiles is not a list of names")
+        return libraries(base, profiles), []
+    except ConfigError as e:
+        return None, [f"The base's check libraries cannot be read ({e}); its checks are read with this head's."]
+
+
+def libraries(tree, profiles):
+    """{id: (definition, library path)} of the profiles' vendored libraries
+    in `tree`. An id two libraries define is refused."""
+    defs = {}
+    for p in profiles:
+        path = f"{LIBRARY_DIR}/{p}.toml"
+        text = tree.read(path)
+        if text is None:
+            raise ConfigError(f"{tree.where(path)}: [checks] profiles names {p}, and its library is not here")
+        for cid, c in library(text, tree.where(path), p).items():
+            if cid in defs:
+                raise ConfigError(f"{tree.where(path)}: check {cid} is defined by {defs[cid][1]} too; "
+                                  f"an id belongs to one library")
+            defs[cid] = (c, path)
+    return defs
 
 
 def parse_toml(text, name):
@@ -1356,7 +1602,7 @@ def spelled_out(base):
     """The highest version this script knows that the base's pointer files
     spell out in their text, read as bytes, and ENFORCED at least."""
     best = ENFORCED
-    for name in (STANDARD_FILE, OLD_STANDARD_FILE):
+    for name in (f"{DOT}/{STANDARD_FILE}", STANDARD_FILE, OLD_STANDARD_FILE):
         try:
             text = base.read(name)
         except Unreadable:
@@ -1377,10 +1623,10 @@ def base_platform(base):
     """(whether the base's tehas.toml parsed as TOML, its [platform]), for a
     base whose [standard] is bad."""
     try:
-        text = base.read(STANDARD_FILE)
+        name, text = located(base, STANDARD_FILE, history=True)
         if text is None:
             return False, None
-        return True, parse_toml(text, base.where(STANDARD_FILE)).get("platform")
+        return True, parse_toml(text, base.where(name)).get("platform")
     except ConfigError:
         return False, None
 
@@ -1497,24 +1743,36 @@ def skipped(found, summary, notes=()):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--config", default="architecture.toml")
+    ap.add_argument("--config", help=f"the checks (default {DOT}/{CONFIG_FILE}, else {CONFIG_FILE})")
     ap.add_argument("--base", help="the pull request's base, as a git ref")
     ap.add_argument("--summary", default=os.environ.get("GITHUB_STEP_SUMMARY"), help="a file to append the summary to")
     ap.add_argument("--root", default=".")
     ap.add_argument("--force", action="store_true", help=f"run the checks below standard {ENFORCED}")
     a = ap.parse_args(argv)
     try:
-        found, platform = pointer(WorkTree(a.root))
+        head = WorkTree(a.root)
+        found, doc = pointer_doc(head)
+        platform = None if doc is None else doc.get("platform")
         check_platform(platform)
-        notes = []
+        name = located(head, STANDARD_FILE)[0]
+        profiles, sums = pin_of(doc, name, found)
+        verify_pin(a.root, sums, name)
+        config = a.config or config_name(head)
+        notes, base_config, base_defs = [], None, None
         if a.base:
             verify_base(a.root, a.base)
-            notes = no_downgrade(Commit(a.root, a.base), found, platform)
+            base = Commit(a.root, a.base)
+            notes = no_downgrade(base, found, platform)
+            base_config = a.config or config_name(base, history=True)
+            base_defs, said = libraries_at_base(base)
+            notes += said
         enforced = found is not None and rank(found) >= rank(ENFORCED)
         if not enforced and not a.force:
             return skipped(found, a.summary, notes)
+        defs = libraries(head, profiles)
         # --force below v2 runs v2's checks, and only those
-        return run(a.root, a.config, a.base, a.summary, notes, found if enforced else ENFORCED, platform)
+        return run(a.root, config, a.base, a.summary, notes, found if enforced else ENFORCED, platform,
+                   defs, base_config, base_defs)
     except (ConfigError, OSError) as e:
         print(f"architecture: {e}", file=sys.stderr)
         return 2
