@@ -5,8 +5,8 @@ any repository of the system, how the parts meet, and how a plugin is
 written and run.
 
 > **`v2` is tagged** (2026-11-26). The tehas system's first three parts
-> follow it and run its architecture script byte for byte. `v2.1` (a draft
-> minor) moves tehas's own files into `.tehas/` and adds the shared check
+> follow it and run its architecture script byte for byte. `v2.1` (tagged
+> 2026-11-30) moves tehas's own files into `.tehas/` and adds the shared check
 > libraries and their pin. `v3` is a draft.
 
 ## The one pointer

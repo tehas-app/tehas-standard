@@ -1,6 +1,10 @@
 # Changelog
 
-## v2.1 (draft)
+## v2.1
+
+Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
+`https://github.com/tehas-app/tehas-standard/tree/v2.1/v2.1` from its
+`AGENTS.md`.
 
 - tehas's own metadata moves to `.tehas/` (v2.1/coding.md §4.1): the
   pointer `.tehas/tehas.toml` and the checks `.tehas/architecture.toml`.
