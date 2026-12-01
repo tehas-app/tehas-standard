@@ -12,6 +12,23 @@ a schema, a host function a plugin calls. **Internal** is everything else
 between two programs of one repository). Internal APIs are not in this
 standard and are never promised: the owner may change them in any release.
 
+**Public and private.** An external API is **public** when a reader
+outside the tehas system's own private parts may use it: a person or a
+program running a factory alone, a plugin's builder, a third party. It is
+**private** when only our own private parts read it: the industry, the
+annex plants, the end-to-end tests. Every external API keeps its
+document, its schemas and its end-to-end fit (C1, C2, C5, C7 to C9). C3's
+"only add" and C4 bind the public ones. A private one MAY rename, remove
+or change a name in any release of its owner, when:
+
+- the release notes list the change under "Changed", with its readers;
+- each reader states the exact versions of the owner it fits, and refuses
+  to run with another (fail closed, C7);
+- the manifest of versions that work together (architecture rule A5)
+  holds the new set before any of them is deployed.
+
+§2 marks each seam public or private.
+
 ## Conformance language
 
 The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
@@ -168,19 +185,25 @@ manifest of versions that fit is kept (architecture rule A5).
 Each row is an external API. Its document and schemas are the owner's; this
 table says what crosses, which way, and where the reader looks.
 
+Public: the factory API, factory settings, factory events, the factory's
+MCP server, the host bridge, the plugin host API, the vetted list, the kit,
+the UI layer's view contract and a plugin surface request. Private: the
+industry API, the model gateway and an annex's wire.
+
 | Seam | Owner | Readers | What crosses | Document | Schemas |
 | --- | --- | --- | --- | --- | --- |
 | **The factory API** | the factory (tehas) | the industry, annexes, people, scripts | commands, flags and exit statuses; `--json` objects (`status`, `history`, `question`, `start`, `answer`, `limit`, `drain`, `order`, ...); `tehas api --json`, the index of the rest | tehas `host/docs/contract.md`, `host/docs/api.md` | tehas `api/*.schema.json`, `api/commands.txt`, `api/surface-<v>.txt` |
 | **Factory settings** | the factory | the industry (which writes them), people | the settings and their values, by the knob rule | tehas `host/docs/contract.md` | tehas `api/settings-rules.json` |
 | **Factory events** | the factory | the industry, plugins, annexes | the event names and each event's object, pull first (each is also a fact the factory API prints) | tehas `docs/specs/<date>-events.md` | tehas `api/event.schema.json`, `api/event-<name>.schema.json`, `api/events.txt` |
 | **The factory's MCP server** | the factory | agents, the work cycle | tools, their arguments and answers | tehas `host/docs/mcp-server.md` (protocol revisions `2026-07-28` and `2025-11-25`) | each tool's input and output schema in tehas's `api/` (not yet written; the schemas live in the code today) |
-| **The host bridge** | the factory (its side) | the industry, which answers it | `/host/bridge.json` on the factory's origin: data the dashboard draws natively | tehas `host/docs/api.md`, the host bridge | tehas `api/host-bridge.schema.json` |
+| **The host bridge** | the factory (its side) | the industry, which answers it | `/host/bridge.json` on the factory's origin: data the dashboard draws natively. Frozen under A7: it gains nothing, and goes with the factory's dashboard at the factory's next major | tehas `host/docs/api.md`, the host bridge | tehas `api/host-bridge.schema.json` |
 | **The industry API** | the industry | its operator, annexes, the factories' pages, end-to-end tests | its commands and `--json` objects, its routes, its settings, the events it raises from its polls | the industry's `docs/contract.md`, `docs/mcp.md` | the industry's `api/*.schema.json`, `api/surface-<v>.txt` |
 | **The model gateway** | the industry | factories, annex plants | a model call in a supported shape (`openai-completions`, `anthropic-messages`) with the caller's budget; an endpoint's address from the industry's settings | the industry's gateway document | the shapes are the suppliers' published APIs; budgets in the industry's settings schema |
 | **An annex's wire** | the annex | its plugin, the industry that runs its plant | the types between the plant and its plugin, and the plant's routes the industry fronts | the annex's `docs/contract.md` | the annex's `api/` |
 | **The plugin host API** | the plugin host (the factory today) | plugins | the manifest, the grants, the host functions, `ctx`, a run's outputs, a gate's answer, the view's frame contract | [v3/plugins.md](plugins.md); the host's plugin spec | the host's `api/` WIT world `tehas:plugin`, `plugin-manifest`, `plugin-context`, `gate-answer`, `plugin-review` schemas. Specified, not built (2026-11-25) |
 | **The vetted list** | the plugins' list | hosts | entries (repo, commit, `dist/` hash, grants, state), its serial, expiry and signature | [v3/plugins.md](plugins.md) §11 | the list's own schema (not yet written) |
 | **The kit** | the factory | pages of every part, plugin views | the kit's files and exports at `kit <n>`, its `.d.ts` | tehas `host/docs/frontend.md` | `solid.d.ts` (and `kit.d.ts` once the kit ships it), the kit's `MANIFEST` |
+| **The UI layer's view contract** | the industry (A7) | parts, annex plants and plugins that declare views; plugin builders | the views a part declares (A2UI surfaces, plugin views), its list of views, and how the industry's shell draws and frames them | this standard's [v3/plugins.md](plugins.md) §9 for plugin views; the rest not yet written (see Open) | the A2UI schemas at the version the industry names; the view list's schema (not yet written) |
 | **A plugin surface request** | the host | plugin builders | an issue form asking the host for a surface a plugin lacks | the host's `plugin-surface` issue template (not yet added) | none |
 
 Rules for each seam:
@@ -235,6 +258,13 @@ is tagged into tehas-standard only when it has:
 ## Open
 
 *Informative.*
+
+- **The UI layer's view contract** (A7). It is public, since plugin
+  builders write against it, and the industry that keeps it is private.
+  Its document therefore belongs in this standard, as the plugin host
+  API's does, at a minor of v3 once the industry's renderer is specified.
+  The same holds for the kit, which today ships with the factory, once the
+  factory has no pages of its own.
 
 - **Earlier surface lists.** Parts that renamed their list at a major
   (`surface-1.0.txt` became `surface-2.0.txt`) recover the earlier files

@@ -40,9 +40,9 @@ of `.tehas/coding-standard`; that file is read only for `v1`.
 | | v2 | v3 |
 | --- | --- | --- |
 | [Coding standard](v3/coding.md): rules for code inside one repository | R1 to R10 | R1 to R14: v2 plus pages, types, pure models, plugins |
-| [Architecture standard](v3/architecture.md): rules across repositories | A1 to A6 | A1 to A6 |
-| [External contracts](v3/contracts.md): the rules for external APIs and the catalogue of the system's seams | C1 to C9 | C1 to C9, the plugin host API added |
-| [Architecture patterns](v3/patterns.md): the published patterns the rules rest on (deep modules, ports and adapters, functional core, parse don't validate, parallel change, ...) | §1 to §6 | §1 to §9: v2's plus microkernel, capabilities, islands |
+| [Architecture standard](v3/architecture.md): rules across repositories | A1 to A6 | A1 to A7: v2 plus one UI layer |
+| [External contracts](v3/contracts.md): the rules for external APIs and the catalogue of the system's seams | C1 to C9 | C1 to C9, the plugin host API added, public and private APIs |
+| [Architecture patterns](v3/patterns.md): the published patterns the rules rest on (deep modules, ports and adapters, functional core, parse don't validate, parallel change, ...) | §1 to §6 | §1 to §9: v2's plus microkernel, capabilities, islands, micro frontends |
 | [Plugin standard](v3/plugins.md): what a plugin and its host meet | none | manifest `"plugin": 2` |
 | [Repository conventions](v3/repository.md): the files, CI jobs, review and grading every repository keeps | in v2/coding.md | v3/repository.md |
 | [The architecture script](v3/architecture-script.md) | knows v1, v2 | knows v1 to v3 |
