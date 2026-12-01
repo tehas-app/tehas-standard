@@ -1,7 +1,7 @@
 # Architecture standard v3
 
 Part of tehas-standard v3. The coding standard's rules hold inside one
-repository. These six rules carry the same ideas across repositories:
+repository. These seven rules carry the same ideas across repositories:
 across the factory, the industry, the annexes and the plugins.
 
 ## Terms
@@ -49,7 +49,9 @@ answer comes. Event APIs are described in AsyncAPI 3.0 ([v3/contracts.md](contra
 **A4. A contract changes by parallel change, never on a flag day.** The
 new term ships beside the old in a minor release, readers move, the old
 term goes in the next major ([v3/contracts.md](contracts.md) C4). No release
-of one part may require a simultaneous release of another.
+of one part may require a simultaneous release of another. This binds the
+public APIs; a private one MAY change in any release, with its readers
+pinned to the versions they fit ([v3/contracts.md](contracts.md), Public and private).
 
 *Patterns* ([patterns.md](patterns.md) §5): parallel change.
 
@@ -66,6 +68,29 @@ host-side split and conformance checklist written before they enter a
 tehas-standard tag ([v3/contracts.md](contracts.md) §4).
 
 *Patterns* ([patterns.md](patterns.md) §7): microkernel.
+
+**A7. One UI layer: the industry serves the pages, every other part offers
+APIs.** Only the industry serves pages to people. The factory, an annex's
+plant and every other part offer their features through external APIs
+(commands and their `--json` objects, HTTP routes, events, MCP), and no
+feature is reachable through a page alone. A part's screens reach people
+as views it declares, an A2UI surface or a plugin view
+([v3/plugins.md](plugins.md) §9), which the industry draws in its one
+shell: the industry keeps the shell and the renderer, the part keeps its
+views beside its API.
+
+Outside this rule: the products a factory builds and their previews, the
+code host's own pages, terminals (the CLI, a session over SSH), and a
+static site of documentation.
+
+A page a part served before it moved to v3 MAY stay until that part's
+next major release. It takes no new features, and the seam it rests on
+(the host bridge) is frozen ([v3/contracts.md](contracts.md) §2).
+
+*Checked:* in review ([v3/repository.md](repository.md) §5).
+
+*Patterns* ([patterns.md](patterns.md) §9): micro frontends in one
+application shell; islands architecture.
 
 ## Conformance language
 
@@ -94,9 +119,12 @@ requirement.
   plugins share stays in the host, and reaches them as a grant input read
   with `fs.read` or, where it must compute, as a host function.
 - **The factory runs alone.** It never needs an industry, and its APIs
-  never name one. An industry adds what many factories share.
+  never name one. An industry adds what many factories share. Alone, a
+  factory is run through its CLI, its API and MCP; the pages are the
+  industry's (A7).
 - **An annex** (a plant and its plugin, ours) reaches factories only
-  through the industry and the factory API, and shows only as a plugin.
+  through the industry and the factory API, and shows only as a plugin,
+  whose views the industry draws (A7).
 - **A plugin** reaches its host only through the plugin host API
   ([v3/plugins.md](plugins.md)).
 - **Suppliers sit behind ports.** The code host, the ticket tracker, the

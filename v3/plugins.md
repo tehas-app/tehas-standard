@@ -36,7 +36,7 @@ requirement.
 | Term | Meaning |
 | --- | --- |
 | a plugin | An addition to a host: a git repository, pinned by commit, whose `dist/` the host vets and runs with the grants it was given. What a builder writes |
-| a host | The program that pins, vets and runs plugins and serves their views. The factory is the host today |
+| a host | The program that pins, vets and runs plugins and serves their views. The factory is the host today. Under architecture rule A7 the industry's shell draws the views (see Open for the owner) |
 | the operator | The host's service that runs plugins, each run in a fresh WebAssembly instance |
 | a builder | Whoever writes and builds a plugin |
 | an admin | The person who manages a host's plugins: pins, approves, grants, turns on |
@@ -918,6 +918,12 @@ which test shows each item.
 timeouts and bulkheads, origin isolation.
 
 ## Open for the owner
+
+- **Views under one UI layer** (architecture rule A7). A plugin's view is
+  drawn in the industry's shell, not in a factory's page. Open: whether
+  the factory keeps serving the view's origin and the industry frames it,
+  or the industry serves it; who holds the kit a view loads; and whether
+  a view may be an A2UI surface instead of HTML and JS.
 
 - **Plugin events carried by the host.** A manifest field declaring a
   plugin's events and schemas, the host checking and carrying them,

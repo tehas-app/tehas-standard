@@ -192,7 +192,8 @@ answers what is mechanical; a review never re-checks it by hand.
 | R12 | Does new code skip the checker, or add an escape hatch? |
 | R13 | Does a model or a plugin's core now read the DOM, clock, network or the host API? |
 | R14 | Does a plugin now make its own copy of a surface the host offers? |
-| C1-C9 | Does an external API change without its document, schema, surface line or "Changed in" entry? |
+| C1-C9 | Does an external API change without its document, schema, surface line or "Changed in" entry? Does a private one change without its readers' version pins and the manifest's new set? |
+| A7 | Does a part other than the industry now serve a new page, or add a feature that only a page reaches? |
 
 ## 6. Grading
 

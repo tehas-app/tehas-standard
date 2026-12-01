@@ -192,6 +192,10 @@ built on the tehas kit:
   changes through `press.js`, shared state through `state.js`;
 - styles on `kit.css` and the `tehas-` custom properties.
 
+Under architecture rule A7 only the industry serves pages. Another part's
+page that predates its move to v3 is held to R11 while it stays, and takes
+no new features.
+
 A plugin view loads the kit from the host, never a copy. A plugin view
 may be written as Solid JSX in `src/`; its compiled output imports only
 the names the kit exports (`solid-js`, `@solidjs/web`), mapped to the

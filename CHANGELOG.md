@@ -34,6 +34,19 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 
 ## v3 (draft)
 
+- One UI layer (architecture rule A7): only the industry serves pages to
+  people; every other part offers APIs, and its screens are views it
+  declares (A2UI surfaces, plugin views) that the industry draws in one
+  shell. A page a part served before v3 may stay until its next major,
+  with no new features; the host bridge is frozen. A review question for
+  A7; R11 notes it; the plugin standard's host term and its open
+  questions follow it; patterns §9 adds micro frontends in one application
+  shell.
+- Public and private external APIs (contracts): a private API, read only
+  by our own private parts, may change in any release, with its readers'
+  exact version pins and the manifest of versions that work together; C3's
+  "only add", C4 and A4 bind the public ones. §2 marks each seam.
+
 - Cycle plugins (plugin standard §2b): a blessed plugin of `kind:
   "cycle"` that the host loads into the agent of a cycle, so the agent
   gains a feature, under one term with every other plugin. It runs in the
