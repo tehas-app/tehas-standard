@@ -22,7 +22,7 @@ for the reader; the wording here is ours, not quoted.
 ## Normative references
 
 - BCP 14: [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174), the key words.
-- The rules that apply the patterns: [coding.md](coding.md) (R1 to R14), [architecture.md](architecture.md) (A1 to A7), [contracts.md](contracts.md) (C1 to C9), [plugins.md](plugins.md).
+- The rules that apply the patterns: [coding.md](coding.md) (R1 to R15), [architecture.md](architecture.md) (A1 to A7), [contracts.md](contracts.md) (C1 to C9), [plugins.md](plugins.md).
 
 ## 1. Modules and knowledge
 
@@ -107,6 +107,8 @@ for the reader; the wording here is ours, not quoted.
 | --- | --- | --- | --- |
 | **Islands architecture** | Katie Sylor-Miller and Jason Miller (2020) | A page is server HTML with interactive islands, each a kit island with a pure model and one render file | R11, R13 |
 | **Origin isolation** | the web platform's same-origin policy | A plugin's view runs on its own origin, framed by the host; a shadow root is never treated as a boundary | coding standard §6, plugin standard §9 |
+| **Test oracle** | William Howden, "Theoretical and empirical studies of program testing" (1978) | The prototype decides what the built pages must do; where they disagree, the build is wrong | R15 |
+| **Specification by example** | Gojko Adzic, *Specification by Example* (2011) | The prototype's behaviour is named scenarios a person would act out, run on the prototype and on the build | R15 |
 | **Micro frontends in one application shell** | Thoughtworks Technology Radar (2016); Cam Jackson, "Micro Frontends" (2019) | Each part owns its screens as views it declares; one shell, the industry's, composes and draws them, so a part's screen changes without a release of the shell | A7 |
 
 ## Changes from v2
@@ -114,4 +116,4 @@ for the reader; the wording here is ours, not quoted.
 The patterns of §1 to §6 are v2's. v3 adds §7's microkernel as the frame
 for plugins, §8 and §9, and the front-end side of functional core,
 imperative shell (R13). §9's micro frontends in one application shell
-rest A7.
+rest A7; its test oracle and specification by example rest R15.

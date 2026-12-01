@@ -3,8 +3,8 @@
 Part of tehas-standard v3. A repository follows it when its
 `tehas.toml` says `[standard] version = "v3"` (see [v3/repository.md](repository.md)).
 
-v3 is v2 plus four rules for code that runs in a browser or in a plugin
-(R11 to R14), with the plugin rules written for the plugin standard of
+v3 is v2 plus five rules for code that runs in a browser or in a plugin
+(R11 to R15), with the plugin rules written for the plugin standard of
 this version ([v3/plugins.md](plugins.md), manifest `"plugin": 2`). It names:
 
 | With coding standard v3 | Valid version |
@@ -172,7 +172,7 @@ rewrite.
 
 ## 4. The rules v3 adds
 
-R11 to R14 bind the code a repository ships to a browser or runs as a
+R11 to R15 bind the code a repository ships to a browser or runs as a
 plugin. A repository with neither (a Rust service with no pages) is at
 `v3` as soon as it meets R1 to R10 and the v3 repository conventions.
 
@@ -311,16 +311,55 @@ or compares `src/` with `dist/`, so the plugin's own CI keeps them in step
 
 *Patterns* ([patterns.md](patterns.md) §7, §8): microkernel; capabilities and least authority.
 
+### R15. The prototype is the oracle
+
+MUST, for a repository that serves pages (under architecture rule A7, the
+industry). SHOULD, for a plugin with a view; MUST for a plugin of ours.
+The interface is designed in a prototype first, and the prototype stays
+binding:
+
+- **One prototype.** `prototype/index.html`: one file with sample data,
+  drawn with the kit, served without a build, that shows every view as
+  people see it.
+- **Its behaviour as named scenarios.** `prototype/oracle/scenarios.js`
+  holds each behaviour as a scenario that acts as a person would (presses,
+  types, waits) and checks what the page shows, through a driver only,
+  never the page's internals.
+- **The same scenarios on both.** The oracle runs every scenario on the
+  prototype and on the built pages (a fixture of the program, with sample
+  data, on a free port). A scenario designed in the prototype only is
+  marked so, with the reason.
+- **Where they disagree, the build is wrong,** unless a decision changes
+  the prototype first; then both change in the same pull request. When a
+  pull request merges, the prototype and the build agree.
+- **A change to the prototype adds or updates the scenario that shows
+  it.**
+
+The work goes in three steps. 1: bring the prototype up to the build, if
+it is behind. 2: design in the prototype, fast, shown to the person who
+decides, round after round, without the deep checks between rounds.
+3: build the settled design into the code with every check, its
+scenarios in the oracle, before the pull request opens.
+
+*Checked:* an `oracle` CI job that runs the scenarios on the prototype and
+on the built pages, and fails on a difference or a scenario that is not
+run on both without its reason; in review ([v3/repository.md](repository.md)
+§5). A pull request that changes a page's files and nothing under
+`prototype/` answers the R15 review question.
+
+*Patterns* ([patterns.md](patterns.md) §9): test oracle; specification by
+example.
+
 ## 5. Where v3 is enforced
 
 | Place | What it holds |
 | --- | --- |
-| The repository's architecture test | R1 to R14's mechanical checks, from `architecture.toml`, by the canonical `scripts/architecture.py` |
-| The repository's CI | the `architecture`, `types` and, for plugins, `plugin` jobs |
+| The repository's architecture test | R1 to R14's mechanical checks (R15 is checked by its CI job and review), from `architecture.toml`, by the canonical `scripts/architecture.py` |
+| The repository's CI | the `architecture`, `types` and, for plugins, `plugin` jobs; for pages and plugin views, `oracle` (R15) |
 | The host, at vetting | the plugin standard's `dist/` rules (§7 there): it refuses unsafe code, never code for its style |
 | The vetted list | a plugin of ours is listed `vetted` only at `v3` with its architecture test green at the vetted commit |
-| The starter | `tehas plugin new`, which scaffolds and checks `src/` and `dist/`, from a template repository at `v3`: `tehas.toml`, `architecture.toml`, the script at this tag's hash, one view island on the kit, a pure model with a test, the `types` and `plugin` jobs, `src/` and a built `dist/` |
-| Review | the review questions of [v3/repository.md](repository.md) §5, R11 to R14 included |
+| The starter | `tehas plugin new`, which scaffolds and checks `src/` and `dist/`, from a template repository at `v3`: `tehas.toml`, `architecture.toml`, the script at this tag's hash, one view island on the kit, a pure model with a test, a `prototype/` with its oracle and one scenario, the `types` and `plugin` jobs, `src/` and a built `dist/` |
+| Review | the review questions of [v3/repository.md](repository.md) §5, R11 to R15 included |
 
 ## 6. Isolation is the frame, not the component
 
@@ -339,4 +378,5 @@ it does not ship a component into that page.
 | No type rule | R12: one pinned strict checker per language, with a ratchet |
 | R3 for Rust only, in practice | R13: R3 for JavaScript models and plugin drivers |
 | No plugin rule | R14 and the plugin standard (`"plugin": 2`) |
+| No method for interfaces | R15: the prototype is the oracle, its scenarios run on the prototype and the build |
 | `.tehas/coding-standard`: `v1` or `v2`, one line | `tehas.toml`, `[standard] version`: adds `"v3"` and minors as `"v3.1"`; one owner per table ([v3/repository.md](repository.md) §1) |
