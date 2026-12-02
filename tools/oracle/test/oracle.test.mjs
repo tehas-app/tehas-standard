@@ -123,3 +123,20 @@ test("with ORACLE_BROWSER named, a missing playwright-core fails the browser run
     assert.match(unnamed.stdout, /SKIPPED the browser check: playwright-core is not installed/);
   } finally { s.drop(); }
 });
+
+test("a kit vendored with its kit.sha256 checks itself with no setting, and refuses a changed file", () => {
+  const vendored = (s) => fs.copyFileSync(HASHES, path.join(s.root, "prototype", "oracle", "kit.sha256"));
+  const env = { ...process.env };
+  delete env.ORACLE_KIT_HASHES;
+  const s = scratchTemplate();
+  try {
+    vendored(s);
+    const run = () => spawnSync("npm", ["run", "--silent", "test"], { cwd: s.oracle, env, encoding: "utf8", timeout: 300000 });
+    const ok = run();
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+    fs.appendFileSync(path.join(s.oracle, "kit", "poll.js"), "// changed\n");
+    const changed = run();
+    assert.equal(changed.status, 1, changed.stdout + changed.stderr);
+    assert.match(changed.stdout, /REFUSED kit\/poll\.js differs from its hash/);
+  } finally { s.drop(); }
+});

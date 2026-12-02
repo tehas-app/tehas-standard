@@ -208,6 +208,9 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   repository copies `kit/` byte for byte and checks it against
   `tools/oracle.sha256`. With a starter template and the kit's own tests,
   run in CI by `.github/workflows/oracle.yml`.
+- `tools/dot_tehas.py` vendors the oracle kit for a repository with
+  `prototype/oracle/oracle.config.js`, checked against the tag's
+  `tools/oracle.sha256` and pinned in `[sha256]`; `sync` takes it whole.
 
 ## v2
 

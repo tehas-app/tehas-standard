@@ -8,6 +8,7 @@ python3 -I -m unittest discover -s tools -p '*_test.py'"""
 import hashlib
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -374,6 +375,218 @@ class Review(unittest.TestCase):
         code, out = run("sync", "--version", "v2.1", "--root", r.root, "--from", s.root, "--no-run")
         self.assertEqual(code, 2, out)
         self.assertIn("scripts/architecture_test.py: a symlink", out)
+
+
+def with_kit(s, files, tag):
+    """The standard `s` with the oracle kit `files` ({name: text}) and its list, committed at `tag`."""
+    lines = []
+    for name, text in sorted(files.items()):
+        s.write(f"tools/oracle/kit/{name}", text)
+        lines.append(f"{hashlib.sha256(text.encode()).hexdigest()}  kit/{name}\n")
+    s.write("tools/oracle.sha256", "".join(lines))
+    s.commit(tag)
+    return s
+
+
+ORACLE = {"prototype/oracle/oracle.config.js": "export default {};\n",
+          "prototype/oracle/scenarios.js": "export const scenarios = [];\n"}
+
+
+class OracleKit(unittest.TestCase):
+    def kit_standard(self):
+        s = standard(tag=None)
+        return with_kit(s, {"run.js": "// run\n", "poll.js": "// poll\n"}, "v2.1")
+
+    def test_migrate_vendors_and_pins_the_kit_for_a_repository_with_an_oracle(self):
+        s, r = self.kit_standard(), repository(extra=ORACLE)
+        code, out = migrate(r, s)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(r.read("prototype/oracle/kit/run.js"), b"// run\n")
+        sums = tomllib.loads(r.read(".tehas/tehas.toml").decode())["sha256"]
+        self.assertEqual(sums["prototype/oracle/kit/poll.js"], hashlib.sha256(b"// poll\n").hexdigest())
+        r.commit()
+        # the architecture script checks each vendored kit file by its pin
+        code, out = architecture(r)
+        self.assertEqual(code, 0, out)
+        r.write("prototype/oracle/kit/run.js", "// changed\n")
+        r.commit()
+        code, out = architecture(r)
+        self.assertEqual(code, 2, out)
+        self.assertIn("prototype/oracle/kit/run.js: sha256", out)
+
+    def test_migrate_vendors_no_kit_without_an_oracle(self):
+        s, r = self.kit_standard(), repository()
+        code, out = migrate(r, s)
+        self.assertEqual(code, 0, out)
+        self.assertFalse(r.exists("prototype/oracle/kit/run.js"))
+
+    def test_sync_takes_the_kit_whole_adding_changing_and_removing_files(self):
+        s, r = self.kit_standard(), repository(extra=ORACLE)
+        migrate(r, s)
+        r.commit()
+        s.write("v2.2/coding.md", "# Coding standard v2.2\n")
+        s.write("v2.2/checks/rust.toml", LIBRARY.format(pattern="/api/"))
+        sh("git", "rm", "-q", "tools/oracle/kit/poll.js", cwd=s.root)
+        with_kit(s, {"run.js": "// run, changed\n", "serve.js": "// serve\n"}, "v2.2")
+        code, out = run("sync", "--version", "v2.2", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(r.read("prototype/oracle/kit/run.js"), b"// run, changed\n")
+        self.assertEqual(r.read("prototype/oracle/kit/serve.js"), b"// serve\n")
+        self.assertFalse(r.exists("prototype/oracle/kit/poll.js"))
+        sums = tomllib.loads(r.read(".tehas/tehas.toml").decode())["sha256"]
+        self.assertEqual(sorted(p for p in sums if p.startswith("prototype/")),
+                         ["prototype/oracle/kit.sha256", "prototype/oracle/kit/run.js",
+                          "prototype/oracle/kit/serve.js"])
+        self.assertEqual(r.read("prototype/oracle/kit.sha256"), s.read("tools/oracle.sha256"))
+        staged = subprocess.run(["git", "diff", "--cached", "--name-status"], cwd=r.root,
+                                capture_output=True, text=True).stdout
+        self.assertIn("D\tprototype/oracle/kit/poll.js", staged)
+
+    def test_sync_gives_the_kit_to_a_repository_whose_oracle_came_after_its_move(self):
+        s, r = self.kit_standard(), repository()
+        migrate(r, s)
+        r.commit()
+        for path, text in ORACLE.items():
+            r.write(path, text)
+        r.commit()
+        code, out = run("sync", "--version", "v2.1", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(r.read("prototype/oracle/kit/run.js"), b"// run\n")
+        self.assertIn("prototype/oracle/kit/run.js", out)
+
+    def test_sync_to_the_same_version_with_a_kit_changes_nothing(self):
+        s, r = self.kit_standard(), repository(extra=ORACLE)
+        migrate(r, s)
+        r.commit()
+        before = r.tree()
+        code, out = run("sync", "--version", "v2.1", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(r.tree(), before)
+
+    def test_a_pinned_kit_and_a_version_without_one_is_refused(self):
+        s, r = self.kit_standard(), repository(extra=ORACLE)
+        migrate(r, s)
+        r.commit()
+        s.write("v2.2/coding.md", "# Coding standard v2.2\n")
+        s.write("v2.2/checks/rust.toml", LIBRARY.format(pattern="/api/"))
+        sh("git", "rm", "-q", "-r", "tools/oracle", "tools/oracle.sha256", cwd=s.root)
+        s.commit("v2.2")
+        before = r.tree()
+        code, out = run("sync", "--version", "v2.2", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("pinned, and the standard at v2.2 has no tools/oracle.sha256", out)
+        self.assertEqual(r.tree(), before)
+
+    def test_a_kit_file_that_is_not_its_listed_hash_is_refused(self):
+        s = standard(tag=None)
+        s.write("tools/oracle/kit/run.js", "// run\n")
+        s.write("tools/oracle.sha256", "0" * 64 + "  kit/run.js\n")
+        s.commit("v2.1")
+        r = repository(extra=ORACLE)
+        code, out = migrate(r, s)
+        self.assertEqual(code, 2, out)
+        self.assertIn("tools/oracle/kit/run.js at v2.1: missing, or not the sha256", out)
+
+    def test_sync_removes_only_kit_files_and_the_products_files_beside_it_stay(self):
+        extra = dict(ORACLE, **{"prototype/oracle/notes.js": "// the product's own\n"})
+        s, r = self.kit_standard(), repository(extra=extra)
+        migrate(r, s)
+        r.commit()
+        s.write("v2.2/coding.md", "# Coding standard v2.2\n")
+        s.write("v2.2/checks/rust.toml", LIBRARY.format(pattern="/api/"))
+        sh("git", "rm", "-q", "tools/oracle/kit/poll.js", cwd=s.root)
+        with_kit(s, {"run.js": "// run\n"}, "v2.2")
+        code, out = run("sync", "--version", "v2.2", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        self.assertFalse(r.exists("prototype/oracle/kit/poll.js"))
+        for path, text in extra.items():
+            self.assertEqual(r.read(path), text.encode(), path)
+
+    def test_a_symlinked_kit_folder_is_refused_and_nothing_outside_it_changes(self):
+        s, r = self.kit_standard(), repository(extra=ORACLE)
+        migrate(r, s)
+        r.commit()
+        outside = Git()
+        outside.write("poll.js", "// not the kit\n")
+        outside.write("run.js", "// not the kit\n")
+        outside.commit()
+        sh("git", "rm", "-q", "-r", "prototype/oracle/kit", cwd=r.root)
+        os.symlink(outside.root, os.path.join(r.root, "prototype/oracle/kit"))
+        s.write("v2.2/coding.md", "# Coding standard v2.2\n")
+        s.write("v2.2/checks/rust.toml", LIBRARY.format(pattern="/api/"))
+        sh("git", "rm", "-q", "tools/oracle/kit/poll.js", cwd=s.root)
+        with_kit(s, {"run.js": "// run, changed\n"}, "v2.2")
+        code, out = run("sync", "--version", "v2.2", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("prototype/oracle/kit: a symlink", out)
+        self.assertEqual(outside.read("poll.js"), b"// not the kit\n")
+        self.assertEqual(outside.read("run.js"), b"// not the kit\n")
+
+    def test_a_pin_that_leaves_the_kit_folder_is_refused_and_the_config_stays(self):
+        s, r = self.kit_standard(), repository(extra=ORACLE)
+        migrate(r, s)
+        r.commit()
+        text = r.read(".tehas/tehas.toml").decode() + '"prototype/oracle/kit/../oracle.config.js" = "' + "0" * 64 + '"\n'
+        r.write(".tehas/tehas.toml", text)
+        r.commit()
+        s.write("v2.2/coding.md", "# Coding standard v2.2\n")
+        s.write("v2.2/checks/rust.toml", LIBRARY.format(pattern="/api/"))
+        s.commit("v2.2")
+        code, out = run("sync", "--version", "v2.2", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("not a file directly in prototype/oracle/kit/", out)
+        self.assertEqual(r.read("prototype/oracle/oracle.config.js"), ORACLE["prototype/oracle/oracle.config.js"].encode())
+
+
+class OracleKitWhole(unittest.TestCase):
+    """The real kit, its list and its own self-check, and files the kit does not list."""
+
+    def real_kit_standard(self):
+        s = standard(tag=None)
+        kit = os.path.join(HERE, "oracle", "kit")
+        files = {}
+        for name in sorted(os.listdir(kit)):
+            with open(os.path.join(kit, name), encoding="utf-8") as f:
+                files[name] = f.read()
+        return with_kit(s, files, "v2.1")
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_a_synced_kit_passes_its_own_self_check_and_a_changed_file_fails_it(self):
+        s, r = self.real_kit_standard(), repository(extra=ORACLE)
+        migrate(r, s)
+        r.commit()
+        code, out = run("sync", "--version", "v2.1", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        check = ("import('./prototype/oracle/kit/config.js')"
+                 ".then((m) => { const bad = m.checkKit(); console.log(bad.join('\\n')); process.exit(bad.length ? 1 : 0); })")
+        env = {k: v for k, v in os.environ.items() if k != "ORACLE_KIT_HASHES"}
+        p = subprocess.run(["node", "--input-type=module", "-e", check], cwd=r.root, env=env,
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        with open(os.path.join(r.root, "prototype/oracle/kit/poll.js"), "a") as f:
+            f.write("// changed\n")
+        p = subprocess.run(["node", "--input-type=module", "-e", check], cwd=r.root, env=env,
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("kit/poll.js differs from its hash", p.stdout)
+
+    def test_a_file_the_kit_does_not_list_is_refused_by_migrate_and_by_sync(self):
+        s = with_kit(standard(tag=None), {"run.js": "// run\n"}, "v2.1")
+        r = repository(extra=dict(ORACLE, **{"prototype/oracle/kit/mine.js": "// left here\n"}))
+        before = r.tree()
+        code, out = migrate(r, s)
+        self.assertEqual(code, 2, out)
+        self.assertIn("prototype/oracle/kit/mine.js: in the kit folder, and the standard's kit does not list it", out)
+        self.assertEqual(r.tree(), before)
+        r2 = repository(extra=ORACLE)
+        migrate(r2, s)
+        r2.commit()
+        r2.write("prototype/oracle/kit/mine.js", "// left here\n")
+        r2.commit()
+        code, out = run("sync", "--version", "v2.1", "--root", r2.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("prototype/oracle/kit/mine.js: in the kit folder", out)
+        self.assertEqual(r2.read("prototype/oracle/kit/mine.js"), b"// left here\n")
 
 
 if __name__ == "__main__":
