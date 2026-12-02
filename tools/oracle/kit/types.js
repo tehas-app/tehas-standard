@@ -52,6 +52,7 @@
  * @property {string} busy            a selector that, while it matches, means "still loading"
  * @property {(w: any) => void} standIns   the product's own stand-ins, after the kit's
  * @property {(p: Page, target: string) => Record<string, any>} methods  the product's own page members
+ * @property {undefined | ((name: string) => string)} sample  the prototype address's part that names a sample world
  * @property {null | {
  *   base: string,
  *   fixture: { command: string, args: string[], ready: RegExp, env: Record<string, string> },

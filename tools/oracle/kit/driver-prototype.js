@@ -45,7 +45,11 @@ export function driver(config) {
       type: (sel, text) => typeInto(p, sel, text),
       // The route the address names now, in the built page's form.
       route() { const h = p.w.location.hash; return h.startsWith("#/") ? h.slice(1) : "/"; },
-      goto(r, sample) { boot(BASE + (sample ? "?sample=" + sample : "") + "#" + r); return p.drawn(); },
+      goto(r, sample) {
+        if (sample && !config.sample) throw new Error("goto with a sample needs `sample` in oracle.config.js");
+        boot(BASE + (sample ? config.sample(sample) : "") + "#" + r);
+        return p.drawn();
+      },
       reload() { boot(p.w.location.href); return p.drawn(); },
       back() { p.w.history.back(); },
       forward() { p.w.history.forward(); },

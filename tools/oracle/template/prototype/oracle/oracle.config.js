@@ -7,6 +7,8 @@ export default {
   // The prototype, served without a build, and the scenarios run on it.
   prototype: "../index.html",
   scenarios: "./scenarios.js",
+  // How the prototype's address names a sample world (`p.goto(route, name)`).
+  sample: (name) => "?sample=" + encodeURIComponent(name),
   built: {
     // The built pages' address under the fixture's.
     base: "/app",
@@ -23,6 +25,8 @@ export default {
       export: "Page",
       start: (Page, o) => Page.start(o),
     },
+    // The built pages hold no live stream, so no request stays open.
+    live: () => false,
   },
   browser: {
     routes: [["the notes", "/"], ["about", "/about"]],

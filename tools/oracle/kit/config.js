@@ -57,7 +57,7 @@ function findConfig(given) {
   throw new ConfigError("no oracle.config.js here or in prototype/oracle/; name one with --config");
 }
 
-const TOP = ["prototype", "prototypeBase", "scenarios", "busy", "standIns", "methods", "built", "browser"];
+const TOP = ["prototype", "prototypeBase", "scenarios", "busy", "standIns", "methods", "sample", "built", "browser"];
 const BUILT = ["base", "fixture", "page", "reset", "live"];
 const FIXTURE = ["command", "args", "ready", "env"];
 const PAGE = ["module", "export", "start"];
@@ -83,6 +83,7 @@ export async function loadConfig(given, needs = {}) {
   const obj = (v, at) => { if (!v || typeof v !== "object" || Array.isArray(v)) throw bad(at + " must be an object"); return v; };
   const only = (v, keys, at) => { for (const k of Object.keys(v)) if (!keys.includes(k)) throw bad("unknown key " + at + k); };
   const str = (v, at) => { if (typeof v !== "string" || !v) throw bad(at + " must be a string that is not empty"); return v; };
+  const need = (v, at) => { if (v === undefined) throw bad(at + " is missing"); return v; };
   const fn = (v, at) => { if (v !== undefined && typeof v !== "function") throw bad(at + " must be a function"); return v; };
   const file_ = (v, at) => { const f = path.resolve(dir, str(v, at)); if (!fs.existsSync(f)) throw bad(at + " names " + f + ", which is missing"); return f; };
 
@@ -100,6 +101,9 @@ export async function loadConfig(given, needs = {}) {
     scenarios: file_(raw.scenarios, "scenarios"),
     busy: raw.busy || "",
     standIns: fn(raw.standIns, "standIns") || (() => {}),
+    // How the prototype's address names a sample world; a product with none
+    // leaves it out, and a scenario that asks for one then fails.
+    sample: fn(raw.sample, "sample"),
     methods: fn(raw.methods, "methods") || (() => ({})),
     built: null,
     browser: null,
@@ -133,7 +137,9 @@ export async function loadConfig(given, needs = {}) {
       fixture: { command: str(fx.command, "built.fixture.command"), args: fx.args, ready: fx.ready, env: fx.env || {} },
       page: { module: file_(pg.module, "built.page.module"), export: str(pg.export, "built.page.export"), start: fn(pg.start, "built.page.start") || ((P, o) => P.start(o)) },
       reset,
-      live: fn(b.live, "built.live") || ((url, accept) => new URL(url).pathname.endsWith("/live") || /x-ndjson/.test(accept)),
+      // Which requests are a live stream that stays open, so the waits do
+      // not count them as calls still out. Each product names its own.
+      live: need(fn(b.live, "built.live"), "built.live"),
     };
   }
 
