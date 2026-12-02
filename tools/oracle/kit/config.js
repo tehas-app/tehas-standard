@@ -17,14 +17,21 @@ export class ConfigError extends Error {}
 
 const KIT = path.dirname(fileURLToPath(import.meta.url));
 
+/** The hash list a repository vendors beside its kit (`prototype/oracle/kit.sha256`), if it is there. */
+function vendoredList() {
+  const f = path.join(KIT, "..", "kit.sha256");
+  return fs.existsSync(f) ? f : undefined;
+}
+
 /**
  * The kit files that differ from the hash list `list` (sha256sum format,
  * `<sha256>  kit/<file>`, paths relative to the kit's parent), and those
- * the list leaves out. Empty when `list` is unset.
+ * the list leaves out. `list` is ORACLE_KIT_HASHES, else the repository's
+ * vendored `kit.sha256` beside the kit; empty when there is neither.
  * @param {string | undefined} list
  * @returns {string[]}
  */
-export function checkKit(list = process.env.ORACLE_KIT_HASHES) {
+export function checkKit(list = process.env.ORACLE_KIT_HASHES || vendoredList()) {
   if (!list) return [];
   let text;
   try { text = fs.readFileSync(list, "utf8"); } catch (e) { return ["cannot read the hash list " + list + ": " + e.message]; }
