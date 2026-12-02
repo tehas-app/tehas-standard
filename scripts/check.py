@@ -9,6 +9,9 @@
 3. Every tagged version has its directory.
 4. `tools/architecture.py.sha256` is the sha256 of `tools/architecture.py`,
    the hash a repository checks its copy against.
+5. `tools/oracle.sha256` lists exactly the files under `tools/oracle/kit/`,
+   each with its sha256, sorted: the list a repository checks its copy of
+   the oracle kit against.
 
 Exit 0 when all hold, 1 otherwise, naming each failure.
 """
@@ -26,7 +29,7 @@ TAG = re.compile(r"v[1-9][0-9]*(\.[0-9]+)?")
 def links() -> list[str]:
     bad = []
     for md in sorted(ROOT.rglob("*.md")):
-        if ".git" in md.parts:
+        if ".git" in md.parts or "node_modules" in md.parts:
             continue
         for target in LINK.findall(md.read_text(encoding="utf-8")):
             if re.match(r"[a-z]+:", target) or target.startswith("#"):
@@ -61,8 +64,22 @@ def architecture_hash() -> list[str]:
     return []
 
 
+def oracle_hashes() -> list[str]:
+    kit = ROOT / "tools" / "oracle" / "kit"
+    published = ROOT / "tools" / "oracle.sha256"
+    if not published.is_file():
+        return ["tools/oracle.sha256: missing"]
+    files = sorted(p for p in kit.rglob("*") if p.is_file())
+    want = "".join(
+        f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.relative_to(kit.parent).as_posix()}\n" for p in files
+    )
+    if published.read_text(encoding="utf-8") != want:
+        return [f"tools/oracle.sha256: not the hashes of tools/oracle/kit/; write:\n{want.rstrip()}"]
+    return []
+
+
 def main() -> int:
-    bad = links() + tagged_directories() + architecture_hash()
+    bad = links() + tagged_directories() + architecture_hash() + oracle_hashes()
     for line in bad:
         print(line)
     print("ok" if not bad else f"{len(bad)} failure(s)")
