@@ -8,6 +8,7 @@ python3 -I -m unittest discover -s tools -p '*_test.py'"""
 import hashlib
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -434,7 +435,9 @@ class OracleKit(unittest.TestCase):
         self.assertFalse(r.exists("prototype/oracle/kit/poll.js"))
         sums = tomllib.loads(r.read(".tehas/tehas.toml").decode())["sha256"]
         self.assertEqual(sorted(p for p in sums if p.startswith("prototype/")),
-                         ["prototype/oracle/kit/run.js", "prototype/oracle/kit/serve.js"])
+                         ["prototype/oracle/kit.sha256", "prototype/oracle/kit/run.js",
+                          "prototype/oracle/kit/serve.js"])
+        self.assertEqual(r.read("prototype/oracle/kit.sha256"), s.read("tools/oracle.sha256"))
         staged = subprocess.run(["git", "diff", "--cached", "--name-status"], cwd=r.root,
                                 capture_output=True, text=True).stdout
         self.assertIn("D\tprototype/oracle/kit/poll.js", staged)
@@ -533,6 +536,57 @@ class OracleKit(unittest.TestCase):
         self.assertEqual(code, 2, out)
         self.assertIn("not a file directly in prototype/oracle/kit/", out)
         self.assertEqual(r.read("prototype/oracle/oracle.config.js"), ORACLE["prototype/oracle/oracle.config.js"].encode())
+
+
+class OracleKitWhole(unittest.TestCase):
+    """The real kit, its list and its own self-check, and files the kit does not list."""
+
+    def real_kit_standard(self):
+        s = standard(tag=None)
+        kit = os.path.join(HERE, "oracle", "kit")
+        files = {}
+        for name in sorted(os.listdir(kit)):
+            with open(os.path.join(kit, name), encoding="utf-8") as f:
+                files[name] = f.read()
+        return with_kit(s, files, "v2.1")
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_a_synced_kit_passes_its_own_self_check_and_a_changed_file_fails_it(self):
+        s, r = self.real_kit_standard(), repository(extra=ORACLE)
+        migrate(r, s)
+        r.commit()
+        code, out = run("sync", "--version", "v2.1", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        check = ("import('./prototype/oracle/kit/config.js')"
+                 ".then((m) => { const bad = m.checkKit(); console.log(bad.join('\\n')); process.exit(bad.length ? 1 : 0); })")
+        env = {k: v for k, v in os.environ.items() if k != "ORACLE_KIT_HASHES"}
+        p = subprocess.run(["node", "--input-type=module", "-e", check], cwd=r.root, env=env,
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        with open(os.path.join(r.root, "prototype/oracle/kit/poll.js"), "a") as f:
+            f.write("// changed\n")
+        p = subprocess.run(["node", "--input-type=module", "-e", check], cwd=r.root, env=env,
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("kit/poll.js differs from its hash", p.stdout)
+
+    def test_a_file_the_kit_does_not_list_is_refused_by_migrate_and_by_sync(self):
+        s = with_kit(standard(tag=None), {"run.js": "// run\n"}, "v2.1")
+        r = repository(extra=dict(ORACLE, **{"prototype/oracle/kit/mine.js": "// left here\n"}))
+        before = r.tree()
+        code, out = migrate(r, s)
+        self.assertEqual(code, 2, out)
+        self.assertIn("prototype/oracle/kit/mine.js: in the kit folder, and the standard's kit does not list it", out)
+        self.assertEqual(r.tree(), before)
+        r2 = repository(extra=ORACLE)
+        migrate(r2, s)
+        r2.commit()
+        r2.write("prototype/oracle/kit/mine.js", "// left here\n")
+        r2.commit()
+        code, out = run("sync", "--version", "v2.1", "--root", r2.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("prototype/oracle/kit/mine.js: in the kit folder", out)
+        self.assertEqual(r2.read("prototype/oracle/kit/mine.js"), b"// left here\n")
 
 
 if __name__ == "__main__":
