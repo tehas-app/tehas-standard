@@ -74,7 +74,12 @@ tools/oracle.sha256      the sha256 of each kit file, as sha256sum writes it
 
 **Take it.** A repository copies `tools/oracle/kit/` from the tag it
 follows into `prototype/oracle/kit/`, byte for byte, and never edits the
-copy. It keeps `tools/oracle.sha256` from the same tag beside it. The kit
+copy. From `.tehas/`, `dot_tehas.py` makes the copy: `migrate` and `sync`
+vendor the kit for a repository that has `prototype/oracle/oracle.config.js`,
+check each file against the tag's `tools/oracle.sha256`, and pin each in
+`.tehas/tehas.toml` `[sha256]`, so the architecture script refuses a changed
+copy. `sync` takes the kit whole: a file the new tag no longer lists is
+removed. It keeps `tools/oracle.sha256` from the same tag beside it. The kit
 checks itself: with `ORACLE_KIT_HASHES` naming that list, `kit/run.js` and
 `kit/browser.js` refuse to run if any kit file differs from its hash, or if
 the folder holds a file the list does not name. CI needs no network for
