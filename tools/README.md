@@ -95,9 +95,13 @@ the check. A change to the kit is a pull request here, with new hashes;
   and the scenarios; the built pages' base path; the fixture's command,
   arguments, environment and the pattern of its ready line, whose first
   group is the address it serves at; the page module, its export and how
-  to start it; the browser run's routes and its `shown(page)` test; and
-  the product's own stand-ins, page members, loading selector and fixture
-  reset. A missing or malformed key stops the run with its name.
+  to start it; which built requests are a live stream that stays open
+  (`built.live`, required for the built run); how the prototype's address
+  names a sample world (`sample`, needed only by a scenario that asks for
+  one); the browser run's routes and its `shown(page)` test; and the
+  product's own stand-ins, page members, loading selector and fixture
+  reset. A missing or malformed key stops the run with its name. The kit
+  has no product's defaults for these.
 
 **Run.** `prototype/oracle/package.json` pins `jsdom` 24.1.3 and
 `playwright-core` 1.49.1 exactly, and has four scripts:
@@ -111,15 +115,16 @@ npm run test:browser   the built pages in Chromium, at 390 and 1280 px
 
 `test:both` is the CI job: `npm ci && npm run test:both` in
 `prototype/oracle`, with `ORACLE_KIT_HASHES` set. `test:browser` says
-SKIPPED and exits 0 where no browser is found, unless `ORACLE_BROWSER`
-names one, which must then start. `ORACLE_BASE_URL` runs against a fixture
+SKIPPED and exits 0 where no browser is found or playwright-core is not
+installed, unless `ORACLE_BROWSER` names a browser: then each of those
+fails, and the browser must start. `ORACLE_BASE_URL` runs against a fixture
 already serving; `ORACLE_SHOTS` names a folder for screenshots.
 
 Here, `.github/workflows/oracle.yml` runs the kit's tests and the
 template's `test:both` on a scratch copy with the kit vendored in:
 
 ```
-cd tools/oracle/template/prototype/oracle && npm ci
+(cd tools/oracle/template/prototype/oracle && npm ci)
 node --test tools/oracle/test/*.test.mjs
 node tools/oracle/test/scratch.mjs test:both
 ```
