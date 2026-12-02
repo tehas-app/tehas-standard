@@ -8,6 +8,7 @@
 //   node --test tools/oracle/test/
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
@@ -80,4 +81,45 @@ test("a malformed setting stops the run before it starts", () => {
   assert.equal(r.status, 1, r.out);
   assert.match(r.out, /oracle: .*oracle\.config\.js: built\.page\.export must be a string/);
   assert.doesNotMatch(r.out, /The oracle on/);
+});
+
+test("a built run whose config does not say which requests are live is stopped, and the prototype run is not", () => {
+  const drop = (s) => edit(path.join(s.oracle, "oracle.config.js"), "    live: () => false,\n", "");
+  const built = runChanged("test:built", drop);
+  assert.equal(built.status, 1, built.out);
+  assert.match(built.out, /built\.live is missing/);
+  assert.doesNotMatch(built.out, /The oracle on/);
+  const proto = runChanged("test", drop);
+  assert.equal(proto.status, 0, proto.out);
+});
+
+test("a scenario that asks for a sample fails when the config names no sample address", () => {
+  const r = runChanged("test", (s) => {
+    edit(path.join(s.oracle, "oracle.config.js"), '  sample: (name) => "?sample=" + encodeURIComponent(name),\n', "");
+    fs.appendFileSync(path.join(s.oracle, "scenarios.js"),
+      'scenario("asks for a sample", async (p, check) => { await p.goto("/", "small"); check("drawn", true); });\n');
+  });
+  assert.equal(r.status, 1, r.out);
+  assert.match(r.out, /FAIL asks for a sample[\s\S]*goto with a sample needs `sample` in oracle\.config\.js/);
+});
+
+test("with ORACLE_BROWSER named, a missing playwright-core fails the browser run; unnamed, it skips", () => {
+  const s = scratchTemplate();
+  try {
+    // node_modules without playwright-core: every other package linked in.
+    const nm = path.join(s.oracle, "node_modules");
+    const from = fs.realpathSync(nm);
+    fs.unlinkSync(nm);
+    fs.mkdirSync(nm);
+    for (const e of fs.readdirSync(from)) if (e !== "playwright-core") fs.symlinkSync(path.join(from, e), path.join(nm, e));
+    const env = { ...process.env, ORACLE_KIT_HASHES: HASHES };
+    delete env.ORACLE_BROWSER;
+    const run = (extra) => spawnSync("npm", ["run", "--silent", "test:browser"], { cwd: s.oracle, env: { ...env, ...extra }, encoding: "utf8", timeout: 120000 });
+    const named = run({ ORACLE_BROWSER: path.join(s.root, "no-such-browser") });
+    assert.equal(named.status, 1, named.stdout + named.stderr);
+    assert.match(named.stdout, /FAIL ORACLE_BROWSER is set, but the package playwright-core is not installed/);
+    const unnamed = run({});
+    assert.equal(unnamed.status, 0, unnamed.stdout + unnamed.stderr);
+    assert.match(unnamed.stdout, /SKIPPED the browser check: playwright-core is not installed/);
+  } finally { s.drop(); }
 });
