@@ -16,9 +16,9 @@
 //
 // The browser is ORACLE_BROWSER (a path) when it is set, else playwright's
 // own Chromium if it is installed (npx playwright@1.49.1 install chromium).
-// With neither, or with no playwright-core, or when playwright's own will
-// not start, the run says SKIPPED and exits 0; ORACLE_BROWSER that will not
-// start fails. ORACLE_SHOTS names a folder for a screenshot of each view.
+// With ORACLE_BROWSER unset and no playwright-core, no Chromium, or one
+// that will not start, the run says SKIPPED and exits 0. With
+// ORACLE_BROWSER set, each of those fails. ORACLE_SHOTS names a folder for a screenshot of each view.
 // ORACLE_BASE_URL names a fixture already serving; else the configured one
 // is started. --config <file> as for run.js. Exits 1 on any failure.
 
@@ -45,7 +45,10 @@ const skip = (why) => { console.log("SKIPPED the browser check: " + why); proces
 
 /** @type {any} */
 let chromium;
-try { ({ chromium } = await import("playwright-core")); } catch (_) { skip("playwright-core is not installed"); }
+try { ({ chromium } = await import("playwright-core")); } catch (_) {
+  if (process.env.ORACLE_BROWSER) { console.log("FAIL ORACLE_BROWSER is set, but the package playwright-core is not installed"); process.exit(1); }
+  skip("playwright-core is not installed");
+}
 const exe = process.env.ORACLE_BROWSER || chromium.executablePath();
 if (!exe || !fs.existsSync(exe)) {
   // A browser named on purpose must run; one merely looked for may be missing.
