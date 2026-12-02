@@ -79,11 +79,15 @@ vendor the kit for a repository that has `prototype/oracle/oracle.config.js`,
 check each file against the tag's `tools/oracle.sha256`, and pin each in
 `.tehas/tehas.toml` `[sha256]`, so the architecture script refuses a changed
 copy. `sync` takes the kit whole: a file the new tag no longer lists is
-removed. It keeps `tools/oracle.sha256` from the same tag beside it. The kit
-checks itself: with `ORACLE_KIT_HASHES` naming that list, `kit/run.js` and
-`kit/browser.js` refuse to run if any kit file differs from its hash, or if
-the folder holds a file the list does not name. CI needs no network for
-the check. A change to the kit is a pull request here, with new hashes;
+removed. They also copy the tag's `tools/oracle.sha256` as
+`prototype/oracle/kit.sha256`, pinned like the kit, and refuse a file in
+`kit/` that the tag's kit does not list, naming it. The kit checks itself:
+against `ORACLE_KIT_HASHES` when it names a list, else against
+`kit.sha256` beside the kit, `kit/run.js` and `kit/browser.js` refuse to
+run if any kit file differs from its hash, or if the folder holds a file
+the list does not name. CI needs no network for the check. A limit: a kit
+file that is a hard link to a file elsewhere is written through, since
+nothing in the folder shows it; git stores the file, not the link. A change to the kit is a pull request here, with new hashes;
 `scripts/check.py` checks that `tools/oracle.sha256` matches the kit.
 
 **Write.** The product writes three files, as the template has them:
