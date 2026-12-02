@@ -73,6 +73,7 @@ ORACLE = "prototype/oracle"
 KIT = f"{ORACLE}/kit"
 KIT_CONFIG = f"{ORACLE}/oracle.config.js"
 KIT_LIST = "tools/oracle.sha256"
+KIT_HASHES = f"{ORACLE}/kit.sha256"
 KIT_NAME = r"[A-Za-z0-9_-][A-Za-z0-9_.-]*"
 KIT_LINE = re.compile(rf"([0-9a-f]{{64}})  kit/({KIT_NAME})")
 COUNTED = ("pattern", "standard", "mode", "comment", "start", "end")
@@ -127,23 +128,33 @@ def source_of(path, version):
         return f"tools/{path[len('scripts/'):]}"
     if path.startswith(f"{KIT}/") and re.fullmatch(KIT_NAME, path[len(KIT) + 1:]):
         return f"tools/oracle/kit/{path[len(KIT) + 1:]}"
+    if path == KIT_HASHES:
+        return KIT_LIST
     raise Refused(f"{path}: pinned, and not a file this tool vendors ({LIBRARY_DIR}/<profile>.toml, "
                   f"scripts/{{{','.join(SCRIPTS)}}}, {KIT}/<file>)")
 
 
 def kit_folder(root, paths):
     """Refuses, before anything is written, a kit that would leave its
-    folder: a symlink on the way to `prototype/oracle/kit/` or in it, or a
-    kit path that names anything but a file directly in it. The product's
-    own files beside `kit/` are never written or removed."""
+    folder: a symlink on the way to `prototype/oracle/kit/` or in it, a kit
+    path that names anything but a file directly in it or the kit's hash
+    list beside it, or a file in `kit/` that none of `paths` names (no file
+    is left there unpinned). The product's own files beside `kit/` are
+    never written or removed."""
     for d in ("prototype", ORACLE, KIT):
         if os.path.islink(os.path.join(root, d)):
             raise Refused(f"{d}: a symlink; the oracle kit is vendored into a folder of the repository itself")
     for p in paths:
-        if not (p.startswith(f"{KIT}/") and re.fullmatch(KIT_NAME, p[len(KIT) + 1:])):
+        if p != KIT_HASHES and not (p.startswith(f"{KIT}/") and re.fullmatch(KIT_NAME, p[len(KIT) + 1:])):
             raise Refused(f"{p}: not a file directly in {KIT}/")
         if os.path.islink(os.path.join(root, p)):
             raise Refused(f"{p}: a symlink; a vendored file is the file itself")
+    folder = os.path.join(root, KIT)
+    if os.path.isdir(folder):
+        for name in sorted(os.listdir(folder)):
+            if f"{KIT}/{name}" not in paths:
+                raise Refused(f"{KIT}/{name}: in the kit folder, and the standard's kit does not list it; "
+                              f"move it out of {KIT}/ first")
 
 
 def kit_of(standard, version):
@@ -164,6 +175,8 @@ def kit_of(standard, version):
         out[f"{KIT}/{m[2]}"] = data
     if not out:
         raise Refused(f"{KIT_LIST} at {version}: lists no file")
+    # The list itself, beside the kit, for the kit's own self-check.
+    out[KIT_HASHES] = listing
     return out
 
 
@@ -335,7 +348,7 @@ def migrate(root, version, standard):
             vendored[f"scripts/{name}"] = data
     if KIT_CONFIG in files:
         kit = kit_of(standard, version) or {}
-        kit_folder(root, kit)
+        kit_folder(root, set(kit))
         vendored.update(kit)
     pointer = read(root, POINTER)
     os.makedirs(os.path.join(root, DOT), exist_ok=True)
@@ -376,7 +389,7 @@ def sync(root, version, standard):
         kit = kit_of(standard, version)
         if kit is None and pinned_kit:
             raise Refused(f"{pinned_kit[0]}: pinned, and the standard at {version} has no {KIT_LIST}")
-        kit_folder(root, [*pinned_kit, *(kit or {})])
+        kit_folder(root, {*pinned_kit, *(kit or {})})
     new = {}
     for p in sorted(sums):
         if p.startswith(f"{ORACLE}/"):
