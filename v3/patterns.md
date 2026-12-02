@@ -82,6 +82,7 @@ for the reader; the wording here is ours, not quoted.
 | **Test at the interface, with fakes** | common practice; Fowler, *Refactoring* (tests before moves) | Modules are tested through their public interface and fakes of their ports | R7 |
 | **Contract tests from recorded samples** | consumer-driven contracts, Ian Robinson (2006) | Only an adapter's own tests pin a supplier's call shapes, against recorded real answers; schemas are tested against the code that writes them | R7, C2 |
 | **End-to-end fit check** | common release practice | The released versions of the parts run together before a tag, and the versions that fit are recorded | A5, C9 |
+| **Proofs of the core by bounded model checking** | bounded model checking, Biere, Cimatti, Clarke and Zhu (1999); Kani, the Rust model checker | Proofs beside the code show a property for every input within a bound, where tests show it for some; they run before a final tag, not on each pull request | repository §7 |
 
 ## 7. Composition: cores, plugins, annexes
 

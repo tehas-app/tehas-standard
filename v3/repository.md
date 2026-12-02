@@ -240,6 +240,22 @@ may be tagged at any grade, but no band may fall below the last grade's.
   minor or major is tagged only with its `api/surface-X.Y.txt` committed and
   current; a patch only when its surface is unchanged. The step lives in the
   release workflow, a gate file.
+- **Proofs before a final tag.** A part with Rust code MUST keep Kani
+  proofs ([Kani](https://model-checking.github.io/kani/)) beside the code
+  they prove, in `#[cfg(kani)]` modules, and MUST run every one of them,
+  at a pinned Kani version, in its release gate. A **final** release, a
+  version with no prerelease part (`v2.4.0`, `v2.4.1`), is tagged only on
+  a gate run on that exact commit in which every proof passed. No option
+  of the tagging tool skips the proofs for a final, a local gate included.
+  A **prerelease** (`-alpha.N`, `-beta.N`, `-rc.N`, such as
+  `v2.5.0-rc.1`) MAY be tagged without them. Pull requests do not run the
+  proofs: they are long and need a runner of their own. A part that has
+  no proofs yet writes that as a departure in `docs/architecture.md`,
+  with the code it plans to prove first; the proofs SHOULD start with the
+  pure core (R3), where a decision has no input but its arguments. How it
+  is checked: the release gate and the tagging tool, gate files, refuse
+  a final without a green run with proofs; review checks the departure.
+  Patterns: [patterns.md](patterns.md) §6.
 
 ## 8. Commits and pull requests
 
