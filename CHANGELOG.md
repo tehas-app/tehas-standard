@@ -38,7 +38,8 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   Rust code keeps Kani proofs beside the code and runs all of them in its
   release gate. A final (`vX.Y.Z`, no prerelease part) is tagged only on a
   green gate run with every proof, on that exact commit, with no option to
-  skip them. Alphas, betas and release candidates may be tagged without
+  skip them. The proofs run last, once every other check of the gate has
+  passed. Alphas, betas and release candidates may be tagged without
   them. A part with no proofs yet writes a departure naming what it will
   prove first.
 - One UI layer (architecture rule A7): only the industry serves pages to
