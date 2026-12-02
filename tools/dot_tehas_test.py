@@ -376,10 +376,6 @@ class Review(unittest.TestCase):
         self.assertIn("scripts/architecture_test.py: a symlink", out)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 def with_kit(s, files, tag):
     """The standard `s` with the oracle kit `files` ({name: text}) and its list, committed at `tag`."""
     lines = []
@@ -537,3 +533,7 @@ class OracleKit(unittest.TestCase):
         self.assertEqual(code, 2, out)
         self.assertIn("not a file directly in prototype/oracle/kit/", out)
         self.assertEqual(r.read("prototype/oracle/oracle.config.js"), ORACLE["prototype/oracle/oracle.config.js"].encode())
+
+
+if __name__ == "__main__":
+    unittest.main()
