@@ -25,6 +25,10 @@ files to `.tehas/` (coding standard v2.1 §4):
    `tools/architecture_test.py`, `tools/api_changes.py` and
    `tools/api_changes_test.py` that `scripts/` already holds and that a CI
    workflow or `scripts/verify.sh` names. Only those.
+   A repository with an oracle (`prototype/oracle/oracle.config.js`,
+   coding standard v3 R15) also gets the oracle kit, `tools/oracle/kit/`,
+   as `prototype/oracle/kit/`, each file checked against the standard's
+   `tools/oracle.sha256` first, when the standard at TAG has the kit.
 4. The pointer names TAG and pins each vendored file's sha256
    (`[checks]`, `[sha256]`).
 5. The known mentions of the old paths are rewritten (`AGENTS.md`, the
@@ -33,7 +37,10 @@ files to `.tehas/` (coding standard v2.1 §4):
    standard says TAG.
 
 `sync` takes another version: it copies each file `[sha256]` pins from
-that version, byte for byte, and rewrites the version and the hashes. A
+that version, byte for byte, and rewrites the version and the hashes. The
+oracle kit is taken whole: the files the version's `tools/oracle.sha256`
+lists are written and pinned, and a kit file it no longer lists is
+removed. A repository with an oracle and no kit yet gets it the same way. A
 check whose library pattern changed is then a changed scope: re-measure and
 write each moved `max` with a why naming the version (v2.1 §4.4).
 
@@ -62,6 +69,11 @@ POINTER, CONFIG = "tehas.toml", "architecture.toml"
 LIBRARY_DIR = f"{DOT}/checks"
 SCRIPTS = ("architecture.py", "architecture_test.py", "api_changes.py", "api_changes_test.py")
 RUNNERS = (".github/workflows", "scripts/verify.sh")
+ORACLE = "prototype/oracle"
+KIT = f"{ORACLE}/kit"
+KIT_CONFIG = f"{ORACLE}/oracle.config.js"
+KIT_LIST = "tools/oracle.sha256"
+KIT_LINE = re.compile(r"([0-9a-f]{64})  kit/([A-Za-z0-9_.-]+)")
 COUNTED = ("pattern", "standard", "mode", "comment", "start", "end")
 DEFINED = ("rule", "what") + COUNTED
 MENTIONS = ("AGENTS.md", "docs/architecture.md", "docs/architecture-review.md",
@@ -112,8 +124,31 @@ def source_of(path, version):
         return f"{version}/checks/{path[len(LIBRARY_DIR) + 1:]}"
     if path.startswith("scripts/") and path[len("scripts/"):] in SCRIPTS:
         return f"tools/{path[len('scripts/'):]}"
+    if path.startswith(f"{KIT}/") and "/" not in path[len(KIT) + 1:]:
+        return f"tools/oracle/kit/{path[len(KIT) + 1:]}"
     raise Refused(f"{path}: pinned, and not a file this tool vendors ({LIBRARY_DIR}/<profile>.toml, "
-                  f"scripts/{{{','.join(SCRIPTS)}}})")
+                  f"scripts/{{{','.join(SCRIPTS)}}}, {KIT}/<file>)")
+
+
+def kit_of(standard, version):
+    """The oracle kit at the commit, {vendored path: bytes}, or None when the
+    standard has none. Each file must have the sha256 `tools/oracle.sha256`
+    lists for it there."""
+    listing = standard.read(KIT_LIST)
+    if listing is None:
+        return None
+    out = {}
+    for line in listing.decode("utf-8").splitlines():
+        m = KIT_LINE.fullmatch(line)
+        if not m:
+            raise Refused(f"{KIT_LIST} at {version}: {line!r} is not a line `<sha256>  kit/<file>`")
+        data = standard.read(f"tools/oracle/kit/{m[2]}")
+        if data is None or sha(data) != m[1]:
+            raise Refused(f"tools/oracle/kit/{m[2]} at {version}: missing, or not the sha256 {KIT_LIST} lists")
+        out[f"{KIT}/{m[2]}"] = data
+    if not out:
+        raise Refused(f"{KIT_LIST} at {version}: lists no file")
+    return out
 
 
 def read(root, path):
@@ -282,6 +317,8 @@ def migrate(root, version, standard):
             if data is None:
                 raise Refused(f"scripts/{name}: runs here, and the standard at {version} has no tools/{name}")
             vendored[f"scripts/{name}"] = data
+    if KIT_CONFIG in files:
+        vendored.update(kit_of(standard, version) or {})
     pointer = read(root, POINTER)
     os.makedirs(os.path.join(root, DOT), exist_ok=True)
     git("mv", POINTER, f"{DOT}/{POINTER}", cwd=root)
@@ -315,13 +352,29 @@ def sync(root, version, standard):
     doc = tomllib.loads(text)
     sums = doc.get("sha256", {})
     profiles = doc.get("checks", {}).get("profiles", [])
+    pinned_kit = sorted(p for p in sums if p.startswith(f"{KIT}/"))
+    kit = None
+    if pinned_kit or KIT_CONFIG in tracked(root):
+        kit = kit_of(standard, version)
+        if kit is None and pinned_kit:
+            raise Refused(f"{pinned_kit[0]}: pinned, and the standard at {version} has no {KIT_LIST}")
     new = {}
     for p in sorted(sums):
+        if p.startswith(f"{KIT}/"):
+            continue
         data = standard.read(source_of(p, version))
         if data is None:
             raise Refused(f"{p}: the standard at {version} has no {source_of(p, version)}")
         write(root, p, data)
         new[p] = sha(data)
+    for p, data in sorted((kit or {}).items()):
+        write(root, p, data)
+        new[p] = sha(data)
+    gone = [p for p in pinned_kit if p not in new]
+    for p in gone:
+        git("rm", "-q", "-f", "--ignore-unmatch", "--", p, cwd=root)
+        if os.path.exists(os.path.join(root, p)):
+            os.remove(os.path.join(root, p))
     write(root, path, pointer_text(text, version, profiles, new))
     git("add", "--", path, *sorted(new), cwd=root)
     return sorted(new)
