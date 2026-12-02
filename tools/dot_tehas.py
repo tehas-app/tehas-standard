@@ -73,7 +73,8 @@ ORACLE = "prototype/oracle"
 KIT = f"{ORACLE}/kit"
 KIT_CONFIG = f"{ORACLE}/oracle.config.js"
 KIT_LIST = "tools/oracle.sha256"
-KIT_LINE = re.compile(r"([0-9a-f]{64})  kit/([A-Za-z0-9_.-]+)")
+KIT_NAME = r"[A-Za-z0-9_-][A-Za-z0-9_.-]*"
+KIT_LINE = re.compile(rf"([0-9a-f]{{64}})  kit/({KIT_NAME})")
 COUNTED = ("pattern", "standard", "mode", "comment", "start", "end")
 DEFINED = ("rule", "what") + COUNTED
 MENTIONS = ("AGENTS.md", "docs/architecture.md", "docs/architecture-review.md",
@@ -124,10 +125,25 @@ def source_of(path, version):
         return f"{version}/checks/{path[len(LIBRARY_DIR) + 1:]}"
     if path.startswith("scripts/") and path[len("scripts/"):] in SCRIPTS:
         return f"tools/{path[len('scripts/'):]}"
-    if path.startswith(f"{KIT}/") and "/" not in path[len(KIT) + 1:]:
+    if path.startswith(f"{KIT}/") and re.fullmatch(KIT_NAME, path[len(KIT) + 1:]):
         return f"tools/oracle/kit/{path[len(KIT) + 1:]}"
     raise Refused(f"{path}: pinned, and not a file this tool vendors ({LIBRARY_DIR}/<profile>.toml, "
                   f"scripts/{{{','.join(SCRIPTS)}}}, {KIT}/<file>)")
+
+
+def kit_folder(root, paths):
+    """Refuses, before anything is written, a kit that would leave its
+    folder: a symlink on the way to `prototype/oracle/kit/` or in it, or a
+    kit path that names anything but a file directly in it. The product's
+    own files beside `kit/` are never written or removed."""
+    for d in ("prototype", ORACLE, KIT):
+        if os.path.islink(os.path.join(root, d)):
+            raise Refused(f"{d}: a symlink; the oracle kit is vendored into a folder of the repository itself")
+    for p in paths:
+        if not (p.startswith(f"{KIT}/") and re.fullmatch(KIT_NAME, p[len(KIT) + 1:])):
+            raise Refused(f"{p}: not a file directly in {KIT}/")
+        if os.path.islink(os.path.join(root, p)):
+            raise Refused(f"{p}: a symlink; a vendored file is the file itself")
 
 
 def kit_of(standard, version):
@@ -318,7 +334,9 @@ def migrate(root, version, standard):
                 raise Refused(f"scripts/{name}: runs here, and the standard at {version} has no tools/{name}")
             vendored[f"scripts/{name}"] = data
     if KIT_CONFIG in files:
-        vendored.update(kit_of(standard, version) or {})
+        kit = kit_of(standard, version) or {}
+        kit_folder(root, kit)
+        vendored.update(kit)
     pointer = read(root, POINTER)
     os.makedirs(os.path.join(root, DOT), exist_ok=True)
     git("mv", POINTER, f"{DOT}/{POINTER}", cwd=root)
@@ -352,15 +370,16 @@ def sync(root, version, standard):
     doc = tomllib.loads(text)
     sums = doc.get("sha256", {})
     profiles = doc.get("checks", {}).get("profiles", [])
-    pinned_kit = sorted(p for p in sums if p.startswith(f"{KIT}/"))
+    pinned_kit = sorted(p for p in sums if p.startswith(f"{ORACLE}/"))
     kit = None
     if pinned_kit or KIT_CONFIG in tracked(root):
         kit = kit_of(standard, version)
         if kit is None and pinned_kit:
             raise Refused(f"{pinned_kit[0]}: pinned, and the standard at {version} has no {KIT_LIST}")
+        kit_folder(root, [*pinned_kit, *(kit or {})])
     new = {}
     for p in sorted(sums):
-        if p.startswith(f"{KIT}/"):
+        if p.startswith(f"{ORACLE}/"):
             continue
         data = standard.read(source_of(p, version))
         if data is None:
