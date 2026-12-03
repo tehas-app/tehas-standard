@@ -104,6 +104,14 @@ never be labelled conformant; the standard is not loosened and the tag is
 not made anyway: the implementation takes a minor or patch release of its
 own up to the version, and the tag follows the clean round.
 
+Nothing verifies by itself: there is no nightly round and no standing
+label. An implementation in use may drift from the standard over time,
+and a drifted release simply never becomes a reference - its version is
+never labelled conformant. When the round for the latest version is run,
+that drift is what fails it: the script names the repository and the
+check that failed, and no new time-stamped tehas-standard is made until
+the implementation's own release holds again.
+
 ## Standards and software versions are independent
 
 The versions of tehas-standard and the versions of the parts that follow
