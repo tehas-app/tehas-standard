@@ -19,8 +19,8 @@ declares a given tehas-standard version. The scan of an implementation's
 releases runs newest first and stops at the latest that declares each
 standard version it meets: older releases are never re-verified. The
 numbers are the app's own and say nothing about the standard: if
-`v13.3.6` declares `v2`, it is the reference for `v2`; if `v13.3.7`
-declares `v3`, it is the one for `v3`, not `v13.3.0`. Each implementation
+`v13.3.7` declares `v2`, it is the reference for `v2`; if `v13.3.8`
+declares `v3`, it is the one for `v3`, not `v13.3.7`. Each implementation
 is given as `--repo` (for tehas: the factory, the industry and the
 obeya; the standard itself is universal, and each owner names its own
 evidence).

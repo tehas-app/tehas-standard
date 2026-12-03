@@ -64,6 +64,18 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   `plugin-` or `annex-`, and its own event list holds neither), and
   says plainly that no host carries such an event until the mechanism
   is specified. No rule left the draft.
+- Tagging becomes stamping (`scripts/tag.py`, carried by #63): the date
+  tag is a hard timestamped snapshot made whatever the references say,
+  its note carries the version's changelog entry and the round's
+  verdict, so a stamp says plainly whether it was stamped verified or
+  unverified. Conformant is a label the references grant in a clean
+  round, never by the stamp alone; the standing verdict lives in the
+  version's row. Within a line nothing leaves on a minor: a minor adds
+  and refines, a removal or a breaking change opens a new major. The
+  reference example uses the app's own numbers (`v13.3.7` declaring
+  `v2`, `v13.3.8` declaring `v3`): the numbers say nothing about the
+  standard, and the reference for a version is the latest release that
+  declares it.
 - Proofs before a final tag (repository conventions §7): a part with
   Rust code keeps Kani proofs beside the code and runs all of them in its
   release gate. A final (`vX.Y.Z`, no prerelease part) is tagged only on a
