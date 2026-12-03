@@ -70,8 +70,11 @@ holds. [CHANGELOG.md](CHANGELOG.md) says what changed.
 Each version is a directory of its own, complete and never edited once its
 version is tagged: `v2/` and `v3/` sit side by side, and a minor such as
 `v3.1/` is a full copy with its corrections. `v3/coding.md` names the other
-files valid with it. Moving a repository between versions is planned from
-the diff of two directories. [VERSIONS.md](VERSIONS.md) has the rules.
+files valid with it. A version's git tag is the day it is tagged,
+`2026-11-26`, with `.2` and up for further versions tagged the same day,
+and its message names the version it freezes. Moving a repository between
+versions is planned from the diff of two directories.
+[VERSIONS.md](VERSIONS.md) has the rules.
 
 ## Layout
 

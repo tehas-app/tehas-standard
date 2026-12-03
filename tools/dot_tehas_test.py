@@ -259,6 +259,16 @@ class Migrate(unittest.TestCase):
         self.assertEqual(code, 2, out)
         self.assertIn("has no v2.2/", out)
 
+    def test_a_tag_named_by_its_date_is_fetched_by_ref(self):
+        # a version's tag is its tag date, not its name: VERSION names the
+        # directory and the pointer, --ref names the tag to fetch.
+        s, r = standard(tag="2026-12-03"), repository()
+        code, out = run("migrate", "--version", "v2.1", "--root", r.root, "--from", s.root,
+                        "--ref", "refs/tags/2026-12-03", "--no-run")
+        self.assertEqual(code, 0, out)
+        pointer = tomllib.loads(r.read(".tehas/tehas.toml").decode())
+        self.assertEqual(pointer["standard"]["version"], "v2.1")
+
 
 class Sync(unittest.TestCase):
     def moved(self):
