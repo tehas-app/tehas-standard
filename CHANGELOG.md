@@ -81,6 +81,20 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   `v2`, `v13.3.8` declaring `v3`): the numbers say nothing about the
   standard, and the reference for a version is the latest release that
   declares it.
+- Versioning becomes two eras (`VERSIONS.md`, `AGENTS.md`, `README.md`,
+  `proposals/v4-living-line.md`): `v1` to `v3` stay frozen copies,
+  declared history that the new rules never reach back to. From `v4` a
+  major is one living directory and a minor is a change to it plus a
+  stamp: the named tag (`v4.1`) and the date tag on one commit, the
+  first stamp of a line being `vN.0`. The bare `vN` is the line's
+  head, fast-forwarding onto a stamp only when its round was clean.
+  Reading the standard is reading main, always valid; following a line
+  with a pointer pins verified stamps, `version = "v4"` for the head
+  and `version = "v4.1"` frozen, and every run records the stamp a
+  line resolved to. A follower's vendored files that lag the head fail
+  naming the sync. Where the line between the eras falls (v3 old-style
+  with v4 first living, per the working assumption, or v3 living too)
+  is the open §8 call of the proposal.
 - Proofs before a final tag (repository conventions §7): a part with
   Rust code keeps Kani proofs beside the code and runs all of them in its
   release gate. A final (`vX.Y.Z`, no prerelease part) is tagged only on a

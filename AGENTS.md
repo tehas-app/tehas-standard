@@ -1,18 +1,28 @@
 # Changing tehas-standard
 
-This repository holds the standards of the tehas system, each version in a
-directory of its own. Read README.md and VERSIONS.md first.
+This repository holds the standards of the tehas system, in lines:
+frozen copies for `v1` to `v3`, one living directory per major from
+`v4`. Read README.md and VERSIONS.md first.
 
-- **Never edit a tagged version directory.** Once `vN/` or `vN.M/` is
-  tagged, it is fixed. A correction, an addition, a removal or an undo is a
-  new version: copy the latest directory whole to the new one, change it
-  there, add its row to VERSIONS.md and its entry to CHANGELOG.md.
-- **Tags are dates.** A version's tag is the day it is tagged,
-  `2026-12-03`; a second version tagged the same day takes `.2`, a third
-  `.3`. The tag is annotated, its message names the version it freezes
-  ("tehas-standard v3.1") and its body carries that version's changelog
-  notes, and it points at the commit whose tree holds the complete
-  version directory.
+- **Frozen history is never edited.** The directories of `v1` to `v3`
+  are fixed as their tags hold them. A correction to a frozen line is
+  a new version: copy the latest directory whole to the new one,
+  change it there, add its row to VERSIONS.md and its entry to
+  CHANGELOG.md.
+- **A living line is edited on purpose.** From `v4` a major is one
+  directory that lives: a minor is a change to `vN/` plus a stamp,
+  never a copied directory. The change lands through a pull request
+  like anything else, and the stamp makes it a version. main's line
+  is the standard's current text and technically always valid; the
+  stamps are what the references check and what followers pin.
+- **Tags: the date and the name.** A stamp carries the date tag,
+  `2026-12-03` (`.2` and up for a further stamp the same day), and a
+  living line's stamp also carries the named tag, `v4.1`, on the same
+  commit. Both are annotated, the subject names the version it freezes
+  ("tehas-standard v4.1"), and the body carries that version's
+  changelog notes. A stamp never moves. The line's head (`vN`) is the
+  only moving tag, and `scripts/tag.py` fast-forwards it onto a clean
+  round alone.
 - **Each version directory is complete.** `coding.md` is its root and names
   the other files valid with it.
 - **Rules use BCP 14 key words** (MUST, SHOULD, MAY) in capitals. Each rule
@@ -28,11 +38,13 @@ directory of its own. Read README.md and VERSIONS.md first.
 - **Check before you push:** `python3 -I scripts/check.py` and
   `python3 -I -m unittest discover -s tools -p '*_test.py'`.
 - **Tag through `scripts/tag.py`**, never `git tag`: it stamps the
-  annotated date tag, carries the changelog entry in the note, and
-  records the round's verdict there and in VERSIONS.md. The stamp is
-  hard and unconditional; conformant is a label the references (the
-  factory, the industry, the obeya) grant in a clean round, never by the
-  stamp alone.
+  annotated date tag (and, for a living line, the named tag on the
+  same commit), carries the changelog entry in the note, records the
+  round's verdict there and in VERSIONS.md, and fast-forwards the
+  line's head when the round was clean. The stamp is hard and
+  unconditional; conformant is a label the references (the factory,
+  the industry, the obeya) grant in a clean round, never by the stamp
+  alone, and only a clean round moves a head.
 - **Minors add, majors remove:** a minor adds rules or refines wording
   and never takes anything out; a removal or a breaking change opens a
   new major (v4), which need not resemble v3.
