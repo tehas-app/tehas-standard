@@ -10,8 +10,9 @@ directory of its own. Read README.md and VERSIONS.md first.
 - **Tags are dates.** A version's tag is the day it is tagged,
   `2026-12-03`; a second version tagged the same day takes `.2`, a third
   `.3`. The tag is annotated, its message names the version it freezes
-  ("tehas-standard v3.1"), and it points at the commit whose tree holds
-  the complete version directory.
+  ("tehas-standard v3.1") and its body carries that version's changelog
+  notes, and it points at the commit whose tree holds the complete
+  version directory.
 - **Each version directory is complete.** `coding.md` is its root and names
   the other files valid with it.
 - **Rules use BCP 14 key words** (MUST, SHOULD, MAY) in capitals. Each rule
@@ -26,8 +27,12 @@ directory of its own. Read README.md and VERSIONS.md first.
   footers. Every change lands through a pull request.
 - **Check before you push:** `python3 -I scripts/check.py` and
   `python3 -I -m unittest discover -s tools -p '*_test.py'`.
-- **Tag through `scripts/tag.py`**, never `git tag`: the factory, the
-  industry and the obeya are the standard's verified references, and a
-  version's tag is made only when each one's reference - its latest
-  stable release declaring that version - runs the canonical
-  architecture script clean.
+- **Tag through `scripts/tag.py`**, never `git tag`: it stamps the
+  annotated date tag, carries the changelog entry in the note, and
+  records the round's verdict there and in VERSIONS.md. The stamp is
+  hard and unconditional; conformant is a label the references (the
+  factory, the industry, the obeya) grant in a clean round, never by the
+  stamp alone.
+- **Minors add, majors remove:** a minor adds rules or refines wording
+  and never takes anything out; a removal or a breaking change opens a
+  new major (v4), which need not resemble v3.

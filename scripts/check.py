@@ -60,7 +60,7 @@ def tagged_directories() -> list[str]:
             continue
         kind = subprocess.run(["git", "cat-file", "-t", tag],
                               cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
-        subject = subprocess.run(["git", "for-each-ref", f"--format=%(contents)", f"refs/tags/{tag}"],
+        subject = subprocess.run(["git", "for-each-ref", f"--format=%(contents:subject)", f"refs/tags/{tag}"],
                                  cwd=ROOT, capture_output=True, text=True, check=True).stdout
         named = [m.group(0) for m in re.finditer(rf"\b{VERSION_DIR.pattern}\b", subject)] if kind == "tag" else []
         if len(named) != 1:
