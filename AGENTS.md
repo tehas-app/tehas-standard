@@ -26,3 +26,7 @@ directory of its own. Read README.md and VERSIONS.md first.
   footers. Every change lands through a pull request.
 - **Check before you push:** `python3 -I scripts/check.py` and
   `python3 -I -m unittest discover -s tools -p '*_test.py'`.
+- **Tag through `scripts/tag.py`**, never `git tag`: the factory, the
+  industry and the obeya are the standard's verified implementations, and
+  the script makes a version's tag only after reading each of their
+  pointers and running the architecture script at that version in each.
