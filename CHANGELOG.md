@@ -42,6 +42,20 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   slipped back to root files and dropped the pin while the script had
   always read `.tehas/` first and required the pin from v2.1 up; the
   text now says what the tooling checks.
+- The v2.1 wording, whole in v3, so a repository pinning v3 has
+  everything a v2.1 adopter has: the move is compared with the base's
+  root files under `--base`; the no-two-copies refusal holds also when
+  `--config` names either path; only a later version drops the root
+  fallback; a library check that no repository check names counts
+  nothing; a named library with no hash is refused; that each script a
+  repository runs is pinned is checked in review; the library counts in
+  the shell scripts a repository names in `files`; and taking a version
+  carries the deterministic move and the upgrade rule: a changed
+  library pattern is re-measured, each moved `max` with a `why` naming
+  the version, and the base's checks are read with the base's own
+  libraries, held to the base's own pin, where a base library that is
+  missing, differs or cannot be read stops the run (repository
+  conventions §1, §1.3, §1.4).
 - Proofs before a final tag (repository conventions §7): a part with
   Rust code keeps Kani proofs beside the code and runs all of them in its
   release gate. A final (`vX.Y.Z`, no prerelease part) is tagged only on a
