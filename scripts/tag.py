@@ -156,8 +156,9 @@ def round_lines(repos, only=None):
             if not ok:
                 bad.append(f"{repo}: {tag} is not conformant at {version}; it can never be labelled conformant")
         if only and only not in refs:
-            line = f"{repo}: no stable release declares {only}; the version is stamped unverified"
+            line = f"{repo}: no stable release declares {only}; it cannot be conformant"
             lines.append(line)
+            bad.append(line)
             for_version.append(f"{repo.name}: no release declares {only}")
     return lines, bad, for_version
 
