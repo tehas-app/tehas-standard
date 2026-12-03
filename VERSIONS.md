@@ -87,6 +87,10 @@ row here, its entry in the changelog, `scripts/check.py` and the tools'
 tests. Only then does it make the annotated date tag. `--dry-run` reads
 and reports without syncing or tagging.
 
+An implementation that fails a round is not met by loosening the standard
+or tagging anyway: it takes a minor or patch release of its own up to the
+version, and the tag follows the clean round.
+
 ## Standards and software versions are independent
 
 The versions of tehas-standard and the versions of the parts that follow

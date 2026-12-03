@@ -171,6 +171,8 @@ def main() -> int:
         print(line, file=sys.stderr)
     if bad:
         print(f"{len(bad)} failure(s); the version is not tagged")
+        print("an implementation that fails a round takes a minor or patch release of "
+              "its own up to the version; the tag follows the clean round")
         return 1
     tag = new_tag()
     if a.dry_run:
