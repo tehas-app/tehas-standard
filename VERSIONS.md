@@ -96,9 +96,9 @@ Versioning, and a release may bump the standard independently of what its
 own number means. The scan of an implementation's releases runs newest
 first and stops at the latest that declares each standard version it
 meets; older releases are never re-verified. The numbers are the app's
-own and say nothing about the standard: if release `v13.3.6` declares
-`v2`, it is the reference for `v2`; if `v13.3.7` declares `v3`, it is
-the one for `v3`, not `v13.3.0`.
+own and say nothing about the standard: if release `v13.3.7` declares
+`v2`, it is the reference for `v2`; if `v13.3.8` declares `v3`, it is
+the one for `v3`, not `v13.3.7`.
 
 The stamp and the label are two facts, not one. A date tag is a hard
 timestamped snapshot of the standard, made whatever the references say:
