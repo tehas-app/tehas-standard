@@ -80,7 +80,8 @@ CHANGELOG.md        what each tag changed
 v2/                 tehas-standard v2: coding, architecture, contracts, patterns
 v2.1/               tehas-standard v2.1: v2 plus the .tehas/ layout, the check
                     libraries (v2.1/checks/) and the pin
-v3/                 tehas-standard v3: coding, architecture, contracts, plugins,
+v3/                 tehas-standard v3: v2.1's layout, libraries and pin,
+                    plus coding, architecture, contracts, plugins,
                     repository conventions, patterns, the architecture script's spec
 scripts/check.py    the repository's own check: links, tagged directories unchanged,
                     the architecture script's hash
