@@ -86,8 +86,8 @@ import tempfile
 import tomllib
 
 STANDARD_URL = "https://github.com/tehas-app/tehas-standard"
-LIVING_MAJOR = 4  # from here a major is a living line (proposals/v4-living-line.md;
-                  # the open §8 call moves this one constant in each tool)
+LIVING_MAJOR = 4  # from here a major is a living line (proposals/v4-living-line.md:
+                  # §8 ruled 2026-12-03 that the living line begins with v4)
 DOT = ".tehas"
 POINTER, CONFIG = "tehas.toml", "architecture.toml"
 LIBRARY_DIR = f"{DOT}/checks"

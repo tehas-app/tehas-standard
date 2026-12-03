@@ -70,7 +70,7 @@ VERSION = re.compile(r"v[1-9][0-9]*(\.[0-9]+)?")
 DATE_TAG = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(?:\.([2-9]|[1-9][0-9]+))?")
 APP_TAG = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)$")  # stable releases: prereleases aside
 POINTERS = (".tehas/tehas.toml", "tehas.toml")
-LIVING_MAJOR = 4  # from here a major is a living line (proposals/v4-living-line.md; the §8 call moves this one constant)
+LIVING_MAJOR = 4  # from here a major is a living line (proposals/v4-living-line.md, §8 ruled 2026-12-03)
 HEAD_AT = re.compile(r"tehas-standard (v[1-9][0-9]*) head at (v[1-9][0-9]*\.[0-9][0-9]*)")
 
 

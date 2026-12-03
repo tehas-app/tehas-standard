@@ -236,8 +236,8 @@ ENFORCED = "v2"  # the lowest standard whose checks run; every later one runs th
 VERSION = re.compile(r"v([1-9][0-9]*)(?:\.([1-9][0-9]*))?")
 LIVING_MAJOR = 4  # from here a major is a living line: `vN` names the line,
                   # `vN.M` a stamp, and a line pointer records the stamp it
-                  # resolved to (the open §8 call of proposals/v4-living-line.md
-                  # moves this one constant; the tables above grow at a major)
+                  # resolved to (proposals/v4-living-line.md, §8 ruled
+                  # 2026-12-03; the tables above grow at a major)
 STAMP_TAG = re.compile(r"v([1-9][0-9]*)\.([0-9][0-9]*)")  # a stamp of a line: vN.M, M from 0
 
 # What each version adds (from its coding.md): the checks architecture.toml
