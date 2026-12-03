@@ -34,7 +34,11 @@ names the tag and `--version` the directory and pointer value. The default
 ref is `refs/tags/VERSION`, for the versions tagged before tags became
 dates. They copy the libraries and scripts the
 repository uses, writes their sha256 in `.tehas/tehas.toml`, and runs the
-architecture script. The script then refuses any vendored file that
+architecture script. `migrate` also writes AGENTS.md's link to the
+standard as `tehas-standard/tree/<tag>/<version>`: the tag it fetched and
+the version directory, so the link lands on the frozen tree - the
+version's name is the directory and the pointer value, the tag is the
+date. The script then refuses any vendored file that
 differs from its hash, so CI needs no network. A repository vendors only
 the scripts it runs (in CI or in its own verify script).
 

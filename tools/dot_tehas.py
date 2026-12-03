@@ -108,6 +108,12 @@ class Standard:
         git("init", "-q", "--bare", self.tmp.name, cwd=".")
         git("fetch", "-q", "--depth", "1", source, ref, cwd=self.tmp.name)
         self.commit = git("rev-parse", "FETCH_HEAD", cwd=self.tmp.name).strip()
+        self.ref = ref
+
+    @property
+    def tag(self):
+        """The fetched ref's name: the date tag, or main for anything else."""
+        return self.ref[len("refs/tags/"):] if self.ref.startswith("refs/tags/") else "main"
 
     def read(self, path):
         """The bytes of `path` at the commit, or None."""
@@ -299,10 +305,11 @@ def mentions(text):
     return re.sub(r"(?<![\w./-])tehas\.toml\b", f"{DOT}/tehas.toml", text)
 
 
-def agents(text, version):
-    """AGENTS.md's first naming of the standard, and its link, at `version`."""
+def agents(text, version, tag):
+    """AGENTS.md's first naming of the standard, and its link: the version's
+    frozen tag tree, `tehas-standard/tree/<tag>/<version>`."""
     text = re.sub(r"tehas-standard v[0-9]+(\.[0-9]+)?", f"tehas-standard {version}", text, count=1)
-    return re.sub(r"(tehas-standard/tree/)v[0-9.]+/v[0-9.]+", rf"\g<1>{version}/{version}", text, count=1)
+    return re.sub(r"(tehas-standard/tree/)[^/\s]+/[^/\s]+", rf"\g<1>{tag}/{version}", text, count=1)
 
 
 def tracked(root):
@@ -370,7 +377,7 @@ def migrate(root, version, standard):
             text = read(root, path)
             new = mentions(text)
             if path == "AGENTS.md":
-                new = agents(new, version)
+                new = agents(new, version, standard.tag)
             if new != text:
                 write(root, path, new)
                 changed.append(path)
