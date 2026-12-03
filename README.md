@@ -84,8 +84,10 @@ v3/                 tehas-standard v3: coding, architecture, contracts, plugins,
                     repository conventions, patterns, the architecture script's spec
 scripts/check.py    the repository's own check: links, tagged directories unchanged,
                     the architecture script's hash
-scripts/tag.py      the tagging workflow: reviews each implementation's pointer,
-                    verifies it at the version, and makes the annotated tag
+scripts/tag.py      the verification rounds and the tagging workflow: each
+                    implementation's reference (its latest stable release
+                    declaring the version) runs the canonical script, and
+                    only a clean round makes the annotated tag
 tools/              tools a part runs: api_changes.py, the API delta between two commits;
                     architecture.py, the architecture script; dot_tehas.py, which
                     moves a repository to .tehas/ and takes a version (tools/README.md)

@@ -73,23 +73,36 @@ whose tree holds the complete version directory. `scripts/check.py`
 reads each date tag, finds the version directories in its tree and
 refuses any change to them since.
 
-Tagging is a workflow of its own: `python3 -I scripts/tag.py <version>
---repo DIR`, one `--repo` per verified implementation. The system's three
-implementations (the factory, the industry and the obeya) are the
-standard's verified implementations: a version is tagged only when each
-of them passes against it. The script reads each implementation's
-pointer and prints its line for review, refuses another major than the
-version's, moves a lagging pointer to the version with
-`tools/dot_tehas.py sync` (read from this checkout at `--ref`, HEAD by
-default), and runs the repository's architecture script at the version.
-Before any of that it checks this repository: a clean tree, the version's
-row here, its entry in the changelog, `scripts/check.py` and the tools'
-tests. Only then does it make the annotated date tag. `--dry-run` reads
-and reports without syncing or tagging.
+The standard is universal: nothing in it belongs to one program. Which
+repositories stand as evidence that a version holds is each owner's own
+choice. For tehas they are its three implementations - the factory, the
+industry and the obeya - the standard's verified implementations, and
+`scripts/tag.py` runs the rounds: `tag.py verify --repo DIR ...` prints
+each implementation's reference lines, and `tag.py <version> --repo DIR
+...` is the whole tagging workflow.
 
-An implementation that fails a round is not met by loosening the standard
-or tagging anyway: it takes a minor or patch release of its own up to the
-version, and the tag follows the clean round.
+A reference is always a specific version of an implementation: its
+latest stable release (a `vN.M.P` tag, prereleases aside) whose pointer
+declares the tehas-standard version. Apps version themselves by Semantic
+Versioning, and a release may bump the standard independently of what its
+own number means. The scan of an implementation's releases runs newest
+first and stops at the latest that declares each standard version it
+meets; older releases are never re-verified. If `v2.0.6` declares `v2`,
+it is the reference for `v2`; if `v2.1.8` declares `v3`, it is the one
+for `v3`, not `v2.1.0`.
+
+The tagging round checks this repository first: a clean tree, the
+version's row here, its entry in the changelog, `scripts/check.py` and
+the tools' tests. Then each `--repo` must have a reference for the
+version: its latest stable release declaring it, the release's tree run
+clean by that version's canonical architecture script (at HEAD while the
+version is a draft). Only then does the round make the annotated date
+tag. `--dry-run` reads and reports without tagging.
+
+An implementation whose reference does not hold is not conformant and can
+never be labelled conformant; the standard is not loosened and the tag is
+not made anyway: the implementation takes a minor or patch release of its
+own up to the version, and the tag follows the clean round.
 
 ## Standards and software versions are independent
 
