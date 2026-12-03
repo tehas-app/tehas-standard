@@ -92,9 +92,9 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   with a pointer pins verified stamps, `version = "v4"` for the head
   and `version = "v4.1"` frozen, and every run records the stamp a
   line resolved to. A follower's vendored files that lag the head fail
-  naming the sync. Where the line between the eras falls (v3 old-style
-  with v4 first living, per the working assumption, or v3 living too)
-  is the open §8 call of the proposal.
+  naming the sync. The line between the eras: v3 stamps under the old
+  scheme and the living line begins with `v4`, the owner's §8 ruling of
+  2026-12-03.
 - Proofs before a final tag (repository conventions §7): a part with
   Rust code keeps Kani proofs beside the code and runs all of them in its
   release gate. A final (`vX.Y.Z`, no prerelease part) is tagged only on a

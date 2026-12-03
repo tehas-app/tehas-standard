@@ -11,8 +11,9 @@ Two eras sit in the tree, and each is read by its own rule. The lines
 made so far, `v1` to `v3`, are frozen copies: every version is a
 directory of its own and a date tag fixes it. From `v4` a major is one
 living directory and a minor is a change to it plus a stamp
-([proposals/v4-living-line.md](proposals/v4-living-line.md); where
-exactly the line between the eras falls is the open call of §8 there).
+([proposals/v4-living-line.md](proposals/v4-living-line.md), whose §8
+the owner ruled on 2026-12-03: v3 stamps under the old scheme, and the
+living line begins with `v4`).
 A stamp is a pair of tags on one commit: the date tag, `2026-12-03`,
 with `.2` and up for a further stamp the same day, and the named tag,
 `v4.1`. The date tag tells the when; the name gives the where.

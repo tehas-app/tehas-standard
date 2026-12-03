@@ -194,10 +194,10 @@ Named so a reviewer sees exactly what moves:
   `tools/architecture.py` (the version key), `tools/dot_tehas.py` (the
   copy paths).
 
-## 8. The open call
+## 8. The call, made
 
-v3 has no stamp yet. Either the tooling lands first and the living rule
-binds v3 before its first stamp, which then is `v3.0` and makes `v3`
-the head (no part pins v3, so nothing breaks), or v3 is stamped under
-today's scheme and the living line begins with v4. Both paths close
-cleanly; the round decides which.
+v3 has no stamp yet. The owner ruled on 2026-12-03: v3 is stamped under
+today's scheme, and the living line begins with v4. The tooling
+therefore binds majors from v4, and was written so that binding a
+further major as living is one constant per tool should that ever be
+ruled.
