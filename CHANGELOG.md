@@ -42,6 +42,18 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   passed. Alphas, betas and release candidates may be tagged without
   them. A part with no proofs yet writes a departure naming what it will
   prove first.
+- The prototype is the oracle (coding standard R15): a repository with
+  pages, and a plugin of ours with a view, designs its interface first in
+  `prototype/index.html` with sample data and keeps its behaviour as named
+  scenarios in `prototype/oracle/`, run on the prototype and on the built
+  pages. Where they disagree the build is wrong, unless a decision changes
+  the prototype first, in the same pull request. Three steps: bring the
+  prototype up to the build, design in it fast, build with every check.
+  An `oracle` CI job, a review question, `prototype/` in the files a
+  repository keeps and in the starter; SHOULD for other plugins. Patterns
+  §9 adds test oracle and specification by example. The script does not
+  check R15 yet: it accepts rules R1 to R14 at v3.
+
 - One UI layer (architecture rule A7): only the industry serves pages to
   people; every other part offers APIs, and its screens are views it
   declares (A2UI surfaces, plugin views) that the industry draws in one

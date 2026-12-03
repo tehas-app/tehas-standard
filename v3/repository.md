@@ -113,6 +113,7 @@ larger one, planned from the diff of the two version directories (see
 | `scripts/architecture.py` | the canonical script, byte for byte as this standard's tag ships it ([v3/architecture-script.md](architecture-script.md)) |
 | `docs/contract.md` | for a repository with an external API: what is public, internal and building, the exit statuses, "Changed in <major>" ([v3/contracts.md](contracts.md) C1) |
 | `api/` | the schemas, samples, `openapi.yaml`, `asyncapi.yaml` and surface list of its external API ([v3/contracts.md](contracts.md) C2, C3) |
+| `prototype/` | for a repository with pages, or a plugin with a view: `index.html` and `oracle/` (coding standard R15) |
 | `docs/plans/`, `docs/specs/` | plans and specs, dated (`YYYY-MM-DD-<slug>.md`), each with a status line |
 
 ### 2.1 The architecture description
@@ -154,6 +155,7 @@ network:
 | `architecture` | `scripts/architecture.py` with `--base` on a pull request |
 | `types` | the pinned checker for each language present (coding standard R12) |
 | `plugin` | for a plugin: builds `dist/`, fails on a difference from the committed `dist/`, runs the host's `dist/` checks and the tests in the engine |
+| `oracle` | for a repository with pages, or a plugin with a view: the scenarios of `prototype/oracle/` on the prototype and on the built pages (coding standard R15) |
 | the surface check | for a repository with an external API: the surface list is what the generator writes, nothing listed is gone, nothing retired is back |
 
 ## 4. The architecture test
@@ -192,6 +194,7 @@ answers what is mechanical; a review never re-checks it by hand.
 | R12 | Does new code skip the checker, or add an escape hatch? |
 | R13 | Does a model or a plugin's core now read the DOM, clock, network or the host API? |
 | R14 | Does a plugin now make its own copy of a surface the host offers? |
+| R15 | Does the interface change here without the prototype and its scenario changing first, or do the prototype and the build disagree at merge? |
 | C1-C9 | Does an external API change without its document, schema, surface line or "Changed in" entry? Does a private one change without its readers' version pins and the manifest's new set? |
 | A7 | Does a part other than the industry now serve a new page, or add a feature that only a page reaches? |
 
