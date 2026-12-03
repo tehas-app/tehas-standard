@@ -32,7 +32,10 @@ keeps only what the language and its ecosystem expect. The pointer is
 system. The script reads each of these files in `.tehas/` when it is
 there, and else at the root (`tehas.toml`, `architecture.toml`), so a
 repository moves its files in one pull request of its own; it never keeps
-both copies of one file, and the script refuses that. Its `[standard]`
+both copies of one file, and the script refuses that, also when
+`--config` names either path. With `--base`, the pull request that
+moves the files is compared with the base's root files. A later version
+drops the root fallback. Its `[standard]`
 table names the standard by its full URL and the version the repository
 follows:
 
@@ -111,10 +114,17 @@ Each architecture check is split in two: tehas-standard defines it - `id`,
 `id` in `.tehas/architecture.toml`. The script merges the two by `id`, and
 refuses a repository check that sets a key the library defines: the
 repository may narrow or widen a check's scope, never its pattern. A
+library check that no repository check names counts nothing. A
 library holds only external knowledge - a supplier's paths, its programs'
 argument lists, its statuses, a language's shapes - never a repository's
 own modules, paths, helpers or words. A repository MAY keep checks of its
 own, with ids the libraries do not use.
+
+v3's library is [checks/rust.toml](checks/rust.toml): the five of v2.1,
+`github-rest`, `gh-argv`, `raw-statuses`, `docker-argv` and
+`systemd-calls`, with the same definitions, so a part at v2.1 that takes
+v3 keeps every count. Its checks also count in the shell scripts a
+repository names in `files`.
 
 The pointer pins what the repository vendors:
 
@@ -129,10 +139,12 @@ profiles = ["rust"]
 
 - `[checks] profiles` names the libraries the repository uses, and only
   those: the script refuses a profile that no check uses.
-- `[sha256]` maps each vendored file to its sha256: every library named,
-  and every script the repository copies from the standard's `tools/` and
-  runs, in CI or in its own verify script. A repository vendors only what
-  it runs; its own scripts are not listed.
+- `[sha256]` maps each vendored file to its sha256: every library named
+  (the script refuses one with no hash), and every script the repository
+  copies from the standard's `tools/` and runs, in CI or in its own
+  verify script. A repository vendors only what it runs; its own scripts
+  are not listed. That each script it runs is listed is checked in
+  review.
 - The script refuses a run when a pinned file is not tracked, is a
   symlink, is changed in the work tree, or differs from its hash. It
   hashes the file as git holds it, so line-ending conversion on checkout
@@ -151,7 +163,22 @@ move to `.tehas/`, then `sync --version <version> --ref <tag>` for each
 later version. Both fetch tehas-standard at the tag (one shallow
 `git fetch` of the public standard into a temporary repository, no
 token), copy the pinned files byte for byte, rewrite the version and the
-hashes in the pointer, and run the architecture script.
+hashes in the pointer, and run the architecture script. The move takes
+the two files with `git mv`, takes the library's definitions out of the
+checks that match them exactly, writes the pin, vendors the files and
+rewrites the known mentions of the old paths. The output is
+deterministic, so the pull request can be made again on a newer tip
+instead of resolving conflicts by hand.
+
+**The upgrade rule.** A version that changes a library's pattern says in
+its changelog entry which checks' counts move. The repository that takes
+it re-measures, and sets each moved `max` to the measured count with a
+`why` naming the version; that the `why` names it is checked in review.
+With `--base`, the base's checks are read with the base's own libraries,
+held to the base's own pin, so a changed pattern is a changed scope and
+needs a new `why`. A library the base names that is missing, differs
+from the base's pin or cannot be read stops the run: the head's
+libraries are never read in its place.
 
 A repository takes a minor by writing it, in a pull request of its own
 (`sync` writes it, with the hashes).
