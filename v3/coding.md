@@ -1,7 +1,8 @@
 # Coding standard v3
 
 Part of tehas-standard v3. A repository follows it when its
-`tehas.toml` says `[standard] version = "v3"` (see [v3/repository.md](repository.md)).
+`.tehas/tehas.toml` (or, before it moves, `tehas.toml` at the root) says
+`[standard] version = "v3"` (see [v3/repository.md](repository.md) §1).
 
 v3 is v2 plus five rules for code that runs in a browser or in a plugin
 (R11 to R15), with the plugin rules written for the plugin standard of
@@ -14,6 +15,7 @@ this version ([v3/plugins.md](plugins.md), manifest `"plugin": 2`). It names:
 | Plugin standard | [v3/plugins.md](plugins.md), manifest `"plugin": 2` |
 | Repository conventions | [v3/repository.md](repository.md) |
 | Architecture patterns | [v3/patterns.md](patterns.md): the published patterns the rules rest on |
+| Check libraries | [v3/checks/rust.toml](checks/rust.toml) (repository conventions §1.3) |
 | The architecture script | [v3/architecture-script.md](architecture-script.md) |
 
 So a reader who finds `v3` in a repository knows every rule its code
