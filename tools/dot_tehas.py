@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Move a repository to `.tehas/`, and take a tehas-standard version.
 
-    dot_tehas.py migrate --version TAG [--root DIR] [--from URL] [--ref REF]
-    dot_tehas.py sync    --version TAG [--root DIR] [--from URL] [--ref REF]
+    dot_tehas.py migrate --version VERSION [--root DIR] [--from URL] [--ref REF]
+    dot_tehas.py sync    --version VERSION [--root DIR] [--from URL] [--ref REF]
 
 `migrate` makes the pull request that moves a repository from the root
 files to `.tehas/` (coding standard v2.1 §4):
@@ -28,13 +28,13 @@ files to `.tehas/` (coding standard v2.1 §4):
    A repository with an oracle (`prototype/oracle/oracle.config.js`,
    coding standard v3 R15) also gets the oracle kit, `tools/oracle/kit/`,
    as `prototype/oracle/kit/`, each file checked against the standard's
-   `tools/oracle.sha256` first, when the standard at TAG has the kit.
-4. The pointer names TAG and pins each vendored file's sha256
+   `tools/oracle.sha256` first, when the standard at VERSION has the kit.
+4. The pointer names VERSION and pins each vendored file's sha256
    (`[checks]`, `[sha256]`).
 5. The known mentions of the old paths are rewritten (`AGENTS.md`, the
    architecture docs, the CI workflows, `scripts/verify.sh`,
    `scripts/check-generic.sh`), and `AGENTS.md`'s first naming of the
-   standard says TAG.
+   standard says VERSION.
 
 `sync` takes another version: it copies each file `[sha256]` pins from
 that version, byte for byte, and rewrites the version and the hashes. The
@@ -44,9 +44,12 @@ removed. A repository with an oracle and no kit yet gets it the same way. A
 check whose library pattern changed is then a changed scope: re-measure and
 write each moved `max` with a why naming the version (v2.1 §4.4).
 
-Both read tehas-standard at `--ref` (default `refs/tags/TAG`) from
+Both read tehas-standard at `--ref` (default `refs/tags/VERSION`) from
 `--from` (default the public standard): one shallow `git fetch` into a
-temporary repository, with no token. Both end by running the vendored
+temporary repository, with no token. A version's tag is its tag date, not
+its name: a version tagged on 2026-12-03 is taken with
+`--ref refs/tags/2026-12-03` (VERSION still names the directory and the
+pointer). Both end by running the vendored
 `scripts/architecture.py --force` and exit with its code. The output is
 deterministic: the same repository, version and standard give the same
 files, so a pull request is made again on a newer tip instead of resolving
@@ -415,7 +418,7 @@ def sync(root, version, standard):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("command", choices=("migrate", "sync"))
-    ap.add_argument("--version", required=True, help="the standard's version, a tag such as v2.1")
+    ap.add_argument("--version", required=True, help="the standard's version, such as v2.1")
     ap.add_argument("--root", default=".")
     ap.add_argument("--from", dest="source", default=STANDARD_URL, help="where tehas-standard is fetched from")
     ap.add_argument("--ref", help="the commit to read (default refs/tags/VERSION)")

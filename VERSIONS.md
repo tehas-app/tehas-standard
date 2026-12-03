@@ -1,9 +1,13 @@
 # Versions
 
-tehas-standard is tagged as a whole: `v1`, `v2`, `v2.1`, `v2.2`, `v3`, and
-so on. A tag holds the coding standard of that version and the
-architecture, contract and plugin standards, the patterns they rest on
-and the repository conventions valid with it. The standards are not versioned apart.
+tehas-standard is tagged as a whole. A version has a number, `v1`, `v2`,
+`v2.1`, `v2.2`, `v3`, and so on: the directory that holds it and the
+pointer value a repository writes carry that name. Its git tag is the day
+it is tagged: `2026-11-26`, `2026-11-30`. A second version tagged the
+same day takes `.2`, a third `.3`: `2026-12-03`, `2026-12-03.2`. One tag
+holds the coding standard of that version and the architecture, contract
+and plugin standards, the patterns they rest on and the repository
+conventions valid with it. The standards are not versioned apart.
 
 The numbers are not semantic versions. (A part's own releases are: its
 external API follows Semantic Versioning, and it records its surface for
@@ -57,6 +61,18 @@ version in a new directory; git history is not how a version is found.
 
 [CHANGELOG.md](CHANGELOG.md) says what each tag changed.
 
+## Tags
+
+A version's tag is its tag date, in UTC: the version tagged on
+2026-12-03 is tagged `2026-12-03`, and when two versions are tagged the
+same day the second takes `.2` and the third `.3`. The tag is annotated
+and its message names the version it freezes ("tehas-standard v3.1"):
+that name is the only thing tying the date to the version, the way the
+number orders the versions and the directory holds them. Tag the commit
+whose tree holds the complete version directory. `scripts/check.py`
+reads each date tag, finds the version directories in its tree and
+refuses any change to them since.
+
 ## Standards and software versions are independent
 
 The versions of tehas-standard and the versions of the parts that follow
@@ -95,8 +111,8 @@ conventions.
 | Version | Coding standard | Architecture standard | Plugin standard | Contracts | Patterns | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | `v1` | the code as it was, no definition | none | none | none | none | the default for a repository with no pointer |
-| `v2` | [v2/coding.md](v2/coding.md): R1 to R10, the architecture test, review and grading | [v2/architecture.md](v2/architecture.md): A1 to A6 | none: plugins are off in every release that follows v2 | [v2/contracts.md](v2/contracts.md): C1 to C9 | [v2/patterns.md](v2/patterns.md) | tagged 2026-11-26; the tehas system's first three parts follow it |
-| `v2.1` | [v2.1/coding.md](v2.1/coding.md): v2's rules; the `.tehas/` layout, the check libraries ([v2.1/checks/](v2.1/checks/rust.toml)) and their pin | [v2.1/architecture.md](v2.1/architecture.md): A1 to A6 | none | [v2.1/contracts.md](v2.1/contracts.md): C1 to C9 | [v2.1/patterns.md](v2.1/patterns.md) | tagged 2026-11-30; adds no rule or required check, so a part at v2 keeps every count |
+| `v2` | [v2/coding.md](v2/coding.md): R1 to R10, the architecture test, review and grading | [v2/architecture.md](v2/architecture.md): A1 to A6 | none: plugins are off in every release that follows v2 | [v2/contracts.md](v2/contracts.md): C1 to C9 | [v2/patterns.md](v2/patterns.md) | tag `2026-11-26`; the tehas system's first three parts follow it |
+| `v2.1` | [v2.1/coding.md](v2.1/coding.md): v2's rules; the `.tehas/` layout, the check libraries ([v2.1/checks/](v2.1/checks/rust.toml)) and their pin | [v2.1/architecture.md](v2.1/architecture.md): A1 to A6 | none | [v2.1/contracts.md](v2.1/contracts.md): C1 to C9 | [v2.1/patterns.md](v2.1/patterns.md) | tag `2026-11-30`; adds no rule or required check, so a part at v2 keeps every count |
 | `v3` | [v3/coding.md](v3/coding.md): v2 plus R11 to R14 | [v3/architecture.md](v3/architecture.md): A1 to A7 | [v3/plugins.md](v3/plugins.md): manifest `"plugin": 2` | [v3/contracts.md](v3/contracts.md): C1 to C9 and the catalogue | [v3/patterns.md](v3/patterns.md): v2's plus plugins and front ends | draft |
 
 **Which host meets which version.** A plugin host names the tehas-standard

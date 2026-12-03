@@ -24,23 +24,26 @@ version it follows, into `scripts/`, and never edits its copies.
 **From v2.1** the copy is made by `dot_tehas.py`, and the pointer pins it:
 
 ```
-python3 -I dot_tehas.py migrate --version v2.1 --root <repository>   # the move, once
-python3 -I dot_tehas.py sync --version <tag> --root <repository>     # each later version
+python3 -I dot_tehas.py migrate --version v2.1 --ref refs/tags/2026-11-30 --root <repository>  # the move, once
+python3 -I dot_tehas.py sync --version <version> --ref refs/tags/<tag> --root <repository>     # each later version
 ```
 
-Each fetches tehas-standard at the tag (a shallow `git fetch` of the
-public repository, no token), copies the libraries and scripts the
+Each fetches tehas-standard at `--ref` (a shallow `git fetch` of the
+public repository, no token): a version's tag is its tag date, so `--ref`
+names the tag and `--version` the directory and pointer value. The default
+ref is `refs/tags/VERSION`, for the versions tagged before tags became
+dates. They copy the libraries and scripts the
 repository uses, writes their sha256 in `.tehas/tehas.toml`, and runs the
 architecture script. The script then refuses any vendored file that
 differs from its hash, so CI needs no network. A repository vendors only
 the scripts it runs (in CI or in its own verify script).
 
-**At v2** the copy was made by hand from the `v2` tag (sha256
+**At v2** the copy was made by hand from the tag `2026-11-26` (sha256
 `485a7e639236c5236e542ff7fb2c9b9d815fcb7646745cbdb5c89f180cd0452b`), and
 checked against that tag's `architecture.py.sha256`:
 
 ```
-git -C tehas-standard show v2:tools/architecture.py > <repository>/scripts/architecture.py
+git -C tehas-standard show 2026-11-26:tools/architecture.py > <repository>/scripts/architecture.py
 cd <repository>/scripts && sha256sum architecture.py
 ```
 
