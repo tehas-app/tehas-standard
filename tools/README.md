@@ -12,6 +12,9 @@
 - `dot_tehas.py`: moves a repository to `.tehas/` (`migrate`) and takes a
   version (`sync`), with its tests in `dot_tehas_test.py`
   ([v2.1/coding.md](../v2.1/coding.md) §4.4).
+- `oracle/`: the oracle kit, which runs a product's scenarios on its
+  prototype and on its built pages, with a starter template and the kit's
+  own tests. Its hashes are in `oracle.sha256`.
 
 ## Taking the architecture script
 
@@ -21,23 +24,26 @@ version it follows, into `scripts/`, and never edits its copies.
 **From v2.1** the copy is made by `dot_tehas.py`, and the pointer pins it:
 
 ```
-python3 -I dot_tehas.py migrate --version v2.1 --root <repository>   # the move, once
-python3 -I dot_tehas.py sync --version <tag> --root <repository>     # each later version
+python3 -I dot_tehas.py migrate --version v2.1 --ref refs/tags/2026-11-30 --root <repository>  # the move, once
+python3 -I dot_tehas.py sync --version <version> --ref refs/tags/<tag> --root <repository>     # each later version
 ```
 
-Each fetches tehas-standard at the tag (a shallow `git fetch` of the
-public repository, no token), copies the libraries and scripts the
+Each fetches tehas-standard at `--ref` (a shallow `git fetch` of the
+public repository, no token): a version's tag is its tag date, so `--ref`
+names the tag and `--version` the directory and pointer value. The default
+ref is `refs/tags/VERSION`, for the versions tagged before tags became
+dates. They copy the libraries and scripts the
 repository uses, writes their sha256 in `.tehas/tehas.toml`, and runs the
 architecture script. The script then refuses any vendored file that
 differs from its hash, so CI needs no network. A repository vendors only
 the scripts it runs (in CI or in its own verify script).
 
-**At v2** the copy was made by hand from the `v2` tag (sha256
+**At v2** the copy was made by hand from the tag `2026-11-26` (sha256
 `485a7e639236c5236e542ff7fb2c9b9d815fcb7646745cbdb5c89f180cd0452b`), and
 checked against that tag's `architecture.py.sha256`:
 
 ```
-git -C tehas-standard show v2:tools/architecture.py > <repository>/scripts/architecture.py
+git -C tehas-standard show 2026-11-26:tools/architecture.py > <repository>/scripts/architecture.py
 cd <repository>/scripts && sha256sum architecture.py
 ```
 
@@ -50,3 +56,87 @@ The script's own run is its CI job: `python3 -I scripts/architecture.py`,
 with `--base <the pull request's base>` on a pull request. A run without
 `--base` compares with nothing, so a workflow that wants the downgrade
 guard on a push passes the push's previous commit as `--base`.
+
+## Taking the oracle kit
+
+The oracle kit serves R15 of the coding standard: a product's prototype is
+the reference, and the same scenarios run on the prototype and on the built
+pages, so a difference between them fails. The kit is the generic part:
+the runner, the two drivers, the waits, the jsdom stand-ins, the fixture
+starter and the browser run. The product keeps its scenarios, its sample
+data and its settings.
+
+```
+tools/oracle/kit/        the kit, copied byte for byte
+tools/oracle/template/   a starter: prototype/index.html, prototype/oracle/
+                         (settings, scenarios, package.json and its lock)
+                         and built/, a tiny fixture serving a built copy
+tools/oracle/test/       the kit's own tests (node --test, Node 22)
+tools/oracle.sha256      the sha256 of each kit file, as sha256sum writes it
+```
+
+**Take it.** A repository copies `tools/oracle/kit/` from the tag it
+follows into `prototype/oracle/kit/`, byte for byte, and never edits the
+copy. From `.tehas/`, `dot_tehas.py` makes the copy: `migrate` and `sync`
+vendor the kit for a repository that has `prototype/oracle/oracle.config.js`,
+check each file against the tag's `tools/oracle.sha256`, and pin each in
+`.tehas/tehas.toml` `[sha256]`, so the architecture script refuses a changed
+copy. `sync` takes the kit whole: a file the new tag no longer lists is
+removed. They also copy the tag's `tools/oracle.sha256` as
+`prototype/oracle/kit.sha256`, pinned like the kit, and refuse a file in
+`kit/` that the tag's kit does not list, naming it. The kit checks itself:
+against `ORACLE_KIT_HASHES` when it names a list, else against
+`kit.sha256` beside the kit, `kit/run.js` and `kit/browser.js` refuse to
+run if any kit file differs from its hash, or if the folder holds a file
+the list does not name. CI needs no network for the check. A limit: a kit
+file that is a hard link to a file elsewhere is written through, since
+nothing in the folder shows it; git stores the file, not the link. A change to the kit is a pull request here, with new hashes;
+`scripts/check.py` checks that `tools/oracle.sha256` matches the kit.
+
+**Write.** The product writes three files, as the template has them:
+
+- `prototype/index.html`: the prototype, one file served without a build,
+  its addresses hash routes;
+- `prototype/oracle/scenarios.js`: the scenarios. Each is
+  `scenario(name, fn)`, or `designed(name, reason, fn)` for a design shown
+  in the prototype only, which the built run lists with its reason. A
+  designed scenario with no reason fails. They import from
+  `./kit/scenario.js`, and read and press only through the page the driver
+  gives (`kit/types.js`);
+- `prototype/oracle/oracle.config.js`: the settings. The prototype file
+  and the scenarios; the built pages' base path; the fixture's command,
+  arguments, environment and the pattern of its ready line, whose first
+  group is the address it serves at; the page module, its export and how
+  to start it; which built requests are a live stream that stays open
+  (`built.live`, required for the built run); how the prototype's address
+  names a sample world (`sample`, needed only by a scenario that asks for
+  one); the browser run's routes and its `shown(page)` test; and the
+  product's own stand-ins, page members, loading selector and fixture
+  reset. A missing or malformed key stops the run with its name. The kit
+  has no product's defaults for these.
+
+**Run.** `prototype/oracle/package.json` pins `jsdom` 24.1.3 and
+`playwright-core` 1.49.1 exactly, and has four scripts:
+
+```
+npm test               the scenarios on the prototype, in jsdom
+npm run test:built     the same scenarios on the built pages
+npm run test:both      each scenario on both; a difference fails
+npm run test:browser   the built pages in Chromium, at 390 and 1280 px
+```
+
+`test:both` is the CI job: `npm ci && npm run test:both` in
+`prototype/oracle`, with `ORACLE_KIT_HASHES` set. `test:browser` says
+SKIPPED and exits 0 where no browser is found or playwright-core is not
+installed, unless `ORACLE_BROWSER` names a browser: then each of those
+fails, and the browser must start. `ORACLE_BASE_URL` runs against a fixture
+already serving; `ORACLE_SHOTS` names a folder for screenshots.
+
+Here, `.github/workflows/oracle.yml` runs the kit's tests and the
+template's `test:both` on a scratch copy with the kit vendored in:
+
+```
+(cd tools/oracle/template/prototype/oracle && npm ci)
+node --test tools/oracle/test/*.test.mjs
+node tools/oracle/test/scratch.mjs test:both
+```

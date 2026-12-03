@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes</title>
+<style>
+  body { font: 16px/1.4 system-ui, sans-serif; margin: 0 auto; max-width: 40rem; padding: 1rem; }
+  nav a { margin-right: 1rem; }
+  #notes { padding: 0; list-style: none; }
+  #notes button { width: 100%; text-align: left; margin: 0.25rem 0; }
+  form { display: flex; gap: 0.5rem; }
+  #new { flex: 1; min-width: 0; }
+</style>
+</head>
+<body>
+<!--
+  The prototype: one static file, served without a build. Its addresses are
+  hash routes: #/ is the list of notes, #/about the page about it. The
+  oracle's scenarios run on it in jsdom (oracle/scenarios.js).
+-->
+<nav><a href="#/">Notes</a><a href="#/about">About</a></nav>
+<main id="view"></main>
+<dialog id="note" aria-labelledby="note-h">
+  <h2 id="note-h">Note</h2>
+  <p id="note-text"></p>
+  <button id="note-close" type="button">Close</button>
+</dialog>
+<script>
+  // The sample data, inline.
+  const notes = ["Buy milk", "Call the plumber"];
+  const view = document.getElementById("view");
+  const dialog = document.getElementById("note");
+
+  function list() {
+    view.innerHTML = '<h1>Notes</h1><ul id="notes"></ul>'
+      + '<form id="add"><input id="new" aria-label="New note" autocomplete="off"><button type="submit" disabled>Add</button></form>';
+    const ul = view.querySelector("#notes");
+    for (const n of notes) {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = n;
+      b.addEventListener("click", () => {
+        document.getElementById("note-text").textContent = n;
+        dialog.showModal();
+      });
+      li.append(b);
+      ul.append(li);
+    }
+    const input = view.querySelector("#new"), add = view.querySelector("#add button");
+    input.addEventListener("input", () => { add.disabled = !input.value.trim(); });
+    view.querySelector("#add").addEventListener("submit", (e) => {
+      e.preventDefault();
+      notes.push(input.value.trim());
+      draw();
+    });
+  }
+
+  function about() {
+    view.innerHTML = "<h1>About</h1><p>A list of notes, kept on this page.</p>"
+      + '<ul id="keys"><li>Enter adds a note</li><li>Escape closes a note</li></ul>';
+  }
+
+  function draw() {
+    if (location.hash === "#/about") about(); else list();
+  }
+
+  document.getElementById("note-close").addEventListener("click", () => dialog.close());
+  window.addEventListener("hashchange", draw);
+  draw();
+</script>
+</body>
+</html>

@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Move a repository to `.tehas/`, and take a tehas-standard version.
 
-    dot_tehas.py migrate --version TAG [--root DIR] [--from URL] [--ref REF]
-    dot_tehas.py sync    --version TAG [--root DIR] [--from URL] [--ref REF]
+    dot_tehas.py migrate --version VERSION [--root DIR] [--from URL] [--ref REF]
+    dot_tehas.py sync    --version VERSION [--root DIR] [--from URL] [--ref REF]
 
 `migrate` makes the pull request that moves a repository from the root
 files to `.tehas/` (coding standard v2.1 §4):
@@ -25,21 +25,31 @@ files to `.tehas/` (coding standard v2.1 §4):
    `tools/architecture_test.py`, `tools/api_changes.py` and
    `tools/api_changes_test.py` that `scripts/` already holds and that a CI
    workflow or `scripts/verify.sh` names. Only those.
-4. The pointer names TAG and pins each vendored file's sha256
+   A repository with an oracle (`prototype/oracle/oracle.config.js`,
+   coding standard v3 R15) also gets the oracle kit, `tools/oracle/kit/`,
+   as `prototype/oracle/kit/`, each file checked against the standard's
+   `tools/oracle.sha256` first, when the standard at VERSION has the kit.
+4. The pointer names VERSION and pins each vendored file's sha256
    (`[checks]`, `[sha256]`).
 5. The known mentions of the old paths are rewritten (`AGENTS.md`, the
    architecture docs, the CI workflows, `scripts/verify.sh`,
    `scripts/check-generic.sh`), and `AGENTS.md`'s first naming of the
-   standard says TAG.
+   standard says VERSION.
 
 `sync` takes another version: it copies each file `[sha256]` pins from
-that version, byte for byte, and rewrites the version and the hashes. A
+that version, byte for byte, and rewrites the version and the hashes. The
+oracle kit is taken whole: the files the version's `tools/oracle.sha256`
+lists are written and pinned, and a kit file it no longer lists is
+removed. A repository with an oracle and no kit yet gets it the same way. A
 check whose library pattern changed is then a changed scope: re-measure and
 write each moved `max` with a why naming the version (v2.1 §4.4).
 
-Both read tehas-standard at `--ref` (default `refs/tags/TAG`) from
+Both read tehas-standard at `--ref` (default `refs/tags/VERSION`) from
 `--from` (default the public standard): one shallow `git fetch` into a
-temporary repository, with no token. Both end by running the vendored
+temporary repository, with no token. A version's tag is its tag date, not
+its name: a version tagged on 2026-12-03 is taken with
+`--ref refs/tags/2026-12-03` (VERSION still names the directory and the
+pointer). Both end by running the vendored
 `scripts/architecture.py --force` and exit with its code. The output is
 deterministic: the same repository, version and standard give the same
 files, so a pull request is made again on a newer tip instead of resolving
@@ -62,6 +72,13 @@ POINTER, CONFIG = "tehas.toml", "architecture.toml"
 LIBRARY_DIR = f"{DOT}/checks"
 SCRIPTS = ("architecture.py", "architecture_test.py", "api_changes.py", "api_changes_test.py")
 RUNNERS = (".github/workflows", "scripts/verify.sh")
+ORACLE = "prototype/oracle"
+KIT = f"{ORACLE}/kit"
+KIT_CONFIG = f"{ORACLE}/oracle.config.js"
+KIT_LIST = "tools/oracle.sha256"
+KIT_HASHES = f"{ORACLE}/kit.sha256"
+KIT_NAME = r"[A-Za-z0-9_-][A-Za-z0-9_.-]*"
+KIT_LINE = re.compile(rf"([0-9a-f]{{64}})  kit/({KIT_NAME})")
 COUNTED = ("pattern", "standard", "mode", "comment", "start", "end")
 DEFINED = ("rule", "what") + COUNTED
 MENTIONS = ("AGENTS.md", "docs/architecture.md", "docs/architecture-review.md",
@@ -112,8 +129,58 @@ def source_of(path, version):
         return f"{version}/checks/{path[len(LIBRARY_DIR) + 1:]}"
     if path.startswith("scripts/") and path[len("scripts/"):] in SCRIPTS:
         return f"tools/{path[len('scripts/'):]}"
+    if path.startswith(f"{KIT}/") and re.fullmatch(KIT_NAME, path[len(KIT) + 1:]):
+        return f"tools/oracle/kit/{path[len(KIT) + 1:]}"
+    if path == KIT_HASHES:
+        return KIT_LIST
     raise Refused(f"{path}: pinned, and not a file this tool vendors ({LIBRARY_DIR}/<profile>.toml, "
-                  f"scripts/{{{','.join(SCRIPTS)}}})")
+                  f"scripts/{{{','.join(SCRIPTS)}}}, {KIT}/<file>)")
+
+
+def kit_folder(root, paths):
+    """Refuses, before anything is written, a kit that would leave its
+    folder: a symlink on the way to `prototype/oracle/kit/` or in it, a kit
+    path that names anything but a file directly in it or the kit's hash
+    list beside it, or a file in `kit/` that none of `paths` names (no file
+    is left there unpinned). The product's own files beside `kit/` are
+    never written or removed."""
+    for d in ("prototype", ORACLE, KIT):
+        if os.path.islink(os.path.join(root, d)):
+            raise Refused(f"{d}: a symlink; the oracle kit is vendored into a folder of the repository itself")
+    for p in paths:
+        if p != KIT_HASHES and not (p.startswith(f"{KIT}/") and re.fullmatch(KIT_NAME, p[len(KIT) + 1:])):
+            raise Refused(f"{p}: not a file directly in {KIT}/")
+        if os.path.islink(os.path.join(root, p)):
+            raise Refused(f"{p}: a symlink; a vendored file is the file itself")
+    folder = os.path.join(root, KIT)
+    if os.path.isdir(folder):
+        for name in sorted(os.listdir(folder)):
+            if f"{KIT}/{name}" not in paths:
+                raise Refused(f"{KIT}/{name}: in the kit folder, and the standard's kit does not list it; "
+                              f"move it out of {KIT}/ first")
+
+
+def kit_of(standard, version):
+    """The oracle kit at the commit, {vendored path: bytes}, or None when the
+    standard has none. Each file must have the sha256 `tools/oracle.sha256`
+    lists for it there."""
+    listing = standard.read(KIT_LIST)
+    if listing is None:
+        return None
+    out = {}
+    for line in listing.decode("utf-8").splitlines():
+        m = KIT_LINE.fullmatch(line)
+        if not m:
+            raise Refused(f"{KIT_LIST} at {version}: {line!r} is not a line `<sha256>  kit/<file>`")
+        data = standard.read(f"tools/oracle/kit/{m[2]}")
+        if data is None or sha(data) != m[1]:
+            raise Refused(f"tools/oracle/kit/{m[2]} at {version}: missing, or not the sha256 {KIT_LIST} lists")
+        out[f"{KIT}/{m[2]}"] = data
+    if not out:
+        raise Refused(f"{KIT_LIST} at {version}: lists no file")
+    # The list itself, beside the kit, for the kit's own self-check.
+    out[KIT_HASHES] = listing
+    return out
 
 
 def read(root, path):
@@ -282,6 +349,10 @@ def migrate(root, version, standard):
             if data is None:
                 raise Refused(f"scripts/{name}: runs here, and the standard at {version} has no tools/{name}")
             vendored[f"scripts/{name}"] = data
+    if KIT_CONFIG in files:
+        kit = kit_of(standard, version) or {}
+        kit_folder(root, set(kit))
+        vendored.update(kit)
     pointer = read(root, POINTER)
     os.makedirs(os.path.join(root, DOT), exist_ok=True)
     git("mv", POINTER, f"{DOT}/{POINTER}", cwd=root)
@@ -315,13 +386,30 @@ def sync(root, version, standard):
     doc = tomllib.loads(text)
     sums = doc.get("sha256", {})
     profiles = doc.get("checks", {}).get("profiles", [])
+    pinned_kit = sorted(p for p in sums if p.startswith(f"{ORACLE}/"))
+    kit = None
+    if pinned_kit or KIT_CONFIG in tracked(root):
+        kit = kit_of(standard, version)
+        if kit is None and pinned_kit:
+            raise Refused(f"{pinned_kit[0]}: pinned, and the standard at {version} has no {KIT_LIST}")
+        kit_folder(root, {*pinned_kit, *(kit or {})})
     new = {}
     for p in sorted(sums):
+        if p.startswith(f"{ORACLE}/"):
+            continue
         data = standard.read(source_of(p, version))
         if data is None:
             raise Refused(f"{p}: the standard at {version} has no {source_of(p, version)}")
         write(root, p, data)
         new[p] = sha(data)
+    for p, data in sorted((kit or {}).items()):
+        write(root, p, data)
+        new[p] = sha(data)
+    gone = [p for p in pinned_kit if p not in new]
+    for p in gone:
+        git("rm", "-q", "-f", "--ignore-unmatch", "--", p, cwd=root)
+        if os.path.exists(os.path.join(root, p)):
+            os.remove(os.path.join(root, p))
     write(root, path, pointer_text(text, version, profiles, new))
     git("add", "--", path, *sorted(new), cwd=root)
     return sorted(new)
@@ -330,7 +418,7 @@ def sync(root, version, standard):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("command", choices=("migrate", "sync"))
-    ap.add_argument("--version", required=True, help="the standard's version, a tag such as v2.1")
+    ap.add_argument("--version", required=True, help="the standard's version, such as v2.1")
     ap.add_argument("--root", default=".")
     ap.add_argument("--from", dest="source", default=STANDARD_URL, help="where tehas-standard is fetched from")
     ap.add_argument("--ref", help="the commit to read (default refs/tags/VERSION)")

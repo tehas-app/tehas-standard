@@ -210,6 +210,15 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 - Each version is a directory of its own, complete, never edited once
   tagged; a minor is a full copy (`v3.1/`).
 - `[standard] version` accepts minors (`"v3.1"`).
+- The oracle kit, `tools/oracle/` (coding standard R15): runs a product's
+  scenarios on its prototype and on its built pages, and with `--both`
+  fails on any difference that is not designed, with its reason. A
+  repository copies `kit/` byte for byte and checks it against
+  `tools/oracle.sha256`. With a starter template and the kit's own tests,
+  run in CI by `.github/workflows/oracle.yml`.
+- `tools/dot_tehas.py` vendors the oracle kit for a repository with
+  `prototype/oracle/oracle.config.js`, checked against the tag's
+  `tools/oracle.sha256` and pinned in `[sha256]`; `sync` takes it whole.
 
 ## v2
 

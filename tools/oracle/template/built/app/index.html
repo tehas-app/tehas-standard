@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes</title>
+<link rel="stylesheet" href="/app/notes.css">
+<script type="module" src="/app/boot.mjs"></script>
+</head>
+<body aria-busy="true">
+<nav><a href="/app/">Notes</a><a href="/app/about">About</a></nav>
+<main id="view"></main>
+<dialog id="note" aria-labelledby="note-h">
+  <h2 id="note-h">Note</h2>
+  <p id="note-text"></p>
+  <button id="note-close" type="button">Close</button>
+</dialog>
+</body>
+</html>
