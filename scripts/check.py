@@ -7,11 +7,17 @@
 2. A tagged version directory is unchanged: each version tag is a date
    (`YYYY-MM-DD`, or `YYYY-MM-DD.2` for a further version tagged the same
    day) and an annotated tag naming one version (`vN` or `vN.M`).
-3. The version a tag names is a directory in its tree, is here, and
-   equals its state at the tag.
-4. `tools/architecture.py.sha256` is the sha256 of `tools/architecture.py`,
+3. The version a frozen tag names is a directory in its tree, is here, and
+   equals its state at the tag. A living line (a major from v4) is exempt
+   from the equality: its directory on main is the living text.
+4. A living line holds its word: each named stamp `vN.M` is an annotated
+   tag naming exactly itself and sharing its commit with the stamp's date
+   tag; the line's head `vN` is an annotated tag at the line's latest stamp
+   whose round was clean ("tehas-standard v4 head at v4.2"); and main holds
+   a complete `vN/` directory.
+5. `tools/architecture.py.sha256` is the sha256 of `tools/architecture.py`,
    the hash a repository checks its copy against.
-5. `tools/oracle.sha256` lists exactly the files under `tools/oracle/kit/`,
+6. `tools/oracle.sha256` lists exactly the files under `tools/oracle/kit/`,
    each with its sha256, sorted: the list a repository checks its copy of
    the oracle kit against.
 
@@ -28,6 +34,36 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 TAG = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(\.([2-9]|[1-9][0-9]+))?")  # a version tag: its tag date
 VERSION_DIR = re.compile(r"v[1-9][0-9]*(\.[0-9]+)?")
+LIVING_MAJOR = 4  # from here a major is a living line (proposals/v4-living-line.md; the §8 call moves this one constant)
+STAMP_TAG = re.compile(r"v([1-9][0-9]*)\.([0-9][0-9]*)")  # a living line's named stamp
+HEAD_TAG = re.compile(r"v([1-9][0-9]*)")  # a living line's head: not a version, the moving marker
+HEAD_AT = re.compile(r"tehas-standard (v[1-9][0-9]*) head at (v[1-9][0-9]*\.[0-9][0-9]*)")
+
+
+def subject_of(tag) -> str:
+    return subprocess.run(["git", "for-each-ref", "--format=%(contents:subject)", f"refs/tags/{tag}"],
+                          cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def contents_of(tag) -> str:
+    return subprocess.run(["git", "for-each-ref", "--format=%(contents)", f"refs/tags/{tag}"],
+                          cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def commit_of(tag):
+    """The commit a tag points at, peeled, or None."""
+    r = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{tag}^{{commit}}"],
+                       cwd=ROOT, capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
+
+
+def kind_of(tag) -> str:
+    return subprocess.run(["git", "cat-file", "-t", tag], cwd=ROOT, capture_output=True,
+                          text=True, check=True).stdout.strip()
+
+
+def rank_of(version):
+    return tuple(int(n) for n in version[1:].split("."))
 
 
 def links() -> list[str]:
@@ -69,6 +105,21 @@ def tagged_directories() -> list[str]:
         version = named[0]
         listing = subprocess.run(["git", "ls-tree", "--name-only", "-d", f"{tag}^{{tree}}"],
                                  cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        if int(version[1:].split(".")[0]) >= LIVING_MAJOR:
+            # a living line keeps one directory that lives: the stamp's tree
+            # holds `vN/`, and the pair and head rules are living_lines()'s
+            if "." not in version:
+                bad.append(f"{tag}: names the line {version}; a living line is stamped as vN.M")
+                continue
+            directory = version.split(".")[0]
+            if directory not in listing.split():
+                bad.append(f"{tag}: names {version}, and its tree has no directory {directory}/ "
+                           f"(a living line keeps one directory of its own)")
+                continue
+            if commit_of(version) is None:
+                bad.append(f"{tag}: names {version}, and there is no named tag {version}; "
+                           f"a stamp is the pair scripts/tag.py makes")
+            continue
         if version not in listing.split():
             bad.append(f"{tag}: names {version}, and its tree has no directory {version}/")
             continue
@@ -78,6 +129,75 @@ def tagged_directories() -> list[str]:
         diff = subprocess.run(["git", "diff", "--quiet", tag, "--", f"{version}/"], cwd=ROOT)
         if diff.returncode != 0:
             bad.append(f"{version}/: changed since the tag {tag}; a correction is a new version")
+    return bad
+
+
+def living_lines() -> list[str]:
+    """The living lines (majors from LIVING_MAJOR): the stamps are the fixed
+    things and main is not. A named stamp `vN.M` is an annotated tag whose
+    subject names exactly itself, and its date tag partner shares its
+    commit. The line's head `vN` is an annotated tag, its subject reads
+    "tehas-standard v4 head at v4.2", it sits at that stamp's commit, and
+    that stamp is the line's latest whose round was clean (the note's
+    verdict, not "NOT VERIFIED"): a follower reads the head, not the date
+    tags. Main holds the line's directory, with its coding.md root."""
+    tags = subprocess.run(["git", "tag", "--list"], cwd=ROOT, capture_output=True,
+                          text=True, check=True).stdout.split()
+    dates = [t for t in tags if TAG.fullmatch(t)]
+    majors = sorted({f"v{m[1]}" for t in tags for m in [STAMP_TAG.fullmatch(t), HEAD_TAG.fullmatch(t)]
+                     if m and int(m[1]) >= LIVING_MAJOR})
+    bad = []
+    for line in majors:
+        if not (ROOT / line).is_dir():
+            bad.append(f"{line}/: the line has tags, and main holds no directory {line}/")
+        elif not (ROOT / line / "coding.md").is_file():
+            bad.append(f"{line}/coding.md: missing; the line's root names the files valid with it")
+    stamps = {}  # stamp name -> (rank, clean)
+    for tag in tags:
+        m = STAMP_TAG.fullmatch(tag)
+        if not m or int(m[1]) < LIVING_MAJOR:
+            continue
+        if kind_of(tag) != "tag":
+            bad.append(f"{tag}: a living stamp is an annotated tag, not a lightweight one")
+            continue
+        named = [x.group(0) for x in re.finditer(rf"\b{VERSION_DIR.pattern}\b", subject_of(tag))]
+        if named != [tag]:
+            bad.append(f"{tag}: a stamp's subject names exactly one version, itself: \"tehas-standard {tag}\"")
+            continue
+        body = contents_of(tag)
+        stamps[tag] = (rank_of(tag), "conformant" in body and "NOT VERIFIED" not in body)
+        if not any(commit_of(d) == commit_of(tag) for d in dates):
+            bad.append(f"{tag}: no date tag shares its commit; a stamp is the pair scripts/tag.py makes")
+    for line in majors:
+        head = line if line in tags else None
+        clean = [t for t, (r, ok) in stamps.items() if ok and t.startswith(f"{line}.")]
+        if head is None:
+            if clean:
+                bad.append(f"{line}: {max(clean, key=lambda t: stamps[t][0])} passed its round, and the line has "
+                           f"no head tag; a follower resolves the line through its head (scripts/tag.py)")
+            continue
+        if kind_of(head) != "tag":
+            bad.append(f"{line}: the line's head is an annotated tag, the one tag that moves")
+            continue
+        m = HEAD_AT.fullmatch(subject_of(head))
+        if not m or m[1] != line:
+            bad.append(f"{line}: the head's subject must read \"tehas-standard {line} head at {line}.M\"")
+            continue
+        stamp = m[2]
+        if stamp not in stamps:
+            bad.append(f"{line}: the head names {stamp}, and no annotated named tag {stamp} is here")
+            continue
+        if commit_of(stamp) != commit_of(head):
+            bad.append(f"{line}: the head is not at {stamp}'s commit; it sits at a stamp, never between")
+            continue
+        if not stamps[stamp][1]:
+            bad.append(f"{line}: the head sits at {stamp}, whose round was not clean; "
+                       f"only a clean round moves the head")
+            continue
+        if clean and stamps[stamp][0] < max(stamps[t][0] for t in clean):
+            latest = max(clean, key=lambda t: stamps[t][0])
+            bad.append(f"{line}: the head is at {stamp}, and {latest} passed its round; "
+                       f"the head sits at the line's latest clean stamp")
     return bad
 
 
@@ -107,7 +227,7 @@ def oracle_hashes() -> list[str]:
 
 
 def main() -> int:
-    bad = links() + tagged_directories() + architecture_hash() + oracle_hashes()
+    bad = links() + tagged_directories() + living_lines() + architecture_hash() + oracle_hashes()
     for line in bad:
         print(line)
     print("ok" if not bad else f"{len(bad)} failure(s)")

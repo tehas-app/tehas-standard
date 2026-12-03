@@ -41,6 +41,14 @@ same day, its subject naming the version. A failing round stamps all the
 same, and the stamp then carries the words that say so. `--dry-run`
 reads and reports without stamping.
 
+A living line (a major from v4) stamps a pair: the same message on the
+named tag, `v4.1`, on the same commit as the date tag. Its directory is
+the line's, `v4/`, which lives on main and is never copied per minor.
+When the round was clean the same run fast-forwards the line's head onto
+the stamp: the annotated tag `v4`, subject "tehas-standard v4 head at
+v4.1". Only a clean round moves the head, and the head only ever moves
+forward, onto a stamp. Followers resolve a line pointer through the head.
+
 An x-line (v3, v3.1, ...) carries additions and small refinements only;
 a removal or a large change opens a new major. Exit 0 when the stamp
 stands (or would), 1 when the round cannot run or verify found a
@@ -62,6 +70,23 @@ VERSION = re.compile(r"v[1-9][0-9]*(\.[0-9]+)?")
 DATE_TAG = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(?:\.([2-9]|[1-9][0-9]+))?")
 APP_TAG = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)$")  # stable releases: prereleases aside
 POINTERS = (".tehas/tehas.toml", "tehas.toml")
+LIVING_MAJOR = 4  # from here a major is a living line (proposals/v4-living-line.md; the §8 call moves this one constant)
+HEAD_AT = re.compile(r"tehas-standard (v[1-9][0-9]*) head at (v[1-9][0-9]*\.[0-9][0-9]*)")
+
+
+def living(version) -> bool:
+    """Whether the version belongs to a living line: a major from LIVING_MAJOR."""
+    return int(version[1:].split(".")[0]) >= LIVING_MAJOR
+
+
+def line_of(version) -> str:
+    """The line's directory and head tag: `v4` for `v4` and `v4.2`."""
+    return version.split(".")[0]
+
+
+def rank_of(version):
+    """A version's place in the order: v4 < v4.2 < v4.10."""
+    return tuple(int(n) for n in version[1:].split("."))
 
 
 def git(*args, cwd=ROOT, capture=True):
@@ -177,10 +202,25 @@ def preflight(version) -> list[str]:
         bad.append("the working tree is not clean; commit the version first")
     if not VERSION.fullmatch(version):
         return [f"{version}: not a version such as v3.1"]
-    if not git("ls-tree", "HEAD", "--name-only", f"{version}/coding.md").strip():
-        bad.append(f"HEAD holds no {version}/coding.md; commit the complete version directory first")
-    if not (ROOT / version / "coding.md").is_file():
-        bad.append(f"{version}/coding.md: not on disk; the tag freezes a complete directory")
+    directory = line_of(version) if living(version) else version
+    if living(version) and "." not in version:
+        bad.append(f"{version}: a living line is stamped as vN.M, its first stamp is {version}.0")
+    if not git("ls-tree", "HEAD", "--name-only", f"{directory}/coding.md").strip():
+        what = "line" if living(version) else "version"
+        bad.append(f"HEAD holds no {directory}/coding.md; commit the complete {what} directory first")
+    if not (ROOT / directory / "coding.md").is_file():
+        bad.append(f"{directory}/coding.md: not on disk; the tag freezes a complete directory")
+    if living(version):
+        if git_ok("cat-file", "-t", f"refs/tags/{version}") is not None:
+            bad.append(f"the tag {version} exists already; a stamp never moves, a correction is the next minor")
+        head = line_of(version)
+        subject = (git_ok("for-each-ref", "--format=%(contents:subject)", f"refs/tags/{head}") or "").splitlines()
+        if subject:
+            m = HEAD_AT.fullmatch(subject[0])
+            if not m or m[1] != head:
+                bad.append(f"the head {head} subject must be \"tehas-standard {head} head at {head}.M\"")
+            elif rank_of(m[2]) >= rank_of(version):
+                bad.append(f"the head {head} is already at {m[2]}; stamps and the head only move forward")
     if not re.search(rf"\b{re.escape(version)}\b", (ROOT / "VERSIONS.md").read_text(encoding="utf-8")):
         bad.append(f"VERSIONS.md: no row for {version}")
     if changelog_notes(version) is None:
@@ -249,17 +289,38 @@ def main() -> int:
     note = f"{changelog_notes(a.command)}\n\nReferences at stamp time " \
            f"({datetime.datetime.now(datetime.timezone.utc).date().isoformat()} UTC): " \
            f"{'conformant' if not bad else 'NOT VERIFIED'}\n" + "\n".join(for_version) + "\n"
+    pair = living(a.command)
+    head = line_of(a.command) if pair else None
+    if pair and not bad:
+        old = (git_ok("rev-parse", "--verify", "--quiet", f"refs/tags/{head}^{{commit}}") or "").strip()
+        if old and git_ok("merge-base", "--is-ancestor", old, "HEAD") is None:
+            print(f"the head {head} does not reach HEAD; the head only moves forward onto a clean stamp",
+                  file=sys.stderr)
+            return 1
+    extra = ""
+    if pair:
+        extra = f", with the named tag {a.command}" + \
+                (f" and the head {head} onto it" if not bad else f" (the head {head} stays: the round was not clean)")
     if a.dry_run:
-        print(f"dry run: would stamp {tag} for {a.command}, {stamp}")
+        print(f"dry run: would stamp {tag} for {a.command}, {stamp}{extra}")
         return 0
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="tehas-stamp-"))
     try:
         message = tmp / "tag-message"
         message.write_text(f"tehas-standard {a.command}\n\n{note}", encoding="utf-8")
         git("tag", "-a", "-F", str(message), tag, "HEAD")
+        if pair:
+            git("tag", "-a", "-F", str(message), a.command, "HEAD")
+        if pair and not bad:
+            head_message = tmp / "head-message"
+            head_message.write_text(f"tehas-standard {head} head at {a.command}\n\n{note}", encoding="utf-8")
+            git("tag", "-f", "-a", "-F", str(head_message), head, "HEAD")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print(f"stamped {tag}: tehas-standard {a.command}, {stamp}")
+    if pair:
+        print(f"stamped {a.command} on the same commit"
+              + (f"; the head {head} now sits at it" if not bad else f"; the head {head} stays: the round was not clean"))
     return 0
 
 

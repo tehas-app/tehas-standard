@@ -1357,6 +1357,75 @@ class Versions(unittest.TestCase):
         self.assertIn("This head names v3, at or above v3", out)
 
 
+class LivingLine(unittest.TestCase):
+    """The living line's pointer shapes (proposals/v4-living-line.md):
+    `version = "v4"` names the line and records the stamp it resolved to,
+    `version = "v4.2"` is frozen. The script's tables grow when `v4` exists;
+    these patch what the script knows and drive the mechanism."""
+
+    def knows_v4(self):
+        return (mock.patch.object(architecture, "STANDARDS", ("v1", "v2", "v3", "v4")),
+                mock.patch.object(architecture, "MINORED", ("v2", "v3", "v4")),
+                mock.patch.object(architecture, "SCRIPT", "v4"))
+
+    def in_doc(self, table):
+        p1, p2, p3 = self.knows_v4()
+        with p1, p2, p3:
+            return architecture.standard_in_doc({"standard": dict(table)}, "tehas.toml")
+
+    def test_a_line_pointer_names_the_line_and_records_its_stamp(self):
+        self.assertEqual(self.in_doc({"url": URL, "version": "v4", "stamp": "v4.2"}), "v4")
+
+    def test_the_first_stamp_of_a_line_is_vN0(self):
+        self.assertEqual(self.in_doc({"url": URL, "version": "v4", "stamp": "v4.0"}), "v4")
+
+    def test_a_line_that_records_no_stamp_is_refused(self):
+        with self.assertRaises(architecture.Unreadable) as e:
+            self.in_doc({"url": URL, "version": "v4"})
+        self.assertIn("records no stamp", str(e.exception))
+
+    def test_a_stamp_of_another_line_is_refused(self):
+        with self.assertRaises(architecture.Unreadable) as e:
+            self.in_doc({"url": URL, "version": "v4", "stamp": "v3.2"})
+        self.assertIn("not a stamp of v4", str(e.exception))
+
+    def test_a_stamp_pointer_carries_no_stamp_key(self):
+        with self.assertRaises(architecture.Unreadable) as e:
+            self.in_doc({"url": URL, "version": "v4.1", "stamp": "v4.1"})
+        self.assertIn("is a stamp itself", str(e.exception))
+
+    def test_a_frozen_version_records_no_stamp(self):
+        with self.assertRaises(architecture.Unreadable) as e:
+            architecture.standard_in_doc({"standard": {"url": URL, "version": "v3", "stamp": "v3.1"}}, "tehas.toml")
+        self.assertIn("frozen line", str(e.exception))
+
+    def test_the_checks_run_at_the_recorded_stamp(self):
+        class Tree:
+            def __init__(self, files):
+                self.files = files
+
+            def read(self, path):
+                return self.files.get(path)
+
+            def where(self, path):
+                return path
+
+        text = f'[standard]\nurl = "{URL}"\nversion = "v4"\nstamp = "v4.2"\n'
+        p1, p2, p3 = self.knows_v4()
+        with p1, p2, p3:
+            level, doc = architecture.read_pointer(Tree({"tehas.toml": text}), False)
+        self.assertEqual(level, "v4.2")
+        self.assertEqual(doc["standard"]["version"], "v4")
+
+    def test_agents_names_the_line_the_pointer_names(self):
+        r = Repo()
+        r.write("AGENTS.md", agents("v4"))
+        self.assertEqual(architecture.agents_named(r.root, "v4.2", named="v4"), [])
+        r.write("AGENTS.md", agents("v4.2"))
+        self.assertEqual(architecture.agents_named(r.root, "v4.2", named="v4.2"), [])
+        self.assertTrue(architecture.agents_named(r.root, "v4.2", named="v4"))
+
+
 class Rules(unittest.TestCase):
     """A check's rule is one of its version's rules (item 3)."""
 

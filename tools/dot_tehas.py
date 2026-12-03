@@ -5,6 +5,7 @@
 
     dot_tehas.py migrate --version VERSION [--root DIR] [--from URL] [--ref REF]
     dot_tehas.py sync    --version VERSION [--root DIR] [--from URL] [--ref REF]
+    dot_tehas.py check                 [--root DIR] [--from URL]
 
 `migrate` makes the pull request that moves a repository from the root
 files to `.tehas/` (coding standard v2.1 §4):
@@ -44,7 +45,25 @@ removed. A repository with an oracle and no kit yet gets it the same way. A
 check whose library pattern changed is then a changed scope: re-measure and
 write each moved `max` with a why naming the version (v2.1 §4.4).
 
-Both read tehas-standard at `--ref` (default `refs/tags/VERSION`) from
+`check` answers one question for a line pointer: is the stamp it records
+the line's head? It reads the head with one `git ls-remote` (no fetch),
+prints the resolution, and exits 1 when the recorded stamp is behind the
+head, naming the `sync` that closes the drift.
+
+From `v4` a major is a living line: `version = "v4.1"` names a stamp and
+is frozen, `version = "v4"` names the line and follows its head, the
+latest stamp that passed its round. A line pointer never travels without
+its resolution: `migrate` and `sync` write `stamp = "v4.2"` beside the
+version, the stamp the line resolved to, and copy from the line's
+directory inside that stamp's tree (`v4/checks/...`, taken at tag `v4.2`).
+A bare `--version v4` takes the head, resolved by reading the head tag and
+the named stamp on the same commit: never a scan of the date tags. A stamp
+`--version v4.2` fetches its named tag and writes no `stamp` key: it is
+one. A frozen version (below `v4`) writes no `stamp` key and resolves as
+it always did.
+
+Both read tehas-standard at `--ref` (default `refs/tags/VERSION`; a bare
+line from `v4` defaults to its head tag) from
 `--from` (default the public standard): one shallow `git fetch` into a
 temporary repository, with no token. A version's tag is its tag date, not
 its name: a version tagged on 2026-12-03 is taken with
@@ -67,6 +86,8 @@ import tempfile
 import tomllib
 
 STANDARD_URL = "https://github.com/tehas-app/tehas-standard"
+LIVING_MAJOR = 4  # from here a major is a living line (proposals/v4-living-line.md;
+                  # the open §8 call moves this one constant in each tool)
 DOT = ".tehas"
 POINTER, CONFIG = "tehas.toml", "architecture.toml"
 LIBRARY_DIR = f"{DOT}/checks"
@@ -83,7 +104,8 @@ COUNTED = ("pattern", "standard", "mode", "comment", "start", "end")
 DEFINED = ("rule", "what") + COUNTED
 MENTIONS = ("AGENTS.md", "docs/architecture.md", "docs/architecture-review.md",
             "docs/architecture-rubric.md", "scripts/verify.sh", "scripts/check-generic.sh")
-VERSION = re.compile(r"v[1-9][0-9]*(\.[1-9][0-9]*)?")
+VERSION = re.compile(r"v[1-9][0-9]*(\.[0-9][0-9]*)?")  # a living line's first stamp is vN.0
+STAMP_TAG = re.compile(r"v([1-9][0-9]*)\.([0-9][0-9]*)")  # a named stamp: the stamp, not the line
 KEY = re.compile(r"^\s*([A-Za-z0-9_-]+)\s*=")
 HEADER = re.compile(r"^\s*\[")
 TABLE = re.compile(r"^\s*(\[\[?)\s*([A-Za-z0-9_.-]+)\s*(\]\]?)\s*(#.*)?$")
@@ -107,7 +129,7 @@ class Standard:
         self.tmp = tempfile.TemporaryDirectory()
         git("init", "-q", "--bare", self.tmp.name, cwd=".")
         git("fetch", "-q", "--depth", "1", source, ref, cwd=self.tmp.name)
-        self.commit = git("rev-parse", "FETCH_HEAD", cwd=self.tmp.name).strip()
+        self.commit = git("rev-parse", "FETCH_HEAD^{commit}", cwd=self.tmp.name).strip()
         self.ref = ref
 
     @property
@@ -123,6 +145,58 @@ class Standard:
     def profiles(self, version):
         out = git("ls-tree", "--name-only", f"{self.commit}:{version}/checks", cwd=self.tmp.name)
         return sorted(n[:-5] for n in out.split() if n.endswith(".toml"))
+
+
+def living(version):
+    """Whether a version belongs to a living line: a major from LIVING_MAJOR.
+    `vN` names the line, `vN.M` one of its stamps; the line's directory is
+    `vN/` for both."""
+    return int(version[1:].split(".")[0]) >= LIVING_MAJOR
+
+
+def line_of(version):
+    """The line's directory: `v4` for `v4` and `v4.2`; the version itself
+    for a frozen one (`v2.1`)."""
+    return f"v{version[1:].split('.')[0]}" if living(version) else version
+
+
+def tags_at(source):
+    """The source's tags as {ref: commit}, annotated tags peeled to their
+    commit: one `git ls-remote` of all refs (the standard is small), no
+    fetch, no token."""
+    r = subprocess.run(["git", "ls-remote", source], capture_output=True)
+    if r.returncode != 0:
+        raise Refused(f"git ls-remote {source}: "
+                      f"{r.stderr.decode('utf-8', 'replace').strip() or 'failed'}")
+    out = {}
+    for line in r.stdout.decode("utf-8").splitlines():
+        commit, _, ref = line.partition("\t")
+        if ref.endswith("^{}"):
+            out[ref[:-3]] = commit
+        else:
+            out.setdefault(ref, commit)
+    return out
+
+
+def head_stamp(source, line):
+    """A living line's head as (stamp name, commit): the head tag `vN` and the
+    named stamp `vN.M` that points at the same commit. Resolution reads the
+    head, never a scan of the date tags: the head is the recorded answer of
+    which stamp is current, made when the round last said so."""
+    refs = tags_at(source)
+    head = refs.get(f"refs/tags/{line}")
+    if head is None:
+        raise Refused(f"{line} has no head tag: the line is a draft until its first clean round "
+                      f"stamps it; a line pointer follows a head (scripts/tag.py makes it)")
+    stamps = []
+    for ref, commit in refs.items():
+        m = STAMP_TAG.fullmatch(ref[len("refs/tags/"):]) if ref.startswith("refs/tags/") else None
+        if m and f"v{m[1]}" == line and commit == head:
+            stamps.append((int(m[2]), ref[len("refs/tags/"):]))
+    if not stamps:
+        raise Refused(f"{line}: its head is not at a named stamp tag; the head only ever sits at "
+                      f"a stamp, and only onto a clean one (scripts/tag.py)")
+    return max(stamps)[1], head
 
 
 def sha(data):
@@ -271,17 +345,23 @@ def split(text, defs, where):
     return result, taken
 
 
-def pointer_text(text, version, profiles, sums):
-    """The pointer with `[standard] version` set and `[checks]`, `[sha256]`
-    written last, in a fixed order."""
-    out, table, done = [], None, False
+def pointer_text(text, version, profiles, sums, stamp=None):
+    """The pointer with `[standard] version` set (and `stamp`, the stamp a
+    line pointer resolved to; None takes an old one out), and `[checks]`,
+    `[sha256]` written last, in a fixed order."""
+    out, done = [], False
     for header, lines in blocks(text):
         if header in ("[checks]", "[sha256]"):
             continue
         for line in lines:
             m = KEY.match(line)
+            if header == "[standard]" and m and m.group(1) == "stamp":
+                continue  # written beside the version, or taken out
             if header == "[standard]" and m and m.group(1) == "version":
                 line, done = f'version = "{version}"', True
+                if stamp is not None:
+                    out.append(line)
+                    line = f'stamp = "{stamp}"'
             out.append(line)
     if not done:
         raise Refused(f"{POINTER}: no [standard] version to set")
@@ -305,11 +385,14 @@ def mentions(text):
     return re.sub(r"(?<![\w./-])tehas\.toml\b", f"{DOT}/tehas.toml", text)
 
 
-def agents(text, version, tag):
-    """AGENTS.md's first naming of the standard, and its link: the version's
-    frozen tag tree, `tehas-standard/tree/<tag>/<version>`."""
+def agents(text, version, tag, directory):
+    """AGENTS.md's first naming of the standard, and its link: the frozen tag
+    tree of the stamp the pointer names, `tehas-standard/tree/<stamp>/<line>`.
+    For a frozen version the tag is its tag and the directory is the version;
+    for a line it is the stamp the pointer resolved to and the line's
+    directory, so a link never names a ref that does not exist."""
     text = re.sub(r"tehas-standard v[0-9]+(\.[0-9]+)?", f"tehas-standard {version}", text, count=1)
-    return re.sub(r"(tehas-standard/tree/)[^/\s]+/[^/\s]+", rf"\g<1>{tag}/{version}", text, count=1)
+    return re.sub(r"(tehas-standard/tree/)[^/\s]+/[^/\s]+", rf"\g<1>{tag}/{directory}", text, count=1)
 
 
 def tracked(root):
@@ -337,19 +420,19 @@ def defs_of(standard, version, profiles):
     return out
 
 
-def migrate(root, version, standard):
+def migrate(root, version, standard, directory, stamp):
     files = tracked(root)
     for name in (POINTER, CONFIG):
         if f"{DOT}/{name}" in files:
             raise Refused(f"{DOT}/{name} is here already; take a version with `sync`")
         if name not in files:
             raise Refused(f"{name}: not tracked at the root; nothing to move")
-    if standard.read(f"{version}/coding.md") is None:
-        raise Refused(f"the standard at {standard.commit[:12]} has no {version}/")
-    defs = defs_of(standard, version, standard.profiles(version))
+    if standard.read(f"{directory}/coding.md") is None:
+        raise Refused(f"the standard at {standard.commit[:12]} has no {directory}/")
+    defs = defs_of(standard, directory, standard.profiles(directory))
     config, taken = split(read(root, CONFIG), defs, CONFIG)
     used = sorted({defs[i]["profile"] for i in taken})
-    vendored = {f"{LIBRARY_DIR}/{p}.toml": standard.read(f"{version}/checks/{p}.toml") for p in used}
+    vendored = {f"{LIBRARY_DIR}/{p}.toml": standard.read(f"{directory}/checks/{p}.toml") for p in used}
     for name in SCRIPTS:
         if f"scripts/{name}" in files and runs(root, files, name):
             data = standard.read(f"tools/{name}")
@@ -368,7 +451,7 @@ def migrate(root, version, standard):
     for path, data in vendored.items():
         write(root, path, data)
     write(root, f"{DOT}/{POINTER}", pointer_text(comment_mentions(pointer), version, used,
-                                                 {p: sha(d) for p, d in vendored.items()}))
+                                                 {p: sha(d) for p, d in vendored.items()}, stamp))
     changed = [f"{DOT}/{POINTER}", f"{DOT}/{CONFIG}", *sorted(vendored)]
     for path in sorted(files):
         if path in MENTIONS or (path.startswith(".github/workflows/") and path.endswith((".yml", ".yaml"))):
@@ -377,7 +460,7 @@ def migrate(root, version, standard):
             text = read(root, path)
             new = mentions(text)
             if path == "AGENTS.md":
-                new = agents(new, version, standard.tag)
+                new = agents(new, version, stamp or standard.tag, directory)
             if new != text:
                 write(root, path, new)
                 changed.append(path)
@@ -385,7 +468,7 @@ def migrate(root, version, standard):
     return taken, sorted(vendored)
 
 
-def sync(root, version, standard):
+def sync(root, version, standard, directory, stamp):
     path = f"{DOT}/{POINTER}"
     if not os.path.isfile(os.path.join(root, path)):
         raise Refused(f"{path}: not here; move the repository with `migrate` first")
@@ -404,9 +487,9 @@ def sync(root, version, standard):
     for p in sorted(sums):
         if p.startswith(f"{ORACLE}/"):
             continue
-        data = standard.read(source_of(p, version))
+        data = standard.read(source_of(p, directory))
         if data is None:
-            raise Refused(f"{p}: the standard at {version} has no {source_of(p, version)}")
+            raise Refused(f"{p}: the standard at {version} has no {source_of(p, directory)}")
         write(root, p, data)
         new[p] = sha(data)
     for p, data in sorted((kit or {}).items()):
@@ -417,31 +500,78 @@ def sync(root, version, standard):
         git("rm", "-q", "-f", "--ignore-unmatch", "--", p, cwd=root)
         if os.path.exists(os.path.join(root, p)):
             os.remove(os.path.join(root, p))
-    write(root, path, pointer_text(text, version, profiles, new))
-    git("add", "--", path, *sorted(new), cwd=root)
+    write(root, path, pointer_text(text, version, profiles, new, stamp))
+    changed = [path, *sorted(new)]
+    if "AGENTS.md" in tracked(root):
+        agents_text = read(root, "AGENTS.md")
+        new_agents = agents(agents_text, version, stamp or standard.tag, directory)
+        if new_agents != agents_text:
+            write(root, "AGENTS.md", new_agents)
+            changed.append("AGENTS.md")
+    git("add", "--", *changed, cwd=root)
     return sorted(new)
+
+
+def check(root, source):
+    """The line pointer's drift check: the stamp the pointer records against
+    the line's head, read with one `ls-remote`. A frozen stamp, and a stamp
+    pointer, have nothing to follow."""
+    for path in (f"{DOT}/{POINTER}", POINTER):
+        if os.path.isfile(os.path.join(root, path)):
+            doc = tomllib.loads(read(root, path))
+            break
+    else:
+        raise Refused(f"{DOT}/{POINTER}: not here; nothing to check")
+    standard = doc.get("standard") or {}
+    version = standard.get("version")
+    if not isinstance(version, str) or not VERSION.fullmatch(version):
+        raise Refused(f"the pointer names no version this tool knows: {version!r}")
+    if not living(version) or "." in version:
+        print(f"{version}: a frozen stamp; nothing to follow.")
+        return 0
+    stamp, _ = head_stamp(source, version)
+    if standard.get("stamp") == stamp:
+        print(f"{version} at {stamp}: the line's head, in step.")
+        return 0
+    print(f"{version} records {standard.get('stamp') or 'no stamp'}, and the line's head is {stamp}: "
+          f"run python3 -I dot_tehas.py sync --version {version} --root {root}", file=sys.stderr)
+    return 1
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("command", choices=("migrate", "sync"))
-    ap.add_argument("--version", required=True, help="the standard's version, such as v2.1")
+    ap.add_argument("command", choices=("migrate", "sync", "check"))
+    ap.add_argument("--version", help="the standard's version or line, such as v2.1 or v4")
     ap.add_argument("--root", default=".")
     ap.add_argument("--from", dest="source", default=STANDARD_URL, help="where tehas-standard is fetched from")
-    ap.add_argument("--ref", help="the commit to read (default refs/tags/VERSION)")
+    ap.add_argument("--ref", help="the commit to read (default refs/tags/VERSION; a bare line takes its head)")
     ap.add_argument("--no-run", action="store_true", help="do not run scripts/architecture.py afterwards")
     a = ap.parse_args(argv)
     try:
+        if a.command == "check":
+            return check(a.root, a.source)
+        if not a.version:
+            raise Refused("--version: needed to migrate or sync")
         if not VERSION.fullmatch(a.version):
-            raise Refused(f"--version {a.version!r}: a version such as v2.1")
-        standard = Standard(a.source, a.ref or f"refs/tags/{a.version}")
+            raise Refused(f"--version {a.version!r}: a version such as v2.1, or a line such as v4")
+        directory = line_of(a.version)
+        stamp = None
+        ref = a.ref or f"refs/tags/{a.version}"
+        if living(a.version) and "." not in a.version:
+            stamp, head = head_stamp(a.source, a.version)
+            ref = a.ref or f"refs/tags/{stamp}"
+        standard = Standard(a.source, ref)
+        if stamp is not None and standard.commit != head:
+            raise Refused(f"{a.version}: --ref {ref} is not the line's head; a line pointer follows its head "
+                          f"(now {stamp}), and a draft on another ref is not pinnable")
+        took = f"{a.version}, resolved to {stamp}" if stamp else a.version
         if a.command == "migrate":
-            taken, vendored = migrate(a.root, a.version, standard)
-            print(f"Moved to {DOT}/ at {a.version} ({standard.commit}).")
+            taken, vendored = migrate(a.root, a.version, standard, directory, stamp)
+            print(f"Moved to {DOT}/ at {took} ({standard.commit}).")
             print(f"Checks now defined by the library: {', '.join(taken) or 'none'}.")
         else:
-            vendored = sync(a.root, a.version, standard)
-            print(f"Took {a.version} ({standard.commit}).")
+            vendored = sync(a.root, a.version, standard, directory, stamp)
+            print(f"Took {took} ({standard.commit}).")
         print(f"Vendored: {', '.join(vendored) or 'nothing'}.")
     except (Refused, OSError, tomllib.TOMLDecodeError) as e:
         print(f"dot_tehas: {e}", file=sys.stderr)
