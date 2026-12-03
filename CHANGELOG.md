@@ -42,6 +42,11 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   slipped back to root files and dropped the pin while the script had
   always read `.tehas/` first and required the pin from v2.1 up; the
   text now says what the tooling checks.
+- `tools/dot_tehas.py` writes AGENTS.md's standard link at the fetched
+  tag, `tehas-standard/tree/<tag>/<version>`: earlier it named a branch
+  the standard does not have (`tree/v2/v2`, `tree/v2.1/v2.1`), since a
+  version's tag is its date. Existing repositories take the corrected
+  link when they next migrate or sync with `--ref`.
 - Proofs before a final tag (repository conventions §7): a part with
   Rust code keeps Kani proofs beside the code and runs all of them in its
   release gate. A final (`vX.Y.Z`, no prerelease part) is tagged only on a

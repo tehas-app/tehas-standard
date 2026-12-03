@@ -167,7 +167,7 @@ larger one, planned from the diff of the two version directories (see
 | `.tehas/tehas.toml` | the pointer: the standard, the toolchains, the pin (§1) |
 | `.tehas/architecture.toml` | the repository's checks: scope and counts (§1.3) |
 | `.tehas/checks/<profile>.toml` | a check library, vendored byte for byte from the tag (§1.3) |
-| `AGENTS.md` | first, the standard and its exact version ("This repository follows tehas-standard v3 (`.tehas/tehas.toml`)" and a link to `v3/` at its tag), so an agent reads it before anything else; then an architecture section: the rules in short and every departure the repository takes. The architecture script checks that the version named matches `[standard] version`. Style stays the repository's own |
+| `AGENTS.md` | first, the standard and its exact version ("This repository follows tehas-standard v3 (`.tehas/tehas.toml`)" and a link to `v3/` at the version's tag - its date tag once stamped, `main` while it is a draft), so an agent reads it before anything else; then an architecture section: the rules in short and every departure the repository takes. The architecture script checks that the version named matches `[standard] version`. Style stays the repository's own |
 | `docs/architecture.md` | the repository's architecture description (§2.1): the knowledge map (each piece of knowledge, its owner, where else it is known, with counts); the ports with their adapters and fakes; the departures with their reasons; the table of grades, appended, never rewritten |
 | `docs/adr/` | decision records, one per decision, `NNNN-<slug>.md`, in the MADR 4.0 template |
 | `docs/architecture-review.md` | the review questions (§5), copied from this standard's tag |
