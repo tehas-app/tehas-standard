@@ -12,9 +12,10 @@ industry and the obeya). A reference is always a specific version of an implemen
 latest stable release (a `vN.M.P` tag, prereleases aside) whose pointer
 declares a given tehas-standard version. The scan of an implementation's
 releases runs newest first and stops at the latest that declares each
-standard version it meets: older releases are never re-verified. If
-`v2.0.6` declares `v2`, it is the reference for `v2`; if `v2.1.8`
-declares `v3`, it is the one for `v3`, not `v2.1.0`.
+standard version it meets: older releases are never re-verified. The
+numbers are the app's own and say nothing about the standard: if
+`v13.3.6` declares `v2`, it is the reference for `v2`; if `v13.3.7`
+declares `v3`, it is the one for `v3`, not `v13.3.0`.
 
 Each reference is verified against its declared version at that version's
 tag (at HEAD while the version is a draft): the release's tree is taken
@@ -37,7 +38,10 @@ verdict, and exits 1 when any reference is not conformant.
 4. each `--repo` has a reference for the version: its latest stable
    release declaring it, conformant at it;
 5. the annotated tag is made on HEAD: today's UTC date, `.2` and up for a
-   further version tagged the same day, its message naming the version.
+   further version tagged the same day, its subject naming the version
+   and its body carrying that version's CHANGELOG.md notes: the changes
+   between the stamped standards, which may cover several standards in
+   one release.
 
 `--dry-run` reads and reports without tagging. Exit 0 when the tag
 stands (or would), 1 otherwise, naming each failure.
@@ -152,6 +156,14 @@ def review(repo: pathlib.Path, only=None) -> list[str]:
     return bad
 
 
+def changelog_notes(version):
+    """The version's CHANGELOG.md section: the notes between the stamped
+    standards, or None when it has none."""
+    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    section = re.search(rf"^## {re.escape(version)}(?: \(draft\))?\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return section.group(1).strip() if section else None
+
+
 def preflight(version) -> list[str]:
     bad = []
     if git("status", "--porcelain").strip():
@@ -164,11 +176,11 @@ def preflight(version) -> list[str]:
         bad.append(f"{version}/coding.md: not on disk; the tag freezes a complete directory")
     if not re.search(rf"\b{re.escape(version)}\b", (ROOT / "VERSIONS.md").read_text(encoding="utf-8")):
         bad.append(f"VERSIONS.md: no row for {version}")
-    if not re.search(rf"\b{re.escape(version)}\b", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")):
-        bad.append(f"CHANGELOG.md: no entry for {version}")
+    if changelog_notes(version) is None:
+        bad.append(f"CHANGELOG.md: no section for {version}; the tag note carries it")
     for tag in git("tag", "--list").split():
-        if DATE_TAG.fullmatch(tag) and re.search(rf"\b{re.escape(version)}\b",
-                                                 git("for-each-ref", f"--format=%(contents)", f"refs/tags/{tag}")):
+        subject = (git("for-each-ref", f"--format=%(contents:subject)", f"refs/tags/{tag}") or "").splitlines()
+        if DATE_TAG.fullmatch(tag) and subject and re.search(rf"\b{re.escape(version)}\b", subject[0]):
             bad.append(f"the tag {tag} already names {version}")
     return bad
 
@@ -218,10 +230,17 @@ def main() -> int:
               "its own up to the version; the tag follows the clean round")
         return 1
     tag = new_tag()
+    notes = changelog_notes(a.command)
     if a.dry_run:
-        print(f"dry run: would tag {tag} for {a.command}")
+        print(f"dry run: would tag {tag} for {a.command}, its note the changelog entry of {a.command}")
         return 0
-    git("tag", "-a", tag, "-m", f"tehas-standard {a.command}", "HEAD")
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="tehas-tag-"))
+    try:
+        message = tmp / "tag-message"
+        message.write_text(f"tehas-standard {a.command}\n\n{notes}\n", encoding="utf-8")
+        git("tag", "-a", "-F", str(message), tag, "HEAD")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
     print(f"tagged {tag}: tehas-standard {a.command}")
     return 0
 

@@ -10,8 +10,9 @@ directory of its own. Read README.md and VERSIONS.md first.
 - **Tags are dates.** A version's tag is the day it is tagged,
   `2026-12-03`; a second version tagged the same day takes `.2`, a third
   `.3`. The tag is annotated, its message names the version it freezes
-  ("tehas-standard v3.1"), and it points at the commit whose tree holds
-  the complete version directory.
+  ("tehas-standard v3.1") and its body carries that version's changelog
+  notes, and it points at the commit whose tree holds the complete
+  version directory.
 - **Each version directory is complete.** `coding.md` is its root and names
   the other files valid with it.
 - **Rules use BCP 14 key words** (MUST, SHOULD, MAY) in capitals. Each rule

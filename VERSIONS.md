@@ -68,7 +68,12 @@ A version's tag is its tag date, in UTC: the version tagged on
 same day the second takes `.2` and the third `.3`. The tag is annotated
 and its message names the version it freezes ("tehas-standard v3.1"):
 that name is the only thing tying the date to the version, the way the
-number orders the versions and the directory holds them. Tag the commit
+number orders the versions and the directory holds them. The body of the
+note carries the version's CHANGELOG.md entry, the changes between the
+stamped standards: what the release moves, which may cover several
+standards at once (a v3.1 may change coding, contracts and patterns
+together). `scripts/tag.py` composes the note from the entry it already
+requires before tagging. Tag the commit
 whose tree holds the complete version directory. `scripts/check.py`
 reads each date tag, finds the version directories in its tree and
 refuses any change to them since.
@@ -87,9 +92,10 @@ declares the tehas-standard version. Apps version themselves by Semantic
 Versioning, and a release may bump the standard independently of what its
 own number means. The scan of an implementation's releases runs newest
 first and stops at the latest that declares each standard version it
-meets; older releases are never re-verified. If `v2.0.6` declares `v2`,
-it is the reference for `v2`; if `v2.1.8` declares `v3`, it is the one
-for `v3`, not `v2.1.0`.
+meets; older releases are never re-verified. The numbers are the app's
+own and say nothing about the standard: if release `v13.3.6` declares
+`v2`, it is the reference for `v2`; if `v13.3.7` declares `v3`, it is
+the one for `v3`, not `v13.3.0`.
 
 The tagging round checks this repository first: a clean tree, the
 version's row here, its entry in the changelog, `scripts/check.py` and
