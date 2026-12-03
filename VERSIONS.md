@@ -73,6 +73,20 @@ whose tree holds the complete version directory. `scripts/check.py`
 reads each date tag, finds the version directories in its tree and
 refuses any change to them since.
 
+Tagging is a workflow of its own: `python3 -I scripts/tag.py <version>
+--repo DIR`, one `--repo` per verified implementation. The system's three
+implementations (the factory, the industry and the obeya) are the
+standard's verified implementations: a version is tagged only when each
+of them passes against it. The script reads each implementation's
+pointer and prints its line for review, refuses another major than the
+version's, moves a lagging pointer to the version with
+`tools/dot_tehas.py sync` (read from this checkout at `--ref`, HEAD by
+default), and runs the repository's architecture script at the version.
+Before any of that it checks this repository: a clean tree, the version's
+row here, its entry in the changelog, `scripts/check.py` and the tools'
+tests. Only then does it make the annotated date tag. `--dry-run` reads
+and reports without syncing or tagging.
+
 ## Standards and software versions are independent
 
 The versions of tehas-standard and the versions of the parts that follow
