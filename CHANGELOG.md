@@ -71,6 +71,11 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   with a warning. Nothing new is approved, and a cycle plugin is still
   skipped. Unsigned and badly signed lists, lower serials and revocations
   are handled as before.
+- Blessing without a required review (plugin standard §11): a host may
+  name a reviewing account or none. With none, a blessing rests on whoever
+  can merge to the protected default branches, and the host's spec says
+  so. Pull requests only, no bypass, the merged tree equal to the pull
+  request's, and the settings check in CI stay required.
 - Cycle plugins (plugin standard §2b): a blessed plugin of `kind:
   "cycle"` that the host loads into the agent of a cycle, so the agent
   gains a feature, under one term with every other plugin. It runs in the
