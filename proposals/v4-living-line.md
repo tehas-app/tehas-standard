@@ -26,8 +26,11 @@ Within a major line the directory lives; across majors the lines are
 separate.
 
 - **A major line is one directory.** `v3/` holds the v3 line: `v3`,
-  `v3.1`, `v3.2` and up. The directory on main is live: it always holds
-  the text of the line's latest stamp.
+  `v3.1`, `v3.2` and up. The directory on main is the line's living
+  text: what the standard says today, and technically always valid. It
+  may run ahead of its last stamp while the next version is written.
+  Reading the standard is reading main; following the line with a
+  pointer pins verified stamps (§2's head, §5's rules).
 - **A minor is a change plus a stamp.** The change edits the line's
   directory on main. The stamp is an annotated tag named for the
   version, `v3.2`, whose subject names the version and whose body
@@ -122,14 +125,21 @@ living line the same guarantee comes from the stamps:
   one version. *Checked:* check.py, the subject read it already has.
 - The named tag and the date tag of one stamp point at the same commit.
   *Checked:* check.py.
-- The line directory on main equals the line directory at the line's
-  latest stamp, clean or not: main is never ahead of its last stamp,
-  and holds no unstamped text. *Checked:* check.py, a diff of the two
-  trees over the line's directory.
+- The line's directory on main is the living text: it is current and
+  technically always valid, and nothing ties it to a stamp. Editing it
+  is how the next version is written. What must hold there is
+  completeness: `coding.md` is present and names files that are there.
+  *Checked:* check.py, the line's directory on main.
+- Once made, a stamp never changes: its named tag and date tag are
+  fixed, and their trees are whole. *Checked:* git's own tags, and
+  check.py for the pair on one commit.
 - The line's head tag sits at the line's latest stamp whose round was
   clean: an unverified stamp advances nothing, and a follower's drift
-  (the pin test in §2) is measured against the head, not against main.
-  *Checked:* check.py, the verdict in the stamp's note and the
+  (the pin test in §2) is measured against the head. A follower reads
+  the head, not the date tags: the head is the recorded answer, made
+  when the round passed, of which stamp is current. The date tag tells
+  the when, the note and the row tell the verdict, and the head is the
+  where. *Checked:* check.py, the verdict in the stamp's note and the
   version's row.
 - The date tag's message keeps naming the version it freezes. *Checked:*
   check.py, unchanged.
