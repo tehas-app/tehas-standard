@@ -33,10 +33,35 @@ separate.
   version, `v3.2`, whose subject names the version and whose body
   carries the version's changelog entry and the round's verdict, as any
   stamp does today.
-- **Versions are explicit.** A pointer names one stamp: `version =
-  "v3.2"`. The complete statement of `v3.2` is the `v3/` directory of
-  the tree at tag `v3.2`. There is no latest-of-the-line pointer and no
-  moving target: a part reads what it named, from the stamp it named.
+- **Versions are explicit, and so is following a line.** A pointer names
+  one of two things: a stamp, `version = "v3.2"`, fixed forever; or the
+  line, `version = "v3"`, meaning the line's verified head. A line
+  pointer resolves to one concrete stamp at run time and nothing else
+  changes: the resolution is recorded wherever the run is recorded (the
+  script prints `v3 resolved to v3.3`, the CI log holds it, a stamp's
+  note lists references as resolved, not as declared). Nothing is ever
+  verified against "v3": only against a named stamp whose verdict is
+  recorded.
+- **The first stamp of a line is `vN.0`.** `v3.0`, then `v3.1`, `v3.2`.
+  The bare `vN` is not a version and never a stamp: it is the line's
+  head, a tag that only ever fast-forwards from one stamp to the next
+  stamp that passed its round. A stamp never moves; the head moves
+  only forward, only onto a stamp, and only onto a clean one. Unstamped
+  work on main, and a stamp whose round was not clean, advance nothing
+  a follower sees: only a date-stamped stamp against a clean round of
+  verified references is legit, and the head is where the round last
+  said so.
+- **Drift against the head is a failure, not a warning.** A part that
+  points at the line MUST vendor what hashes to the line's head: when
+  the head moves and the part has not synced, its architecture test
+  fails with the head's name and the sync command, and passes when
+  `dot_tehas sync` has run. A line pointer that tolerates a stale pin
+  is a stale pin with a confident label.
+- **The major boundary is the deliberate act.** Within a line a minor
+  adds and refines only (the stamping rule of #63), so following a line
+  can never take something away. Across a line removals and reworks
+  live, so v3 to v4 is an explicit pointer edit plus the upgrade rule.
+  Nothing rolls across a major.
 - **Majors are clearly separate.** `v4/` is a new directory made once,
   complete, planned from the diff of the line before it, as a major is
   planned today. The new line then lives on its own: `v4`, `v4.1`, and
@@ -57,12 +82,15 @@ force over every directory made under the old scheme.
 ## 4. The tools resolve a version through its stamp
 
 - **The architecture script** (`tools/architecture.py`). A version
-  string is `vN` or `vN.M`. Today the script keys a version by a
-  directory of that name under the checkout it is given. Proposed: the
-  script reads the version from the line's directory in the tree of the
-  named stamp, and refuses a version whose stamp does not exist or
-  whose stamp's subject names another version. *Checked:* the script's
-  own errors, and its test file.
+  string is `vN` (the line) or `vN.M` (a stamp). Today the script keys
+  a version by a directory of that name under the checkout it is given.
+  Proposed: a stamp names its tag outright; a line resolves to its head
+  tag, one read, no scan and no computing of which stamp is current.
+  The script reads the version from the line's directory in the tree of
+  the stamp it resolved or was named, prints the resolved stamp on every
+  run, and refuses a line whose head does not exist or whose head is
+  not at a stamp, and a stamp whose subject names another version.
+  *Checked:* the script's own errors, and its test file.
 - **`tools/dot_tehas.py`** (`migrate`, `sync`). Today it fetches the
   standard at a ref and copies `{version}/checks/...` and the pinned
   files from that tree. Proposed: it fetches at the named stamp and
@@ -78,9 +106,11 @@ force over every directory made under the old scheme.
   from the stamp it names.
 - **`scripts/tag.py`.** A stamp makes two tags on one commit: the date
   tag, under the rule unchanged (`.2` and up for a further stamp the
-  same day), and the named tag. *Checked:* tag.py refuses to make a
-  named tag that exists; a stamp never moves, a correction is the next
-  minor.
+  same day), and the named tag. When the round was clean the same run
+  fast-forwards the line's head onto that stamp; when it was not, the
+  head stays. *Checked:* tag.py refuses to make a named tag that
+  exists, and to move the head anywhere but forward onto a clean stamp;
+  a stamp never moves, a correction is the next minor.
 
 ## 5. The freeze check moves from directories to stamps
 
@@ -93,16 +123,24 @@ living line the same guarantee comes from the stamps:
 - The named tag and the date tag of one stamp point at the same commit.
   *Checked:* check.py.
 - The line directory on main equals the line directory at the line's
-  latest stamp: main is never ahead of its last stamp. *Checked:*
-  check.py, a diff of the two trees over the line's directory.
+  latest stamp, clean or not: main is never ahead of its last stamp,
+  and holds no unstamped text. *Checked:* check.py, a diff of the two
+  trees over the line's directory.
+- The line's head tag sits at the line's latest stamp whose round was
+  clean: an unverified stamp advances nothing, and a follower's drift
+  (the pin test in §2) is measured against the head, not against main.
+  *Checked:* check.py, the verdict in the stamp's note and the
+  version's row.
 - The date tag's message keeps naming the version it freezes. *Checked:*
   check.py, unchanged.
 
 ## 6. Tag names, and the links that need them
 
-- **Names.** `vN` for a line's first stamp, `vN.M` for each minor,
-  `M` from 1. A name is unique and never moved. The date tag tells the
-  when; the name gives the where.
+- **Names.** `vN.M` for every stamp, `M` from 0. A stamp name is unique
+  and never moved. `vN` alone is the line's head: not a version, only
+  the moving marker that fast-forwards onto clean stamps. The date tag
+  tells the when; the stamp name gives the where; the head gives the
+  line's current word.
 - **Links.** The standard link an adopter's `AGENTS.md` writes is
   `tehas-standard/tree/<stamp>/<line directory>`: for `v3.2`,
   `.../tree/v3.2/v3`. A link names a stamp that exists, so no link can
@@ -134,6 +172,13 @@ Named so a reviewer sees exactly what moves:
   majors only; for a minor the change lands in the live directory and a
   stamp follows. "Never edit a tagged version directory" keeps its full
   force over history.
+- VERSIONS.md, before the version table: "Every version is a step
+  forward from the one before, and a repository takes each step on
+  purpose by raising its pointer", and the independence bullet "A part
+  may move to a new standard version in any of its releases, major,
+  minor or patch". A line pointer takes the minor step on its own, and
+  the sync pull request is the record of it; the deliberate raise stays
+  only for majors.
 - The machinery named in §4 and §5: `scripts/check.py`
   (`tagged_directories`), `scripts/tag.py` (`new_tag`),
   `tools/architecture.py` (the version key), `tools/dot_tehas.py` (the
@@ -142,6 +187,7 @@ Named so a reviewer sees exactly what moves:
 ## 8. The open call
 
 v3 has no stamp yet. Either the tooling lands first and the living rule
-binds v3 before its first stamp (no part pins v3, so nothing breaks),
-or v3 is stamped under today's scheme and the living line begins with
-v4. Both paths close cleanly; the round decides which.
+binds v3 before its first stamp, which then is `v3.0` and makes `v3`
+the head (no part pins v3, so nothing breaks), or v3 is stamped under
+today's scheme and the living line begins with v4. Both paths close
+cleanly; the round decides which.
