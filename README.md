@@ -84,10 +84,11 @@ v3/                 tehas-standard v3: coding, architecture, contracts, plugins,
                     repository conventions, patterns, the architecture script's spec
 scripts/check.py    the repository's own check: links, tagged directories unchanged,
                     the architecture script's hash
-scripts/tag.py      the verification rounds and the tagging workflow: each
-                    implementation's reference (its latest stable release
-                    declaring the version) runs the canonical script, and
-                    only a clean round makes the annotated tag
+scripts/tag.py      the rounds and the stamp: verify runs each reference
+                    (the latest stable release declaring the version)
+                    under the canonical script; <version> stamps the
+                    annotated date tag unconditionally, the note telling
+                    whether the round was clean when it was stamped
 tools/              tools a part runs: api_changes.py, the API delta between two commits;
                     architecture.py, the architecture script; dot_tehas.py, which
                     moves a repository to .tehas/ and takes a version (tools/README.md)

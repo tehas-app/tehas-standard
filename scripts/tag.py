@@ -1,50 +1,50 @@
 #!/usr/bin/env python3
 # Copyright 2026 Jani Tarvainen
 # SPDX-License-Identifier: Apache-2.0
-"""Verifies the reference implementations, and tags tehas-standard.
+"""Stamps tehas-standard versions, and rounds the references.
 
     scripts/tag.py verify  --repo DIR [--repo DIR ...]
-    scripts/tag.py <version> --repo DIR [--repo DIR ...] [--ref REF] [--dry-run]
+    scripts/tag.py <version> --repo DIR [--repo DIR ...] [--dry-run]
 
-The standard is universal; the implementations that stand as its evidence
-are each owner's own, given as `--repo` (for tehas: the factory, the
-industry and the obeya). A reference is always a specific version of an implementation: its
+The stamp and the label are separate facts.
+
+A date tag is a hard timestamped snapshot: the annotated tag on the
+commit whose tree holds the version, frozen whatever the references say.
+Anyone may follow a stamped version at their own risk, and know they
+have no reference to rely on until a round says otherwise.
+
+A reference is always a specific version of an implementation: its
 latest stable release (a `vN.M.P` tag, prereleases aside) whose pointer
 declares a given tehas-standard version. The scan of an implementation's
 releases runs newest first and stops at the latest that declares each
 standard version it meets: older releases are never re-verified. The
 numbers are the app's own and say nothing about the standard: if
 `v13.3.6` declares `v2`, it is the reference for `v2`; if `v13.3.7`
-declares `v3`, it is the one for `v3`, not `v13.3.0`.
+declares `v3`, it is the one for `v3`, not `v13.3.0`. Each implementation
+is given as `--repo` (for tehas: the factory, the industry and the
+obeya; the standard itself is universal, and each owner names its own
+evidence).
 
-Each reference is verified against its declared version at that version's
-tag (at HEAD while the version is a draft): the release's tree is taken
-into a temporary worktree and the version's canonical architecture
-script runs on it. A reference that does not hold is not conformant and
-can never be labelled conformant; the implementation takes a minor or
-patch release of its own up to the version.
+`verify` runs the round without stamping: each reference's tree, taken
+into a temporary worktree, runs by its declared version's canonical
+architecture script (at HEAD while that version is a draft). A reference
+that does not hold is not conformant and can never be labelled
+conformant; the implementation takes a minor or patch release of its own
+up to the version. The standard is never loosened for a failing round.
 
-`verify` prints the reference line of every implementation and its
-verdict, and exits 1 when any reference is not conformant.
+`<version>` is the stamping round: this repository must be clean (a
+clean tree, the version's row in VERSIONS.md and its entry in
+CHANGELOG.md, `scripts/check.py` and the tools' tests passing), then the
+round runs and its verdict joins the tag's note after the changelog
+entry. The tag: today's UTC date, `.2` and up for a further version the
+same day, its subject naming the version. A failing round stamps all the
+same, and the stamp then carries the words that say so. `--dry-run`
+reads and reports without stamping.
 
-`<version>` is the tagging round, the whole workflow:
-
-1. the working tree of this repository is clean, and HEAD's tree holds
-   the complete version directory (`<version>/coding.md`);
-2. VERSIONS.md holds the version's row and CHANGELOG.md its entry, and no
-   tag names the version yet;
-3. this repository passes its own check (`scripts/check.py`) and the
-   tools' tests;
-4. each `--repo` has a reference for the version: its latest stable
-   release declaring it, conformant at it;
-5. the annotated tag is made on HEAD: today's UTC date, `.2` and up for a
-   further version tagged the same day, its subject naming the version
-   and its body carrying that version's CHANGELOG.md notes: the changes
-   between the stamped standards, which may cover several standards in
-   one release.
-
-`--dry-run` reads and reports without tagging. Exit 0 when the tag
-stands (or would), 1 otherwise, naming each failure.
+An x-line (v3, v3.1, ...) carries additions and small refinements only;
+a removal or a large change opens a new major. Exit 0 when the stamp
+stands (or would), 1 when the round cannot run or verify found a
+reference that does not hold.
 """
 import argparse
 import datetime
@@ -108,7 +108,7 @@ def standard_tag(version) -> str:
     """The tag that names the version, or None while it is a draft."""
     for tag in sorted(git("tag", "--list").split()):
         if DATE_TAG.fullmatch(tag) and re.search(rf"\b{re.escape(version)}\b",
-                                                 git("for-each-ref", f"--format=%(contents)",
+                                                 git("for-each-ref", f"--format=%(contents:subject)",
                                                      f"refs/tags/{tag}", cwd=ROOT)):
             return tag
     return None
@@ -132,28 +132,34 @@ def conformant(repo: pathlib.Path, app_tag: str, version):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def review(repo: pathlib.Path, only=None) -> list[str]:
-    """The reference lines of one implementation; errors as verdicts."""
-    if git_ok("rev-parse", "--git-dir", cwd=repo) is None:
-        return [f"{repo}: not a git repository"]
-    refs = references(repo)
-    if not refs:
-        return [f"{repo}: no stable release declares a tehas-standard version; "
-                "nothing there can be labelled conformant"]
-    bad = []
-    for version, tag in sorted(refs.items(), key=lambda kv: [-int(x) for x in kv[0][1:].split(".")]):
-        if only and version != only:
+def round_lines(repos, only=None):
+    """The round's verdict lines, the failing ones among them, and the
+    lines about the version the stamp would name (when `only` is set)."""
+    lines, bad, for_version = [], [], []
+    for repo in repos:
+        if git_ok("rev-parse", "--git-dir", cwd=repo) is None:
+            bad.append(f"{repo}: not a git repository")
             continue
-        ok, note = conformant(repo, tag, version)
-        if ok:
-            print(f"{repo}: {tag} is the reference for {version}: conformant")
-        else:
-            print(f"{repo}: {tag} is the reference for {version}: not conformant ({note})")
-            bad.append(f"{repo}: {tag} is not conformant at {version}; it can never be labelled conformant")
-    if only and only not in refs:
-        bad.append(f"{repo}: no stable release declares {only}; the reference for it is the "
-                   "latest release that declares it")
-    return bad
+        refs = references(repo)
+        if not refs:
+            bad.append(f"{repo}: no stable release declares a tehas-standard version; "
+                       "nothing there can be labelled conformant")
+            continue
+        for version, tag in sorted(refs.items(), key=lambda kv: [-int(x) for x in kv[0][1:].split(".")]):
+            if only and version != only:
+                continue
+            ok, note = conformant(repo, tag, version)
+            line = f"{repo}: {tag} is the reference for {version}: {'conformant' if ok else f'not conformant ({note})'}"
+            lines.append(line)
+            if version == only:
+                for_version.append(f"{repo.name}: {tag} at {version} {'conformant' if ok else 'not conformant'}")
+            if not ok:
+                bad.append(f"{repo}: {tag} is not conformant at {version}; it can never be labelled conformant")
+        if only and only not in refs:
+            line = f"{repo}: no stable release declares {only}; the version is stamped unverified"
+            lines.append(line)
+            for_version.append(f"{repo.name}: no release declares {only}")
+    return lines, bad, for_version
 
 
 def changelog_notes(version):
@@ -208,40 +214,51 @@ def new_tag() -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[1])
-    ap.add_argument("command", help="the version to tag, or verify")
+    ap.add_argument("command", help="the version to stamp, or verify")
     ap.add_argument("--repo", action="append", required=True, type=pathlib.Path,
                     help="a verified implementation, one flag each (the factory, the industry, the obeya)")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
+    repos = [r.resolve() for r in a.repo]
 
     if a.command == "verify":
-        bad = [e for repo in a.repo for e in review(repo.resolve())]
+        lines, bad, _ = round_lines(repos)
+        for line in lines:
+            print(line)
         for line in bad:
             print(line, file=sys.stderr)
         print("all references conformant" if not bad else f"{len(bad)} failure(s)")
         return 1 if bad else 0
 
-    bad = preflight(a.command) + self_check() + [e for repo in a.repo for e in review(repo.resolve(), only=a.command)]
+    bad = preflight(a.command) + self_check()
     for line in bad:
         print(line, file=sys.stderr)
     if bad:
-        print(f"{len(bad)} failure(s); the version is not tagged")
-        print("an implementation that fails a round takes a minor or patch release of "
-              "its own up to the version; the tag follows the clean round")
+        print(f"{len(bad)} failure(s); the version is not stamped")
         return 1
+    lines, bad, for_version = round_lines(repos, only=a.command)
+    for line in lines:
+        print(line)
+    stamp = "verified" if not bad else "unverified"
+    if bad:
+        print("the stamp stands all the same: this version is stamped, not verified; "
+              "a failing reference takes a minor or patch of its own up to the version, "
+              "and the conformant label follows the clean round", file=sys.stderr)
     tag = new_tag()
-    notes = changelog_notes(a.command)
+    note = f"{changelog_notes(a.command)}\n\nReferences at stamp time " \
+           f"({datetime.datetime.now(datetime.timezone.utc).date().isoformat()} UTC): " \
+           f"{'conformant' if not bad else 'NOT VERIFIED'}\n" + "\n".join(for_version) + "\n"
     if a.dry_run:
-        print(f"dry run: would tag {tag} for {a.command}, its note the changelog entry of {a.command}")
+        print(f"dry run: would stamp {tag} for {a.command}, {stamp}")
         return 0
-    tmp = pathlib.Path(tempfile.mkdtemp(prefix="tehas-tag-"))
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="tehas-stamp-"))
     try:
         message = tmp / "tag-message"
-        message.write_text(f"tehas-standard {a.command}\n\n{notes}\n", encoding="utf-8")
+        message.write_text(f"tehas-standard {a.command}\n\n{note}", encoding="utf-8")
         git("tag", "-a", "-F", str(message), tag, "HEAD")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    print(f"tagged {tag}: tehas-standard {a.command}")
+    print(f"stamped {tag}: tehas-standard {a.command}, {stamp}")
     return 0
 
 
