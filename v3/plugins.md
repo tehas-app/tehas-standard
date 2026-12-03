@@ -762,7 +762,7 @@ tehas-standard version it meets:
       upstream hash) and, for our own, rebuild to the same bytes.
 - [ ] Its tests run in the engine with fake host functions.
 - [ ] It reaches models only through `model.chat`.
-- [ ] Our own: `tehas.toml` at the root, at `"v3"` or later,
+- [ ] Our own: the pointer `.tehas/tehas.toml`, at `"v3"` or later,
       architecture test green. A third-party plugin SHOULD keep the same
       file.
 - [ ] An adapter plugin: on the vetted list, `kind: "adapter"`, asks
@@ -948,7 +948,12 @@ timeouts and bulkheads, origin isolation.
 - **Plugin events carried by the host.** A manifest field declaring a
   plugin's events and schemas, the host checking and carrying them,
   `hook:after:<event>` on another plugin's event, pages and limits. The
-  subjects are reserved now (§10); the mechanism is a later minor.
+  subjects are reserved now (§10); the mechanism is a later minor. Its
+  shape is set: a carry, not an originate. The plugin or the annex
+  originates its events under its own subject; a host that carries them
+  never raises one of its own under `plugin-` or `annex-`, and its own
+  event list holds neither (contracts §2). Until the mechanism is
+  specified, no host carries a plugin's or an annex's event.
 - Whether `kind` is one shared list in this standard or each host's own,
   so whether one plugin can serve two hosts with one manifest name.
   `adapter` (§2a) and `cycle` (§2b) are the standard's; the other kinds

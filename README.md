@@ -34,7 +34,7 @@ of `.tehas/coding-standard`; that file is read only for `v1`.
 
 | | v2 | v3 |
 | --- | --- | --- |
-| [Coding standard](v3/coding.md): rules for code inside one repository | R1 to R10 | R1 to R15: v2 plus pages, types, pure models, plugins, the prototype as oracle |
+| [Coding standard](v3/coding.md): rules for code inside one repository | R1 to R10 | R1 to R15: v2 and v2.1 plus pages, types, pure models, plugins, the prototype as oracle |
 | [Architecture standard](v3/architecture.md): rules across repositories | A1 to A6 | A1 to A7: v2 plus one UI layer |
 | [External contracts](v3/contracts.md): the rules for external APIs and the catalogue of the system's seams | C1 to C9 | C1 to C9, the plugin host API added, public and private APIs |
 | [Architecture patterns](v3/patterns.md): the published patterns the rules rest on (deep modules, ports and adapters, functional core, parse don't validate, parallel change, ...) | §1 to §6 | §1 to §9: v2's plus microkernel, capabilities, islands, micro frontends |
@@ -80,9 +80,10 @@ CHANGELOG.md        what each tag changed
 v2/                 tehas-standard v2: coding, architecture, contracts, patterns
 v2.1/               tehas-standard v2.1: v2 plus the .tehas/ layout, the check
                     libraries (v2.1/checks/) and the pin
-v3/                 tehas-standard v3: v2.1's layout, libraries and pin,
-                    plus coding, architecture, contracts, plugins,
-                    repository conventions, patterns, the architecture script's spec
+v3/                 tehas-standard v3: v2 and v2.1 plus R11 to R15: coding,
+                    architecture, contracts, plugins, repository conventions,
+                    patterns, the check libraries (v3/checks/), the architecture
+                    script's spec
 scripts/check.py    the repository's own check: links, tagged directories unchanged,
                     the architecture script's hash
 scripts/tag.py      the rounds and the stamp: verify runs each reference

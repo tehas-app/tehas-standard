@@ -1,7 +1,8 @@
 # Coding standard v3
 
 Part of tehas-standard v3. A repository follows it when its
-`tehas.toml` says `[standard] version = "v3"` (see [v3/repository.md](repository.md)).
+`.tehas/tehas.toml` (or, before it moves, `tehas.toml` at the root) says
+`[standard] version = "v3"` (see [v3/repository.md](repository.md) §1).
 
 v3 is v2 plus five rules for code that runs in a browser or in a plugin
 (R11 to R15), with the plugin rules written for the plugin standard of
@@ -14,6 +15,7 @@ this version ([v3/plugins.md](plugins.md), manifest `"plugin": 2`). It names:
 | Plugin standard | [v3/plugins.md](plugins.md), manifest `"plugin": 2` |
 | Repository conventions | [v3/repository.md](repository.md) |
 | Architecture patterns | [v3/patterns.md](patterns.md): the published patterns the rules rest on |
+| Check libraries | [v3/checks/rust.toml](checks/rust.toml) (repository conventions §1.3) |
 | The architecture script | [v3/architecture-script.md](architecture-script.md) |
 
 So a reader who finds `v3` in a repository knows every rule its code
@@ -86,7 +88,8 @@ field names and query strings, a file's layout, a set of state words, a
 route list: each is written in one module. A change to one piece of
 knowledge touches its owner and nothing else.
 *Checked:* the outside names (a host name, a path prefix, a label word)
-are listed in `architecture.toml` and may appear only in their owner.
+are listed in `.tehas/architecture.toml` and may appear only in their
+owner.
 
 *Patterns* ([patterns.md](patterns.md) §1): information hiding, information leakage.
 
@@ -210,7 +213,7 @@ general-purpose runtime library: not React, not a second Solid, not
 Effect, not lodash or RxJS. A page or view that needs something the kit
 lacks asks the host for it (a plugin surface request).
 
-*Checked* (`architecture.toml`, each `max` 0 unless a `why` says
+*Checked* (`.tehas/architecture.toml`, each `max` 0 unless a `why` says
 otherwise):
 
 - `kit-solid-import`: an import of `solid-js`, `@solidjs/web` or any
@@ -272,8 +275,8 @@ MUST. R3 holds for JavaScript too.
 
 *Checked:* `model-pure`, max 0: `document`, `window`, `fetch`,
 `Date.now`, `new Date()`, `localStorage`, `solid` or a `tehas.` call in
-`*.model.js` and in the files `architecture.toml` names as a plugin's
-core; CI runs the tests.
+`*.model.js` and in the files `.tehas/architecture.toml` names as a
+plugin's core; CI runs the tests.
 
 *Patterns* ([patterns.md](patterns.md) §2): functional core, imperative shell.
 
@@ -354,11 +357,11 @@ example.
 
 | Place | What it holds |
 | --- | --- |
-| The repository's architecture test | R1 to R14's mechanical checks (R15 is checked by its CI job and review), from `architecture.toml`, by the canonical `scripts/architecture.py` |
+| The repository's architecture test | R1 to R14's mechanical checks (R15 is checked by its CI job and review), from `.tehas/architecture.toml` merged with the vendored check libraries by id ([v3/repository.md](repository.md) §1.3), by the canonical `scripts/architecture.py` |
 | The repository's CI | the `architecture`, `types` and, for plugins, `plugin` jobs; for pages and plugin views, `oracle` (R15) |
 | The host, at vetting | the plugin standard's `dist/` rules (§7 there): it refuses unsafe code, never code for its style |
 | The vetted list | a plugin of ours is listed `vetted` only at `v3` with its architecture test green at the vetted commit |
-| The starter | `tehas plugin new`, which scaffolds and checks `src/` and `dist/`, from a template repository at `v3`: `tehas.toml`, `architecture.toml`, the script at this tag's hash, one view island on the kit, a pure model with a test, a `prototype/` with its oracle and one scenario, the `types` and `plugin` jobs, `src/` and a built `dist/` |
+| The starter | `tehas plugin new`, which scaffolds and checks `src/` and `dist/`, from a template repository at `v3`: `.tehas/tehas.toml` with the pin, `.tehas/architecture.toml`, the vendored library it uses, the script at this tag's hash, one view island on the kit, a pure model with a test, a `prototype/` with its oracle and one scenario, the `types` and `plugin` jobs, `src/` and a built `dist/` |
 | Review | the review questions of [v3/repository.md](repository.md) §5, R11 to R15 included |
 
 ## 6. Isolation is the frame, not the component
@@ -379,4 +382,5 @@ it does not ship a component into that page.
 | R3 for Rust only, in practice | R13: R3 for JavaScript models and plugin drivers |
 | No plugin rule | R14 and the plugin standard (`"plugin": 2`) |
 | No method for interfaces | R15: the prototype is the oracle, its scenarios run on the prototype and the build |
-| `.tehas/coding-standard`: `v1` or `v2`, one line | `tehas.toml`, `[standard] version`: adds `"v3"` and minors as `"v3.1"`; one owner per table ([v3/repository.md](repository.md) §1) |
+| `.tehas/coding-standard`: `v1` or `v2`, one line | `.tehas/tehas.toml`, `[standard] version`: adds `"v3"` and minors as `"v3.1"`; one owner per table ([v3/repository.md](repository.md) §1.1) |
+| `tehas.toml` and `architecture.toml` at the root, every check defined in the repository | the metadata under `.tehas/`, the check libraries ([v3/checks/rust.toml](checks/rust.toml)) and the pin ([v3/repository.md](repository.md) §1.3); taking a version by `tools/dot_tehas.py` (§1.4) |
