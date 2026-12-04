@@ -47,6 +47,7 @@ requirement.
 | our own plugins | Plugins on the host's signed vetted list, annexes' plugins included |
 | a blessed plugin | One of our own that the owner blesses: trusted like the host's own code, the truth of its answers included (§11) |
 | a third-party plugin | Any other plugin |
+| a sideloaded plugin | A third-party plugin an admin installs by uploading its release package, with no repository or release behind it on the host's side (§3b). Always shown as not verified |
 | an adapter | The one implementation of a port for one outside system (coding standard R2). Delivered as a plugin, it is an adapter plugin (§2a) |
 | an adapter plugin | A plugin of `kind: "adapter"`: an adapter the core calls on its own path, under §2a |
 | a cycle plugin | A plugin of `kind: "cycle"`: code the host loads into the agent of a cycle, so the agent gains a feature, under §2b |
@@ -63,7 +64,8 @@ plugin except where §2b says otherwise.
 2. **Pinned and vetted.** A plugin is a git URL, a full commit and the
    release of that commit, on its own schedule: a plugin is on no host
    release. The host runs exactly the release package that was approved,
-   by its digest (§3a), never a `dist/` from the repository's tree. A new
+   by its digest (§3a), never a `dist/` from the repository's tree. A
+   sideloaded plugin (§3b) is pinned by its digest alone. A new
    commit runs only once it is approved; the last approved commit keeps
    running meanwhile.
 3. **Fail closed.** A malformed plugin setting stops the settings load. A
@@ -352,6 +354,66 @@ runs those bytes and no others.
   by digest. A tag moved to another commit, or a package replaced on the
   release, changes nothing a host runs: the approved digest no longer
   matches, and the plugin is refused until a new one is approved.
+
+## 3b. Sideloading
+
+A third-party plugin need not live on a code host the host can reach. An
+admin MAY sideload it: upload a release package (§3a) to the host, which
+checks it and runs it, always marked as not verified.
+
+- **Only a conforming package.** The upload is a `.plugin.tgz` that meets
+  every rule of §3a that the package itself carries: the archive, the
+  index, the layout, the size caps. Then every check of §7 and §8 on its
+  `dist/`, and the manifest's schema (§4). A package that fails any of
+  them is refused, and nothing of it is kept but the refusal.
+- **Who checks it.** The host that will run it: the factory, or the
+  industry for the factories it serves, which checks the package once and
+  hands the factories the same bytes. Each factory still checks the
+  digest before it runs them.
+- **Pinned by digest.** A sideloaded plugin is the package digest the
+  admin approved. A new version is a new upload and a new approval; there
+  is no update from anywhere else.
+- **Not verified, and said so.** A sideloaded plugin has no commit, no
+  source the host can read, no rebuild and no provenance, so nothing ties
+  it to any source. The host says so wherever the plugin appears: in the
+  admin's approval, which names the digest, the grants and "not verified:
+  sideloaded, no source, no rebuild, no provenance"; in the plugin list;
+  and on each of its views, with a mark the plugin cannot draw over or
+  hide (the host draws it outside the view's frame). The mark stays for as
+  long as the plugin is installed.
+- **Third-party trust only.** A sideloaded plugin is never on the vetted
+  list, never blessed, and never an adapter plugin or a cycle plugin; a
+  manifest of `kind` `adapter` or `cycle` is refused. Every grant is the
+  admin's to give (§5), each one shown with the not-verified mark. A host
+  MAY turn sideloading off; it is off unless the admin turns it on.
+- **Over MCP, for testing.** A host MAY take the upload over its MCP
+  server too, so an agent building a plugin can test it, under the
+  caller's own sign-in, which must be an admin's.
+  - By default an MCP upload is checked only. The host answers with the
+    digest and every finding of the checks above, and installs nothing.
+  - Installing over MCP needs its own setting, off unless an admin turns
+    it on in the host's own interface, never over MCP. The admin also sets
+    there the most grants an MCP install may hold. An MCP install asks for
+    no grant beyond them; one that does is refused, not held.
+  - A plugin installed over MCP carries the not-verified mark and says it
+    came over MCP, and by whose sign-in.
+- **Every guarantee holds.** Guarantees 1 and 3 to 13 hold as for any
+  plugin; guarantee 2 holds by digest.
+
+*Informative:* sideloading is the hatch for a plugin built where the host
+cannot follow, an internal repository on another code host or a vendor
+that ships only the package. Verification needs a source and a build the
+host can repeat; without them the host can still check that the package
+is well formed and safe to contain, and the person decides with the mark
+in front of them.
+
+*Checked:* the host's tests show a sideload refused for each package
+rule, for each §7 and §8 check, for `kind` `adapter` or `cycle`, and when
+sideloading is off; an MCP upload that only checks, an MCP install refused
+while its setting is off and when it asks beyond the admin's grants; and the not-verified mark on the approval, the list
+and a view, drawn outside the view's frame.
+
+*Patterns* ([patterns.md](patterns.md) §3, §8): fail closed; vet the artifact you run.
 
 *Informative:* a gzipped tar was chosen because every platform and
 language reads it without extra tools, as npm packages and Rust crates
@@ -802,8 +864,9 @@ first.
   a review that shows the grants, all of the package's `dist/` or its
   diff since the last approval, the vendor and module results, the
   rebuild's result ("matches" or "binary only"), whether the package has
-  provenance, and a link to `src/`. Adding one is the
-  admin's act and the admin's risk.
+  provenance, and a link to `src/`. A sideloaded plugin (§3b) has no
+  rebuild, provenance or `src/` to show, and its review says so. Adding
+  one is the admin's act and the admin's risk.
 - A coding standard rule binds our own plugins only: a plugin is listed
   `vetted` only at `[standard] version` `"v3"` or later, with its
   architecture test green at the vetted commit.
