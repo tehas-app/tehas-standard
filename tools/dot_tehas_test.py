@@ -599,5 +599,138 @@ class OracleKitWhole(unittest.TestCase):
         self.assertEqual(r2.read("prototype/oracle/kit/mine.js"), b"// left here\n")
 
 
+def stamped_standard(pattern="/api/"):
+    """A standard holding the living line v4/: the line's directory, its
+    first stamp `v4.0` and the head tag `v4` at the same commit."""
+    s = Git()
+    s.write("v4/coding.md", "# Coding standard v4\n")
+    s.write("v4/checks/rust.toml", LIBRARY.format(pattern=pattern))
+    for name in ("architecture.py", "architecture_test.py", "api_changes.py", "api_changes_test.py"):
+        s.write(f"tools/{name}", real(name))
+    s.commit()
+    sh("git", "tag", "-a", "-m", "tehas-standard v4.0\n\nNotes.\n", "v4.0", cwd=s.root)
+    sh("git", "tag", "-a", "-m", "tehas-standard v4 head at v4.0\n\nNotes.\n", "v4", cwd=s.root)
+    return s
+
+
+def next_stamp(s, minor, pattern="/api/", clean=True):
+    """A new commit of the line, its named stamp `vN.M`, and the head
+    fast-forwarded onto it when the round was clean."""
+    s.write("v4/checks/rust.toml", LIBRARY.format(pattern=pattern) + f"# stamped at v4.{minor}\n")
+    s.commit()
+    verdict = "conformant" if clean else "NOT VERIFIED"
+    sh("git", "tag", "-a", "-m", f"tehas-standard v4.{minor}\n\nNotes.\n\n"
+                                 f"References at stamp time (2026-12-04 UTC): {verdict}\n",
+       f"v4.{minor}", cwd=s.root)
+    if clean:
+        sh("git", "tag", "-f", "-a", "-m", f"tehas-standard v4 head at v4.{minor}\n\nNotes.\n", "v4", cwd=s.root)
+
+
+class LivingLine(unittest.TestCase):
+    """The living line (proposals/v4-living-line.md): a bare `v4` follows
+    the head, a stamp is frozen, and the pointer records its resolution."""
+
+    def moved(self, pattern="/api/"):
+        s, r = stamped_standard(pattern), repository()
+        code, out = run("migrate", "--version", "v4", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        r.commit()
+        return s, r
+
+    def test_it_takes_the_line_from_its_head_and_records_the_stamp(self):
+        s, r = stamped_standard(), repository()
+        code, out = run("migrate", "--version", "v4", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        self.assertIn("v4, resolved to v4.0", out)
+        pointer = tomllib.loads(r.read(".tehas/tehas.toml").decode())
+        self.assertEqual(pointer["standard"]["version"], "v4")
+        self.assertEqual(pointer["standard"]["stamp"], "v4.0")
+        self.assertEqual(r.read(".tehas/checks/rust.toml"), s.read("v4/checks/rust.toml"))
+        agents = r.read("AGENTS.md").decode()
+        self.assertIn("tehas-standard v4 (`.tehas/tehas.toml`)", agents)
+        self.assertIn("tree/v4.0/v4", agents)
+
+    def test_sync_follows_the_head_and_moves_the_recorded_stamp(self):
+        s, r = self.moved()
+        next_stamp(s, 1, pattern="/api/|Value")
+        code, out = run("sync", "--version", "v4", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        self.assertIn("v4, resolved to v4.1", out)
+        pointer = tomllib.loads(r.read(".tehas/tehas.toml").decode())
+        self.assertEqual(pointer["standard"]["version"], "v4")
+        self.assertEqual(pointer["standard"]["stamp"], "v4.1")
+        self.assertEqual(r.read(".tehas/checks/rust.toml"), s.read("v4/checks/rust.toml"))
+        self.assertIn("tree/v4.1/v4", r.read("AGENTS.md").decode())
+
+    def test_a_pinned_stamp_is_frozen_and_writes_no_stamp_key(self):
+        s, r = self.moved()
+        next_stamp(s, 1)
+        code, out = run("sync", "--version", "v4.1", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        pointer = tomllib.loads(r.read(".tehas/tehas.toml").decode())
+        self.assertEqual(pointer["standard"], {"url": URL, "version": "v4.1"})
+        self.assertNotIn("stamp =", r.read(".tehas/tehas.toml").decode())
+
+    def test_a_line_with_no_head_is_refused(self):
+        s, r = stamped_standard(), repository()
+        sh("git", "tag", "-d", "v4", cwd=s.root)
+        code, out = run("migrate", "--version", "v4", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("v4 has no head tag", out)
+
+    def test_a_head_that_is_not_at_a_stamp_is_refused(self):
+        s, r = stamped_standard(), repository()
+        s.write("v4/coding.md", "# Coding standard v4, work in progress\n")
+        s.commit()
+        sh("git", "tag", "-f", "-a", "-m", "tehas-standard v4 head at v4.0\n\nNotes.\n", "v4", cwd=s.root)
+        code, out = run("migrate", "--version", "v4", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("its head is not at a named stamp tag", out)
+
+    def test_a_ref_that_is_not_the_head_is_refused(self):
+        s, r = stamped_standard(), repository()
+        s.write("v4/coding.md", "# Coding standard v4, work in progress\n")
+        s.commit()
+        code, out = run("migrate", "--version", "v4", "--root", r.root, "--from", s.root,
+                        "--ref", "refs/heads/main", "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("is not the line's head", out)
+
+    def test_check_is_in_step_and_drift_names_the_sync(self):
+        s, r = self.moved()
+        code, out = run("check", "--root", r.root, "--from", s.root)
+        self.assertEqual(code, 0, out)
+        self.assertIn("v4 at v4.0: the line's head, in step", out)
+        next_stamp(s, 1)
+        code, out = run("check", "--root", r.root, "--from", s.root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("v4 records v4.0, and the line's head is v4.1", out)
+        self.assertIn("dot_tehas.py sync --version v4", out)
+        code, out = run("sync", "--version", "v4", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        code, out = run("check", "--root", r.root, "--from", s.root)
+        self.assertEqual(code, 0, out)
+        self.assertIn("in step", out)
+
+    def test_an_unverified_stamp_keeps_the_head_behind(self):
+        s, r = self.moved()
+        next_stamp(s, 1, clean=False)
+        code, out = run("sync", "--version", "v4", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        pointer = tomllib.loads(r.read(".tehas/tehas.toml").decode())
+        self.assertEqual(pointer["standard"]["stamp"], "v4.0")
+
+    def test_a_frozen_pointer_has_nothing_to_follow(self):
+        s, r = standard(), repository()
+        code, out = run("check", "--root", r.root, "--from", s.root)
+        self.assertEqual(code, 0, out)
+        self.assertIn("v2: a frozen stamp; nothing to follow", out)
+        migrate(r, s)
+        r.commit()
+        code, out = run("check", "--root", r.root, "--from", s.root)
+        self.assertEqual(code, 0, out)
+        self.assertIn("v2.1: a frozen stamp", out)
+
+
 if __name__ == "__main__":
     unittest.main()

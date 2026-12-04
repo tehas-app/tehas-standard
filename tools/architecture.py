@@ -86,9 +86,10 @@ major the standard allows; the other tables of `tehas.toml` have other
 owners. Both files are read once.
 
 The versions this script knows are the majors `v1`, `v2` and `v3`, and
-every minor of v2 and v3: `vN.M`, M a whole number from 1 with no leading
-zero (`v2.1`, `v3.12`; not `v3.0`, `v3.01` or `v3.1.2`). v1 has no
-minors. They are ordered by number (`v2.9` < `v2.10` < `v3`). A later
+every minor of v2 and v3: `vN.M`, M a whole number with no leading
+zero, from 1 for v2 (`v2.1`) and from 0 for the living line v3, whose
+first stamp is `v3.0` (`v3.12`; not `v2.0`, `v3.01` or `v3.1.2`). v1 has
+no minors. They are ordered by number (`v2.9` < `v2.10` < `v3`). A later
 major (`v4`, `v4.1`) is refused by name: this script is tehas-standard v3,
 and v4 brings its own. A minor is enforced as its major, with what each
 version up to it adds (`REQUIRED`); a minor that adds a check comes with
@@ -225,7 +226,7 @@ DEFINED_BY_LIBRARY = LIBRARY_KEYS - {"id"}
 PIN_TABLES = {"checks", "sha256"}
 PROFILE = re.compile(r"[a-z][a-z0-9-]*")
 SHA256 = re.compile(r"[0-9a-f]{64}")
-STANDARD_KEYS = {"url", "version"}
+STANDARD_KEYS = {"url", "version", "stamp"}
 STANDARD_URL = "https://github.com/tehas-app/tehas-standard"  # the standard this script checks
 PLATFORM_ALLOWED = {"rust": {"1.x"}, "typescript": {"7.x"}}  # each toolchain's majors at v2 and v3
 SCRIPT = "v3"  # this script's tag: the highest major it knows
@@ -233,7 +234,13 @@ STANDARDS = ("v1", "v2", "v3")  # the majors it knows, in order
 MINORED = ("v2", "v3")  # the majors whose minors (v2.1, v3.1, ...) it knows
 RULES = {"v2": 10, "v3": 14}  # the last rule of each major: R1 to R10, R1 to R14
 ENFORCED = "v2"  # the lowest standard whose checks run; every later one runs them too
-VERSION = re.compile(r"v([1-9][0-9]*)(?:\.([1-9][0-9]*))?")
+VERSION = re.compile(r"v([1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?")
+LIVING_MAJOR = 3  # from here a major is a living line: `vN` names the line,
+                  # `vN.M` a stamp, `vN.0` the first, and a line pointer
+                  # records the stamp it resolved to (proposals/v4-living-line.md
+                  # §8, as the owner revised it on 2026-12-04: the living
+                  # line begins with v3; the tables above grow at a major)
+STAMP_TAG = re.compile(r"v([1-9][0-9]*)\.([0-9][0-9]*)")  # a stamp of a line: vN.M, M from 0
 
 # What each version adds (from its coding.md): the checks architecture.toml
 # must hold from that version on, each (id, rule, where it applies). A
@@ -1109,10 +1116,12 @@ class Commit:
 
 
 def run(root, config_path, base, summary, notes=(), level=ENFORCED, platform=None,
-        defs=None, base_config=None, base_defs=None, profiles=(), pin_name=STANDARD_FILE):
+        defs=None, base_config=None, base_defs=None, profiles=(), pin_name=STANDARD_FILE, named=None):
     """The checks of `config_path` at `level`, the standard they run at,
     merged with the libraries' `defs`. The base's are `base_config` (the
-    same path when not given) with `base_defs` (the head's when None)."""
+    same path when not given) with `base_defs` (the head's when None).
+    AGENTS.md names the pointer's `named` version: the line, where `level`
+    is the stamp the pointer records."""
     with open(os.path.join(root, config_path), encoding="utf-8") as f:
         text = f.read()
     doc = parse(text, config_path, level, defs)
@@ -1203,7 +1212,7 @@ def run(root, config_path, base, summary, notes=(), level=ENFORCED, platform=Non
                 notes.append(f"Warning: {said} From v3 this fails.")
     if rank(level) >= rank("v3"):
         failures += required(doc, files, plugin, level, config_path)
-        failures += agents_named(root, level)
+        failures += agents_named(root, level, named)
         pinned, said = pins(files, read, platform)
         failures += pinned
         notes += said
@@ -1276,9 +1285,11 @@ def required(doc, files, plugin, level, config_path):
     return failures
 
 
-def agents_named(root, level):
+def agents_named(root, level, named=None):
     """AGENTS.md names the standard the repository follows, the same as
-    [standard] version."""
+    [standard] version: the pointer's own words (`named`), which for a line
+    pointer is the line even though the checks run at its recorded stamp."""
+    level = named or level
     text = WorkTree(root).read(AGENTS_FILE)
     if text is None:
         return [f"{AGENTS_FILE}: missing; from v3 it names the standard first: "
@@ -1387,7 +1398,12 @@ def read_pointer(tree, history):
             raise ConfigError(f"{OLD_STANDARD_FILE} says {old}; move it to {STANDARD_FILE} as [standard] "
                               f"url = \"{STANDARD_URL}\", version = \"{old}\"")
         found.append(old)
-    return (max(found, key=rank) if found else None), doc
+    level = max(found, key=rank) if found else None
+    # a line pointer runs at the stamp it records: the checks and any
+    # conformance claim name a stamp, never a bare line
+    if level is not None and isinstance((doc or {}).get("standard"), dict):
+        level = doc["standard"].get("stamp") or level
+    return level, doc
 
 
 def located(tree, name, history=False):
@@ -1708,6 +1724,21 @@ def standard_in_doc(doc, name):
     if url != STANDARD_URL:
         raise Unreadable(f"{name}: [standard] url is {url!r}; this script checks {STANDARD_URL} only, "
                          f"and another standard brings its own script")
+    stamp = table.get("stamp")
+    if stamp is not None:
+        # the line pointer's key: it records, at sync time, the stamp the
+        # line resolved to, so every conformance claim names a stamp
+        if "." in version:
+            raise Unreadable(f"{name}: stamp is the line pointer's key; version {version} is a stamp itself")
+        if int(version[1:]) < LIVING_MAJOR:
+            raise Unreadable(f"{name}: {version} is a frozen line, it has no head to resolve and no stamp to record")
+        m = STAMP_TAG.fullmatch(stamp) if isinstance(stamp, str) else None
+        if not m or f"v{m.group(1)}" != version:
+            raise Unreadable(f"{name}: stamp {stamp!r} is not a stamp of {version}; write \"{version}.M\", "
+                             f"the stamp the line resolved to (dot_tehas.py sync writes it)")
+    elif "." not in version and int(version[1:]) >= LIVING_MAJOR:
+        raise Unreadable(f"{name}: {version} follows a living line and records no stamp; run dot_tehas.py sync, "
+                         f"which writes the stamp the line resolved to")
     return version
 
 
@@ -1721,7 +1752,13 @@ def standard_in_line(text, name):
 
 
 def known():
-    return ", ".join(f"{v}, {v}.1, {v}.2, ..." if v in MINORED else v for v in STANDARDS)
+    def spelled(v):
+        if v not in MINORED:
+            return v
+        if int(v[1:]) >= LIVING_MAJOR:
+            return f"{v} with its stamp, {v}.0, {v}.1, ..."
+        return f"{v}, {v}.1, {v}.2, ..."
+    return ", ".join(spelled(v) for v in STANDARDS)
 
 
 def checked_version(value, name):
@@ -1736,7 +1773,8 @@ def checked_version(value, name):
         # it asks for that standard's script.
         raise ConfigError(f"{name}: standard {value} is newer than this script; this script is tehas-standard "
                           f"{SCRIPT}, take the script of {value} for {value}")
-    if not m or (m.group(2) and major(value) not in MINORED):
+    if not m or (m.group(2) and major(value) not in MINORED) or \
+            (m.group(2) == "0" and int(m.group(1)) < LIVING_MAJOR):
         raise Unreadable(f"{name}: {value!r} is not a standard; write one of {known()}")
     return value
 
@@ -1783,6 +1821,12 @@ def main(argv=None):
         found, doc = pointer_doc(head)
         platform = None if doc is None else doc.get("platform")
         check_platform(platform)
+        follows = stamp = None
+        if found is not None and isinstance((doc or {}).get("standard"), dict):
+            follows = doc["standard"].get("version")
+            stamp = doc["standard"].get("stamp")
+        if stamp:
+            print(f"architecture: {follows} recorded at {stamp}")
         name = located(head, STANDARD_FILE)[0]
         profiles, sums = pin_of(doc, name, found)
         verify_pin(a.root, sums, name)
@@ -1806,7 +1850,7 @@ def main(argv=None):
         defs = libraries(head, profiles)
         # --force below v2 runs v2's checks, and only those
         return run(a.root, config, a.base, a.summary, notes, found if enforced else ENFORCED, platform,
-                   defs, base_config, base_defs, profiles, name)
+                   defs, base_config, base_defs, profiles, name, named=follows)
     except (ConfigError, OSError) as e:
         print(f"architecture: {e}", file=sys.stderr)
         return 2
