@@ -40,7 +40,9 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   schema may be generated from the types that own the knowledge. Where
   it is: it states every constraint the parser enforces, shown by
   rejection samples (`<name>.invalid-<case>.json`) that both the schema
-  and the parser refuse; the generator is pinned, the generated schema
+  and the parser refuse, and a constraint the schema language cannot
+  state is named in the schema's description, enforced by the parser
+  and held by a rejection sample the parser refuses; the generator is pinned, the generated schema
   is checked in with a drift test, and a change to it is a contract
   change under C3. A WIT world stays the source of its bindings. Readers
   still take the schema from the owner and generate their types from it.

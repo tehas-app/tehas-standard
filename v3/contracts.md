@@ -79,9 +79,18 @@ that own the knowledge. A WIT world is always the source of its bindings
 ([v3/plugins.md](plugins.md)). Where the schema is generated:
 
 - **It is as strict as the parser.** It states every constraint the
-  owner's parser enforces. Rejection samples,
-  `<name>.invalid-<case>.json`, show it: each is refused by the schema
-  and by the parser, beside the samples both accept.
+  owner's parser enforces that JSON Schema 2020-12 can state, dependent
+  requirements included (`dependentRequired`, `if`/`then`). Rejection
+  samples, `<name>.invalid-<case>.json`, show it: each is refused by the
+  schema and by the parser, beside the samples both accept.
+- **What the schema language cannot state is named.** A constraint it
+  cannot state (an order between two fields, no two items with the same
+  key, a value that must be valid when computed, such as an ed25519 key
+  that is a curve point, a rule about the clock) is named in the
+  schema's `description`, enforced by the parser, and held by a
+  rejection sample wherever a document can carry the bad form. That
+  sample is refused by the parser; the schema accepts it, and its
+  description says why.
 - **The generator is pinned** to an exact version, and the generated
   schema is checked in, with a test that fails when the code would
   generate a different one. A change to the generated schema is a
