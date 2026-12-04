@@ -315,6 +315,11 @@ runs those bytes and no others.
   tagged commit, the workflow and the package's sha256 (on GitHub: an
   artifact attestation). MUST for our own plugins; SHOULD for a
   third-party plugin, whose approver is shown whether it has one.
+- **Our own plugins are open source when they ship.** Each of our own
+  plugin repositories is made public, under an open source licence, before
+  its first package goes on the vetted list (owner, 2026-12-04), so its
+  source is readable and its package attested. Until then it is not on the
+  list; it is tested by sideloading (§3b), marked not verified.
 - **What it holds.** At its root: `tehas-plugin.json`, `dist/` whole,
   `skills/` when the manifest names skill files, and the index
   `tehas-package.sha256`. Nothing else: no `src/`, no tests' sources, no
