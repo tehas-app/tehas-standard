@@ -11,10 +11,12 @@
    equals its state at the tag. A living line (a major from v3) is exempt
    from the equality: its directory on main is the living text.
 4. A living line holds its word: each named stamp `vN.M` is an annotated
-   tag naming exactly itself and sharing its commit with the stamp's date
-   tag; the line's head `vN` is an annotated tag at the line's latest stamp
-   whose round was clean ("tehas-standard v4 head at v4.2"); and main holds
-   a complete `vN/` directory.
+   tag naming exactly itself. A date tag on a living line is made only by
+   a clean round: it sits on its named stamp's commit, names it, and
+   carries the verdict "conformant". A named stamp with no date tag is not
+   verified. The line's head `vN` is an annotated tag at the line's latest
+   verified stamp ("tehas-standard v3 head at v3.2"); and main holds a
+   complete `vN/` directory.
 5. `tools/architecture.py.sha256` is the sha256 of `tools/architecture.py`,
    the hash a repository checks its copy against.
 6. `tools/oracle.sha256` lists exactly the files under `tools/oracle/kit/`,
@@ -60,6 +62,11 @@ def commit_of(tag):
 def kind_of(tag) -> str:
     return subprocess.run(["git", "cat-file", "-t", tag], cwd=ROOT, capture_output=True,
                           text=True, check=True).stdout.strip()
+
+
+def names(subject, version) -> bool:
+    """Whether a tag subject names exactly this version (v3 is not v3.1)."""
+    return version in [m.group(0) for m in re.finditer(rf"\b{VERSION_DIR.pattern}\b", subject)]
 
 
 def rank_of(version):
@@ -118,7 +125,10 @@ def tagged_directories() -> list[str]:
                 continue
             if commit_of(version) is None:
                 bad.append(f"{tag}: names {version}, and there is no named tag {version}; "
-                           f"a stamp is the pair scripts/tag.py makes")
+                           f"a date tag verifies a named stamp (scripts/tag.py)")
+            elif commit_of(version) != commit_of(tag):
+                bad.append(f"{tag}: names {version}, and is not on its commit; "
+                           f"a date tag verifies a named stamp where it stands")
             continue
         if version not in listing.split():
             bad.append(f"{tag}: names {version}, and its tree has no directory {version}/")
@@ -135,12 +145,12 @@ def tagged_directories() -> list[str]:
 def living_lines() -> list[str]:
     """The living lines (majors from LIVING_MAJOR): the stamps are the fixed
     things and main is not. A named stamp `vN.M` is an annotated tag whose
-    subject names exactly itself, and its date tag partner shares its
-    commit. The line's head `vN` is an annotated tag, its subject reads
-    "tehas-standard v4 head at v4.2", it sits at that stamp's commit, and
-    that stamp is the line's latest whose round was clean (the note's
-    verdict, not "NOT VERIFIED"): a follower reads the head, not the date
-    tags. Main holds the line's directory, with its coding.md root."""
+    subject names exactly itself. A date tag on its commit says a clean
+    round verified it; no other date tag is made on a living line. The
+    line's head `vN` is an annotated tag, its subject reads "tehas-standard
+    v3 head at v3.2", it sits at that stamp's commit, and that stamp is the
+    line's latest verified one: a follower reads the head. Main holds the
+    line's directory, with its coding.md root."""
     tags = subprocess.run(["git", "tag", "--list"], cwd=ROOT, capture_output=True,
                           text=True, check=True).stdout.split()
     dates = [t for t in tags if TAG.fullmatch(t)]
@@ -164,10 +174,17 @@ def living_lines() -> list[str]:
         if named != [tag]:
             bad.append(f"{tag}: a stamp's subject names exactly one version, itself: \"tehas-standard {tag}\"")
             continue
-        body = contents_of(tag)
-        stamps[tag] = (rank_of(tag), "conformant" in body and "NOT VERIFIED" not in body)
-        if not any(commit_of(d) == commit_of(tag) for d in dates):
-            bad.append(f"{tag}: no date tag shares its commit; a stamp is the pair scripts/tag.py makes")
+        # verified: a date tag on its commit, made by a clean round only
+        partners = [d for d in dates if commit_of(d) == commit_of(tag)]
+        clean = False
+        for d in partners:
+            body = contents_of(d)
+            if names(subject_of(d), tag) and "conformant" in body and "NOT VERIFIED" not in body:
+                clean = True
+            else:
+                bad.append(f"{d}: a date tag on {tag}'s commit says its references held; "
+                           f"it names {tag} and carries the clean round (scripts/tag.py)")
+        stamps[tag] = (rank_of(tag), clean)
     for line in majors:
         head = line if line in tags else None
         clean = [t for t, (r, ok) in stamps.items() if ok and t.startswith(f"{line}.")]
@@ -197,7 +214,7 @@ def living_lines() -> list[str]:
         if clean and stamps[stamp][0] < max(stamps[t][0] for t in clean):
             latest = max(clean, key=lambda t: stamps[t][0])
             bad.append(f"{line}: the head is at {stamp}, and {latest} passed its round; "
-                       f"the head sits at the line's latest clean stamp")
+                       f"the head sits at the line's latest verified stamp")
     return bad
 
 

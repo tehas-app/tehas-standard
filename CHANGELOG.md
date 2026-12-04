@@ -42,19 +42,22 @@ of theirs leaves.
 
 - From v3 a major is one living directory. `v3/` holds the v3 line,
   and a minor is a change to it plus a stamp, never a copied directory.
-  A stamp is a pair of annotated tags on one commit: the date tag and
-  the named tag (`v3.0`, `v3.1`, ...). `v1`, `v2` and `v2.1` stay
+  A stamp is the named tag (`v3.0`, `v3.1`, ...); a clean round adds a
+  date tag on its commit. `v1`, `v2` and `v2.1` stay
   frozen history ([VERSIONS.md](VERSIONS.md),
   [proposals/v4-living-line.md](proposals/v4-living-line.md)).
 - Two pointer shapes: `version = "v3.1"` names a stamp and is frozen;
   `version = "v3"` names the line and follows its head, with the stamp
   it resolved to recorded beside it (`stamp = "v3.1"`). The head `v3`
-  moves only onto a stamp whose round was clean. Until a released
-  reference declares v3 and passes, a part pins `version = "v3.0"`.
-- Stamping (`scripts/tag.py`): a stamp is made whatever the references
-  say. Its note carries the version's changelog entry and the round's
-  verdict, so it says whether it was stamped verified or unverified.
-  Conformant is a label a clean round grants, never the stamp alone.
+  sits at the latest stamp with a date tag. Until a released reference
+  declares v3 and passes, a part pins `version = "v3.0"`.
+- Stamping (`scripts/tag.py`): the named tag is made whatever the
+  references say, its note carrying the version's changelog entry and
+  the round's verdict. Only a clean round makes the date tag, on the
+  stamp's commit, and moves the head, so a date tag on a living line
+  always means verified on that date. A later clean round on an
+  existing stamp adds its date tag then. A failing round makes no date
+  tag and moves nothing.
   The references are the latest stable release of each implementation
   that declares the version, by the app's own numbers.
 - A minor adds and refines only. A removal or a breaking change opens
