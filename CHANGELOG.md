@@ -47,6 +47,10 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   change under C3. A WIT world stays the source of its bindings. Readers
   still take the schema from the owner and generate their types from it.
   Patterns §3 adds single source of truth.
+- Tables that narrow access fail closed (contracts C5). Beside
+  manifests and grants, an unknown field in a table that narrows access
+  (an allow list, a deny rule, a limit on a scope) is refused, so an
+  ignored field never widens what is allowed.
 
 ## v3.1
 

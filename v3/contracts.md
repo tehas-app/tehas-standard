@@ -183,9 +183,12 @@ contract (R9). A major lists what it changed once, in the contract's
 it does not know, and treats an enum value, a state or an event name it
 does not know as unknown, not as an error. A writer writes only what its
 schema allows; an object that fails its schema is refused at the edge and
-shown as unreadable (R4). Two exceptions fail closed: an unknown field in a manifest or a grant is
-refused, so a newer file never runs half read; and an unknown value or
-field in a gate's answer holds the act, never allows it.
+shown as unreadable (R4). Three exceptions fail closed: an unknown field in a manifest or a grant is
+refused, so a newer file never runs half read; an unknown field in a
+table that narrows access (an allow list, a deny rule, a limit on a
+scope) is refused, so an ignored field never widens what is allowed;
+and an unknown value or field in a gate's answer holds the act, never
+allows it.
 
 *Patterns* ([patterns.md](patterns.md) §3): tolerant reader.
 
