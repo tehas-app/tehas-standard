@@ -164,6 +164,11 @@ own and say nothing about the standard: if release `v13.3.7` declares
 `v2`, it is the reference for `v2`; if `v13.3.8` declares `v3`, it is
 the one for `v3`, not `v13.3.7`.
 
+For a living line the reference is per line: the latest release that
+declares the line or any of its stamps (`v3`, `v3.0`, `v3.1`) is the
+reference for every stamp of it, and a stamp's round runs it by the
+script of the commit being stamped.
+
 The stamp and the label are two facts, not one. A date tag is a hard
 timestamped snapshot of the standard, made whatever the references say:
 anyone may follow a stamped version at their own risk, and know that
