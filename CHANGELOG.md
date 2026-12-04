@@ -60,6 +60,10 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   a host may take the upload over MCP under an admin's sign-in: it only
   checks by default, and installs only with a setting the admin turns on
   in the host's own interface, within grants the admin sets there.
+- Our own plugins are open source when they ship (plugin standard §3a;
+  owner, 2026-12-04): a plugin repository of ours is made public before its
+  first package goes on the vetted list, and is tested by sideloading
+  until then.
 - v3 carries v2.1's repository machinery forward: the `.tehas/` layout
   (pointer, checks, vendored libraries), the pin (`[checks] profiles`
   and `[sha256]`, repository conventions §1.3), and taking a version
