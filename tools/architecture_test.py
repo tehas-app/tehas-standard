@@ -91,6 +91,9 @@ def pointer(standard):
     is already TOML (it holds a table)."""
     if "[" in standard:
         return standard + "\n"
+    if standard == "v3":
+        # the living line v3 records the stamp it resolved to
+        return f'[standard]\nurl = "{URL}"\nversion = "v3"\nstamp = "v3.0"\n'
     return f'[standard]\nurl = "{URL}"\nversion = "{standard}"\n'
 
 
@@ -1315,7 +1318,7 @@ class Versions(unittest.TestCase):
         r.write("AGENTS.md", agents("v2"))
         code, out = r.run("--base", "main")
         self.assertEqual(code, 2, out)
-        self.assertIn("the standard goes down from v3 at main to v2", out)
+        self.assertIn("the standard goes down from v3.0 at main to v2", out)
 
     def test_with_a_base_at_v3_deleting_the_file_fails(self):
         r = v3_repo()
@@ -1323,7 +1326,7 @@ class Versions(unittest.TestCase):
         r.git("rm", "-q", "tehas.toml")
         code, out = r.run("--base", "main")
         self.assertEqual(code, 2, out)
-        self.assertIn("goes down from v3 at main to none", out)
+        self.assertIn("goes down from v3.0 at main to none", out)
 
     def test_with_a_base_at_v3_1_writing_v3_fails(self):
         r = v3_repo("v3.1")
@@ -1354,7 +1357,7 @@ class Versions(unittest.TestCase):
         r.write("AGENTS.md", agents("v3"))
         code, out = r.run("--base", "main")
         self.assertEqual(code, 0, out)
-        self.assertIn("This head names v3, at or above v3", out)
+        self.assertIn("This head names v3.0, at or above v3", out)
 
 
 class LivingLine(unittest.TestCase):
@@ -1396,7 +1399,7 @@ class LivingLine(unittest.TestCase):
 
     def test_a_frozen_version_records_no_stamp(self):
         with self.assertRaises(architecture.Unreadable) as e:
-            architecture.standard_in_doc({"standard": {"url": URL, "version": "v3", "stamp": "v3.1"}}, "tehas.toml")
+            architecture.standard_in_doc({"standard": {"url": URL, "version": "v2", "stamp": "v2.1"}}, "tehas.toml")
         self.assertIn("frozen line", str(e.exception))
 
     def test_the_checks_run_at_the_recorded_stamp(self):
@@ -1468,7 +1471,7 @@ class Required(unittest.TestCase):
         r = v3_repo(checks="")
         code, out = r.run()
         self.assertEqual(code, 1, out)
-        self.assertIn("rs-escape (R12): required at v3, since it holds Rust, and architecture.toml has no such check", out)
+        self.assertIn("rs-escape (R12): required at v3.0, since it holds Rust, and architecture.toml has no such check", out)
 
     def test_only_what_applies_is_required(self):
         code, out = v3_repo().run()
@@ -1507,7 +1510,7 @@ class Required(unittest.TestCase):
         r = v3_repo(checks=check("rs-escape", "R4", "NEVER", ["src/**/*.rs"]))
         code, out = r.run()
         self.assertEqual(code, 1, out)
-        self.assertIn('rs-escape (R4): this check is R12\'s at v3; write rule = "R12".', out)
+        self.assertIn('rs-escape (R4): this check is R12\'s at v3.0; write rule = "R12".', out)
 
     def test_a_report_does_not_stand_for_a_check(self):
         r = v3_repo(checks='\n[[report]]\nid = "rs-escape"\nrule = "R12"\nwhat = "x"\npattern = "allow"\nfiles = ["src/**"]\n')
@@ -1567,7 +1570,7 @@ class Plugin(unittest.TestCase):
         r = self.plugin(self.all_checks().replace('id = "plugin-provider"', 'id = "other"'))
         code, out = r.run()
         self.assertEqual(code, 1, out)
-        self.assertIn("plugin-provider (R14): required at v3, since it is a plugin", out)
+        self.assertIn("plugin-provider (R14): required at v3.0, since it is a plugin", out)
 
     def test_other_rules_still_read_the_whole_plugin(self):
         r = self.plugin(self.all_checks() + check("dist-word", "R1", "createSignal", ["dist/**"], max=2, why="the build"))

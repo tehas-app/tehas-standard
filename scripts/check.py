@@ -8,7 +8,7 @@
    (`YYYY-MM-DD`, or `YYYY-MM-DD.2` for a further version tagged the same
    day) and an annotated tag naming one version (`vN` or `vN.M`).
 3. The version a frozen tag names is a directory in its tree, is here, and
-   equals its state at the tag. A living line (a major from v4) is exempt
+   equals its state at the tag. A living line (a major from v3) is exempt
    from the equality: its directory on main is the living text.
 4. A living line holds its word: each named stamp `vN.M` is an annotated
    tag naming exactly itself and sharing its commit with the stamp's date
@@ -34,7 +34,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 TAG = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(\.([2-9]|[1-9][0-9]+))?")  # a version tag: its tag date
 VERSION_DIR = re.compile(r"v[1-9][0-9]*(\.[0-9]+)?")
-LIVING_MAJOR = 4  # from here a major is a living line (proposals/v4-living-line.md, §8 ruled 2026-12-03)
+LIVING_MAJOR = 3  # from here a major is a living line (proposals/v4-living-line.md §8, revised by the owner 2026-12-04: from v3)
 STAMP_TAG = re.compile(r"v([1-9][0-9]*)\.([0-9][0-9]*)")  # a living line's named stamp
 HEAD_TAG = re.compile(r"v([1-9][0-9]*)")  # a living line's head: not a version, the moving marker
 HEAD_AT = re.compile(r"tehas-standard (v[1-9][0-9]*) head at (v[1-9][0-9]*\.[0-9][0-9]*)")

@@ -86,9 +86,10 @@ major the standard allows; the other tables of `tehas.toml` have other
 owners. Both files are read once.
 
 The versions this script knows are the majors `v1`, `v2` and `v3`, and
-every minor of v2 and v3: `vN.M`, M a whole number from 1 with no leading
-zero (`v2.1`, `v3.12`; not `v3.0`, `v3.01` or `v3.1.2`). v1 has no
-minors. They are ordered by number (`v2.9` < `v2.10` < `v3`). A later
+every minor of v2 and v3: `vN.M`, M a whole number with no leading
+zero, from 1 for v2 (`v2.1`) and from 0 for the living line v3, whose
+first stamp is `v3.0` (`v3.12`; not `v2.0`, `v3.01` or `v3.1.2`). v1 has
+no minors. They are ordered by number (`v2.9` < `v2.10` < `v3`). A later
 major (`v4`, `v4.1`) is refused by name: this script is tehas-standard v3,
 and v4 brings its own. A minor is enforced as its major, with what each
 version up to it adds (`REQUIRED`); a minor that adds a check comes with
@@ -233,11 +234,12 @@ STANDARDS = ("v1", "v2", "v3")  # the majors it knows, in order
 MINORED = ("v2", "v3")  # the majors whose minors (v2.1, v3.1, ...) it knows
 RULES = {"v2": 10, "v3": 14}  # the last rule of each major: R1 to R10, R1 to R14
 ENFORCED = "v2"  # the lowest standard whose checks run; every later one runs them too
-VERSION = re.compile(r"v([1-9][0-9]*)(?:\.([1-9][0-9]*))?")
-LIVING_MAJOR = 4  # from here a major is a living line: `vN` names the line,
-                  # `vN.M` a stamp, and a line pointer records the stamp it
-                  # resolved to (proposals/v4-living-line.md, §8 ruled
-                  # 2026-12-03; the tables above grow at a major)
+VERSION = re.compile(r"v([1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?")
+LIVING_MAJOR = 3  # from here a major is a living line: `vN` names the line,
+                  # `vN.M` a stamp, `vN.0` the first, and a line pointer
+                  # records the stamp it resolved to (proposals/v4-living-line.md
+                  # §8, as the owner revised it on 2026-12-04: the living
+                  # line begins with v3; the tables above grow at a major)
 STAMP_TAG = re.compile(r"v([1-9][0-9]*)\.([0-9][0-9]*)")  # a stamp of a line: vN.M, M from 0
 
 # What each version adds (from its coding.md): the checks architecture.toml
@@ -1750,7 +1752,13 @@ def standard_in_line(text, name):
 
 
 def known():
-    return ", ".join(f"{v}, {v}.1, {v}.2, ..." if v in MINORED else v for v in STANDARDS)
+    def spelled(v):
+        if v not in MINORED:
+            return v
+        if int(v[1:]) >= LIVING_MAJOR:
+            return f"{v} with its stamp, {v}.0, {v}.1, ..."
+        return f"{v}, {v}.1, {v}.2, ..."
+    return ", ".join(spelled(v) for v in STANDARDS)
 
 
 def checked_version(value, name):
@@ -1765,7 +1773,8 @@ def checked_version(value, name):
         # it asks for that standard's script.
         raise ConfigError(f"{name}: standard {value} is newer than this script; this script is tehas-standard "
                           f"{SCRIPT}, take the script of {value} for {value}")
-    if not m or (m.group(2) and major(value) not in MINORED):
+    if not m or (m.group(2) and major(value) not in MINORED) or \
+            (m.group(2) == "0" and int(m.group(1)) < LIVING_MAJOR):
         raise Unreadable(f"{name}: {value!r} is not a standard; write one of {known()}")
     return value
 

@@ -50,20 +50,21 @@ the line's head? It reads the head with one `git ls-remote` (no fetch),
 prints the resolution, and exits 1 when the recorded stamp is behind the
 head, naming the `sync` that closes the drift.
 
-From `v4` a major is a living line: `version = "v4.1"` names a stamp and
-is frozen, `version = "v4"` names the line and follows its head, the
+From `v3` a major is a living line: `version = "v3.1"` names a stamp and
+is frozen, `version = "v3"` names the line and follows its head, the
 latest stamp that passed its round. A line pointer never travels without
-its resolution: `migrate` and `sync` write `stamp = "v4.2"` beside the
+its resolution: `migrate` and `sync` write `stamp = "v3.2"` beside the
 version, the stamp the line resolved to, and copy from the line's
-directory inside that stamp's tree (`v4/checks/...`, taken at tag `v4.2`).
-A bare `--version v4` takes the head, resolved by reading the head tag and
+directory inside that stamp's tree (`v3/checks/...`, taken at tag `v3.2`).
+A bare `--version v3` takes the head, resolved by reading the head tag and
 the named stamp on the same commit: never a scan of the date tags. A stamp
-`--version v4.2` fetches its named tag and writes no `stamp` key: it is
-one. A frozen version (below `v4`) writes no `stamp` key and resolves as
-it always did.
+`--version v3.2` fetches its named tag and writes no `stamp` key: it is
+one. A frozen version (below `v3`: v1, v2, v2.1) writes no `stamp` key and resolves as
+it always did. Until the line's first clean round there is no head:
+take a stamp by name, `--version v3.0`.
 
 Both read tehas-standard at `--ref` (default `refs/tags/VERSION`; a bare
-line from `v4` defaults to its head tag) from
+line from `v3` defaults to its head tag) from
 `--from` (default the public standard): one shallow `git fetch` into a
 temporary repository, with no token. A version's tag is its tag date, not
 its name: a version tagged on 2026-12-03 is taken with
@@ -86,8 +87,8 @@ import tempfile
 import tomllib
 
 STANDARD_URL = "https://github.com/tehas-app/tehas-standard"
-LIVING_MAJOR = 4  # from here a major is a living line (proposals/v4-living-line.md:
-                  # §8 ruled 2026-12-03 that the living line begins with v4)
+LIVING_MAJOR = 3  # from here a major is a living line (proposals/v4-living-line.md
+                  # §8, revised by the owner 2026-12-04: the living line begins with v3)
 DOT = ".tehas"
 POINTER, CONFIG = "tehas.toml", "architecture.toml"
 LIBRARY_DIR = f"{DOT}/checks"

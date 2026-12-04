@@ -41,7 +41,7 @@ same day, its subject naming the version. A failing round stamps all the
 same, and the stamp then carries the words that say so. `--dry-run`
 reads and reports without stamping.
 
-A living line (a major from v4) stamps a pair: the same message on the
+A living line (a major from v3) stamps a pair: the same message on the
 named tag, `v4.1`, on the same commit as the date tag. Its directory is
 the line's, `v4/`, which lives on main and is never copied per minor.
 When the round was clean the same run fast-forwards the line's head onto
@@ -70,7 +70,7 @@ VERSION = re.compile(r"v[1-9][0-9]*(\.[0-9]+)?")
 DATE_TAG = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(?:\.([2-9]|[1-9][0-9]+))?")
 APP_TAG = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)$")  # stable releases: prereleases aside
 POINTERS = (".tehas/tehas.toml", "tehas.toml")
-LIVING_MAJOR = 4  # from here a major is a living line (proposals/v4-living-line.md, §8 ruled 2026-12-03)
+LIVING_MAJOR = 3  # from here a major is a living line (proposals/v4-living-line.md §8, revised by the owner 2026-12-04: from v3)
 HEAD_AT = re.compile(r"tehas-standard (v[1-9][0-9]*) head at (v[1-9][0-9]*\.[0-9][0-9]*)")
 
 
@@ -119,34 +119,58 @@ def declared(repo: pathlib.Path, tag: str):
     return version if standard.get("url") == STANDARD_URL and VERSION.fullmatch(version) else None
 
 
+def reference_key(version) -> str:
+    """What a declared version is a reference for: a frozen version itself,
+    a living line's stamp or line pointer (`v3.1`, `v3`) its line, `v3`."""
+    return line_of(version) if living(version) else version
+
+
 def references(repo: pathlib.Path) -> dict:
-    """Each standard version to the latest stable release declaring it."""
+    """Each frozen version, and each living line, to the latest stable
+    release declaring it."""
     refs = {}
     for tag in app_tags(repo):
         version = declared(repo, tag)
-        if version and version not in refs:
-            refs[version] = tag
+        if version and reference_key(version) not in refs:
+            refs[reference_key(version)] = tag
     return refs
+
+
+def names(subject, version) -> bool:
+    """Whether a tag subject names exactly this version: `v3` is not named
+    by "tehas-standard v3.1"."""
+    return version in [m.group(0) for m in re.finditer(rf"\b{VERSION.pattern}\b", subject)]
 
 
 def standard_tag(version) -> str:
     """The tag that names the version, or None while it is a draft."""
     for tag in sorted(git("tag", "--list").split()):
-        if DATE_TAG.fullmatch(tag) and re.search(rf"\b{re.escape(version)}\b",
-                                                 git("for-each-ref", f"--format=%(contents:subject)",
-                                                     f"refs/tags/{tag}", cwd=ROOT)):
+        if DATE_TAG.fullmatch(tag) and names(git("for-each-ref", f"--format=%(contents:subject)",
+                                                  f"refs/tags/{tag}", cwd=ROOT), version):
             return tag
     return None
 
 
-def conformant(repo: pathlib.Path, app_tag: str, version):
+def script_source(key, stamping) -> str:
+    """The commit whose script runs a round for `key`. A frozen version's
+    is its tag (HEAD while a draft). A living line's is HEAD when stamping,
+    the commit about to be stamped, else its head tag (HEAD until a
+    clean round makes one)."""
+    if not living(key):
+        return standard_tag(key) or "HEAD"
+    if stamping:
+        return "HEAD"
+    return key if git_ok("rev-parse", "--verify", "--quiet", f"refs/tags/{key}^{{commit}}") else "HEAD"
+
+
+def conformant(repo: pathlib.Path, app_tag: str, version, stamping=False):
     """(ok, note): the release's tree, run by the version's canonical script."""
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="tehas-reference-"))
     work = tmp / "tree"
     try:
         git("worktree", "add", "--detach", str(work), app_tag, cwd=repo)
         script = tmp / "architecture.py"
-        source = standard_tag(version) or "HEAD"
+        source = script_source(version, stamping)
         script.write_text(git("show", f"{source}:tools/architecture.py", cwd=ROOT), encoding="utf-8")
         out = subprocess.run([sys.executable, "-I", str(script), "--root", str(work)],
                              cwd=ROOT, capture_output=True, text=True)
@@ -161,6 +185,7 @@ def round_lines(repos, only=None):
     """The round's verdict lines, the failing ones among them, and the
     lines about the version the stamp would name (when `only` is set)."""
     lines, bad, for_version = [], [], []
+    want = reference_key(only) if only else None  # a living stamp's references declare its line
     for repo in repos:
         if git_ok("rev-parse", "--git-dir", cwd=repo) is None:
             bad.append(f"{repo}: not a git repository")
@@ -171,20 +196,20 @@ def round_lines(repos, only=None):
                        "nothing there can be labelled conformant")
             continue
         for version, tag in sorted(refs.items(), key=lambda kv: [-int(x) for x in kv[0][1:].split(".")]):
-            if only and version != only:
+            if want and version != want:
                 continue
-            ok, note = conformant(repo, tag, version)
+            ok, note = conformant(repo, tag, version, stamping=bool(only))
             line = f"{repo}: {tag} is the reference for {version}: {'conformant' if ok else f'not conformant ({note})'}"
             lines.append(line)
-            if version == only:
+            if version == want:
                 for_version.append(f"{repo.name}: {tag} at {version} {'conformant' if ok else 'not conformant'}")
             if not ok:
                 bad.append(f"{repo}: {tag} is not conformant at {version}; it can never be labelled conformant")
-        if only and only not in refs:
-            line = f"{repo}: no stable release declares {only}; it cannot be conformant"
+        if want and want not in refs:
+            line = f"{repo}: no stable release declares {want}; it cannot be conformant"
             lines.append(line)
             bad.append(line)
-            for_version.append(f"{repo.name}: no release declares {only}")
+            for_version.append(f"{repo.name}: no release declares {want}")
     return lines, bad, for_version
 
 
@@ -227,7 +252,7 @@ def preflight(version) -> list[str]:
         bad.append(f"CHANGELOG.md: no section for {version}; the tag note carries it")
     for tag in git("tag", "--list").split():
         subject = (git("for-each-ref", f"--format=%(contents:subject)", f"refs/tags/{tag}") or "").splitlines()
-        if DATE_TAG.fullmatch(tag) and subject and re.search(rf"\b{re.escape(version)}\b", subject[0]):
+        if DATE_TAG.fullmatch(tag) and subject and names(subject[0], version):
             bad.append(f"the tag {tag} already names {version}")
     return bad
 
