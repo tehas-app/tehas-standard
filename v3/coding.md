@@ -181,8 +181,9 @@ plugin. A repository with neither (a Rust service with no pages) is at
 
 **Where the checks look.** A page is checked where it is served from,
 since a page's files load as they are written. A plugin is checked in
-`src/`, since `dist/` is what the builder's tools made from it; `dist/`
-is the host's to vet, under [v3/plugins.md](plugins.md) §7.
+`src/`, since `dist/` is what the builder's tools made from it; `dist/`,
+shipped in the release package, is the host's to vet, under
+[v3/plugins.md](plugins.md) §3a and §7.
 
 ### R11. The host's kit, nothing else
 
@@ -304,13 +305,13 @@ does not make its own:
   check`) run in its own CI before a commit is pinned.
 
 *Checked:* `plugin-provider`, max 0: a model provider's host name or key
-variable in `src/`; a `plugin` CI job that builds `dist/`, runs the host's
-checks on it and fails on a difference between the committed `dist/` and
-a fresh build.
+variable in `src/`; a `plugin` CI job that builds `dist/` fresh, fails on
+a tracked `dist/` and runs the host's checks on it.
 
-That last check is the builder's, not the host's: the host never builds
-or compares `src/` with `dist/`, so the plugin's own CI keeps them in step
-([v3/plugins.md](plugins.md) §3).
+`dist/` is never committed: the release workflow builds it from the
+tagged commit and ships it as the release package, and the audit
+rebuilds that package from source ([v3/plugins.md](plugins.md) §3a). The
+host itself never builds.
 
 *Patterns* ([patterns.md](patterns.md) §7, §8): microkernel; capabilities and least authority.
 
@@ -361,7 +362,7 @@ example.
 | The repository's CI | the `architecture`, `types` and, for plugins, `plugin` jobs; for pages and plugin views, `oracle` (R15) |
 | The host, at vetting | the plugin standard's `dist/` rules (§7 there): it refuses unsafe code, never code for its style |
 | The vetted list | a plugin of ours is listed `vetted` only at `v3` with its architecture test green at the vetted commit |
-| The starter | `tehas plugin new`, which scaffolds and checks `src/` and `dist/`, from a template repository at `v3`: `.tehas/tehas.toml` with the pin, `.tehas/architecture.toml`, the vendored library it uses, the script at this tag's hash, one view island on the kit, a pure model with a test, a `prototype/` with its oracle and one scenario, the `types` and `plugin` jobs, `src/` and a built `dist/` |
+| The starter | `tehas plugin new`, which scaffolds and checks `src/` and `dist/`, from a template repository at `v3`: `.tehas/tehas.toml` with the pin, `.tehas/architecture.toml`, the vendored library it uses, the script at this tag's hash, one view island on the kit, a pure model with a test, a `prototype/` with its oracle and one scenario, the `types` and `plugin` jobs, `src/`, and the release workflow that builds, packs and attests the release package (plugin standard §3a) |
 | Review | the review questions of [v3/repository.md](repository.md) §5, R11 to R15 included |
 
 ## 6. Isolation is the frame, not the component

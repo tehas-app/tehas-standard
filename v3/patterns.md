@@ -99,7 +99,7 @@ for the reader; the wording here is ours, not quoted.
 | **Capabilities and least authority** | Jack Dennis and Earl Van Horn (1966); Jerome Saltzer and Michael Schroeder (1975) | A plugin can reach only the host functions its grants open; nothing else exists inside the engine. Grants widen only by an admin's act | plugin guarantees 6 and 8, §5, §6 |
 | **Sandboxing in WebAssembly** | the WebAssembly and Component Model designs | Each run is a fresh instance with no ambient access to files, network or environment | plugin standard §6, §8 |
 | **Defence in depth** | security practice | The engine's sandbox, the operator's own sandbox and the host's limits each stand alone | plugin guarantee 11 |
-| **Vet the artifact you run** | supply-chain practice; SLSA | The host runs exactly the approved `dist/` bytes, by hash; our own plugins pass an automatic audit and a signed list | plugin standard §7, §11 |
+| **Vet the artifact you run** | supply-chain practice; SLSA | The host runs exactly the approved release package, by digest, built by a release workflow from one commit and rebuilt from source at the audit; our own plugins pass an automatic audit and a signed list | plugin standard §3a, §7, §11 |
 
 ## 9. Front ends
 

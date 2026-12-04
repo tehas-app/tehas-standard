@@ -34,6 +34,32 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 
 ## v3 (draft)
 
+- Plugins ship as release packages (plugin standard §3a; owner,
+  2026-12-04). A plugin's release workflow builds `dist/` once from the
+  tagged commit, on a hosted build platform, and attaches one gzipped
+  tar, `<name>-<tag>.plugin.tgz`, holding the manifest, `dist/`, the
+  skill files and an index of their sha256 sums. The package digest (the
+  index's sha256) is what the vetted list, an admin's approval and a
+  default entry name; the host fetches the package for a pin and runs it
+  only at that digest. `dist/` is no longer committed, and a tracked
+  `dist/` is refused. The audit rebuilds the whole package from source,
+  not only the WebAssembly modules, and our own plugins must match; our
+  own packages carry SLSA v1.1 Build Level 2 provenance. The coding
+  standard's R14 check, the `plugin` CI job, the vetted list's entry and
+  the "vet the artifact you run" pattern say the same. Why: what a host
+  runs is known to be compiled from the source at one commit by a build
+  anyone can repeat, and built code leaves the repositories' history.
+- Sideloading (plugin standard §3b; owner, 2026-12-04). An admin may
+  upload a third-party plugin's release package where it has no
+  repository the host can reach. The host (the factory, or the industry
+  for its factories) checks it against §3a, §4, §7 and §8 and refuses one
+  that fails; it is pinned by digest, never on the vetted list, never
+  blessed, never an adapter or cycle plugin, off unless the admin turns it
+  on, and marked "not verified" on its approval, in the plugin list and
+  on each view, drawn by the host outside the view's frame. For testing,
+  a host may take the upload over MCP under an admin's sign-in: it only
+  checks by default, and installs only with a setting the admin turns on
+  in the host's own interface, within grants the admin sets there.
 - v3 carries v2.1's repository machinery forward: the `.tehas/` layout
   (pointer, checks, vendored libraries), the pin (`[checks] profiles`
   and `[sha256]`, repository conventions §1.3), and taking a version
