@@ -2,7 +2,8 @@
 
 Status: draft proposal of 2026-12-03. It is not standard text and
 changes nothing. It describes the scheme proposed for tehas-standard
-from v4, from the owner's direction of 2026-12-03. While it is open,
+from v3, from the owner's direction of 2026-12-03 and the call of
+2026-12-04 (§8). While it is open,
 lanes cite it as pending, not as a rule.
 
 ## 1. The problem it solves
@@ -196,8 +197,10 @@ Named so a reviewer sees exactly what moves:
 
 ## 8. The call, made
 
-v3 has no stamp yet. The owner ruled on 2026-12-03: v3 is stamped under
-today's scheme, and the living line begins with v4. The tooling
-therefore binds majors from v4, and was written so that binding a
-further major as living is one constant per tool should that ever be
-ruled.
+v3 has no stamp yet. On 2026-12-03 the owner first ruled that v3 is
+stamped under the old scheme and the living line begins with v4. On
+2026-12-04, before v3 was stamped, the owner revised the call: the
+living line begins with v3, since v3 is expected to take minors, and
+v3's first stamp is `v3.0`. `v2/` and `v2.1/` stay frozen history. The
+tooling binds majors from v3, one constant per tool. The file keeps its
+name, so links to it hold.

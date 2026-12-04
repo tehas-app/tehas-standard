@@ -15,8 +15,8 @@ check libraries); before v2.1 it is `tehas.toml` at the root:
 # .tehas/tehas.toml
 [standard]
 url = "https://github.com/tehas-app/tehas-standard"
-version = "v3"      # a stamp ("v4.1") is frozen; a bare line name
-                    # ("v4", from v4) follows the line's head, the
+version = "v3.0"    # a stamp ("v3.0") is frozen; a bare line name
+                    # ("v3", from v3) follows the line's head, the
                     # latest stamp that passed its round
 ```
 
@@ -65,12 +65,12 @@ changed.
 
 ## Lines: frozen copies, then living directories
 
-`v2/` and `v3/` are frozen history: each version a complete directory,
-never edited once tagged, a minor such as `v3.1/` a full copy. From
-`v4` a major is one directory that lives: `v4/` holds the whole v4
-line, a minor is a change to it plus a stamp, and the stamp is the
-version, a named tag (`v4.1`) and its date tag on one commit. The bare
-`v4` marks the line's head, the latest stamp that passed its round; it
+`v2/` and `v2.1/` are frozen history: each version a complete
+directory, never edited once tagged, the minor `v2.1/` a full copy.
+From `v3` a major is one directory that lives: `v3/` holds the whole
+v3 line, a minor is a change to it plus a stamp, and the stamp is the
+version, a named tag (`v3.1`) and its date tag on one commit. v3's
+first stamp is `v3.0`. The bare `v3` marks the line's head, the latest stamp that passed its round; it
 only ever moves forward, onto clean stamps. Reading the standard is
 reading main; following a line with a pointer pins verified stamps.
 Moving a repository between lines is planned from the diff of two

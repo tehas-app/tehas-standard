@@ -1,22 +1,22 @@
 # Versions
 
 tehas-standard is versioned as a whole, in lines. A version has a
-number, `v2.1`, `v3`, `v4.2`: a major is a line, a minor is a step
+number, `v2.1`, `v3`, `v3.2`: a major is a line, a minor is a step
 within one. One version holds the coding standard of that version and
 the architecture, contract and plugin standards, the patterns they rest
 on and the repository conventions valid with it; the standards are not
 versioned apart.
 
-Two eras sit in the tree, and each is read by its own rule. The lines
-made so far, `v1` to `v3`, are frozen copies: every version is a
-directory of its own and a date tag fixes it. From `v4` a major is one
-living directory and a minor is a change to it plus a stamp
-([proposals/v4-living-line.md](proposals/v4-living-line.md), whose §8
-the owner ruled on 2026-12-03: v3 stamps under the old scheme, and the
-living line begins with `v4`).
-A stamp is a pair of tags on one commit: the date tag, `2026-12-03`,
+Two eras sit in the tree, and each is read by its own rule. The
+versions made before v3, `v1`, `v2` and `v2.1`, are frozen copies:
+every version is a directory of its own and a date tag fixes it. From
+`v3` a major is one living directory and a minor is a change to it
+plus a stamp ([proposals/v4-living-line.md](proposals/v4-living-line.md);
+its §8 records the owner's call of 2026-12-04: the living line begins
+with `v3`, and v3's first stamp is `v3.0`).
+A stamp is a pair of tags on one commit: the date tag, `2026-12-04`,
 with `.2` and up for a further stamp the same day, and the named tag,
-`v4.1`. The date tag tells the when; the name gives the where.
+`v3.1`. The date tag tells the when; the name gives the where.
 
 The numbers are not semantic versions. (A part's own releases are: its
 external API follows Semantic Versioning, and it records its surface for
@@ -59,60 +59,74 @@ directory of its own. Repositories move up to it; none moves back to
 
 Two regimes live in this repository, and history keeps its own.
 
-**Frozen lines (`v1` to `v3`).** Each version is one directory:
-`v2/`, `v2.1/`, `v3/`, and for a minor `v3.1/`. It holds every standard
-of that version, complete: `v3/coding.md`, `v3/architecture.md`,
-`v3/contracts.md`, `v3/plugins.md`, `v3/repository.md`,
-`v3/patterns.md`, `v3/architecture-script.md`. A directory is never
+**Frozen history (`v1`, `v2`, `v2.1`).** Each version is one
+directory: `v2/` and, for its minor, `v2.1/`. It holds every standard
+of that version, complete: `v2.1/coding.md`, `v2.1/architecture.md`,
+`v2.1/contracts.md`, `v2.1/patterns.md` and its check library. A
+directory is never
 edited once its version is tagged. A correction is a new version in a
 new directory, copied whole; git history is not how a version is
 found. `v2/` and `v2.1/` are frozen history and the living rule does
 not reach back to them.
 
-**Living lines (from `v4`).** A major is one directory that lives on
-main: `v4/` holds the v4 line, `v4.0`, `v4.1`, `v4.2` and up. The
+**Living lines (from `v3`).** A major is one directory that lives on
+main: `v3/` holds the v3 line, `v3.0`, `v3.1`, `v3.2` and up. It holds
+every standard of the line, complete: `v3/coding.md`,
+`v3/architecture.md`, `v3/contracts.md`, `v3/plugins.md`,
+`v3/repository.md`, `v3/patterns.md`, `v3/architecture-script.md`. The
 directory is the standard's current text and technically always valid;
 editing it is how the next version is written. A minor is a change to
 the line's directory plus a stamp, and the change lands through a pull
 request like anything else, so the review shows the change, not a
-copy. A major is clearly separate: `v5/` is made once, complete,
+copy. A major is clearly separate: `v4/` is made once, complete,
 planned from the diff of the line before, and then lives its own way.
 
-- **A stamp is the version.** The named tag `v4.1` and the date tag on
-  one commit are the whole frozen statement of `v4.1`: the `v4/`
+- **A stamp is the version.** The named tag `v3.1` and the date tag on
+  one commit are the whole frozen statement of `v3.1`: the `v3/`
   directory of that tree. A stamp never moves; a correction is the
   next minor. The first stamp of a line is `vN.0`.
 - **The head is the line's current word.** The bare `vN` names no
   version: it is the line's head, a tag that only fast-forwards from
   one stamp to the next stamp whose round was clean. An unverified
-  stamp advances nothing a follower is held to.
+  stamp advances nothing a follower is held to, and it stays
+  unverified: its note never changes, so the head first appears at a
+  later stamp whose round is clean.
 - **Reading and following are two acts.** Reading the standard is
   reading main. Following a line with a pointer pins verified stamps:
-  `version = "v4"` means the head's stamp, and every run records which
-  stamp a line resolved to; `version = "v4.1"` is frozen. A follower's
+  `version = "v3"` means the head's stamp, and every run records which
+  stamp a line resolved to (`stamp = "v3.1"` beside it);
+  `version = "v3.1"` is frozen. A follower's
   vendored files MUST hash to the line's head, or its architecture
   test fails naming `dot_tehas.py sync`.
 - **`coding.md` is the line's root.** It names the other files valid
   with the line, so a pointer leads through the stamp's tree to
-  `v4/coding.md` and that file to everything else.
+  `v3/coding.md` and that file to everything else.
 - **Moving between lines is a diff of two directories.** A repository
   moving from `v3` to `v4` reads `diff -r v3 v4`, and each file's
   "Changes from" section, and plans its refactoring from that. Within
-  a line the plan is the diff between stamps, `git diff v4.1 v4.2 --
-  v4/`. Both stay readable for as long as any repository is at the
+  a line the plan is the diff between stamps, `git diff v3.1 v3.2 --
+  v3/`. Both stay readable for as long as any repository is at the
   older one.
+
+**The v3 line's first steps.** v3's first stamp is `v3.0`, a pair: a
+date tag and the named tag `v3.0` on one commit. The head `v3` exists
+only after a clean round. Until a released reference declares v3 and
+passes, there is no head to follow: a part that takes v3 pins the stamp,
+`version = "v3.0"`, and raises it on purpose. A stamp stamped unverified
+stays so, so the head first appears at a later stamp whose round is
+clean, and from then a part may write `version = "v3"` and follow it.
 
 [CHANGELOG.md](CHANGELOG.md) says what each tag changed.
 
 ## Tags
 
 A stamp is a pair of tags on one commit, both annotated, both with the
-version in their subject ("tehas-standard v4.1") and the version's
+version in their subject ("tehas-standard v3.1") and the version's
 CHANGELOG.md entry in the body. The first is the date tag, in UTC: the
-version stamped on 2026-12-03 is tagged `2026-12-03`, and when two
+version stamped on 2026-12-04 is tagged `2026-12-04`, and when two
 versions are stamped the same day the second takes `.2` and the third
 `.3`; it tells the when. The second, for a living line, is the named
-tag, `v4.1`; it gives the where, and resolution reads it, not the
+tag, `v3.1`; it gives the where, and resolution reads it, not the
 dates. Frozen lines carry the date tag alone, as they always have; the
 named tag comes in with the living line.
 
@@ -191,8 +205,8 @@ conventions.
   minor or patch, and is expected to: a minor of the standard is a small
   pull request, a major is planned from the diff of two directories. The
   part's release notes say when it moved.
-- **Two pointer shapes.** `version = "v4.1"` names a stamp and is
-  frozen. `version = "v4"` names a line and follows its head, the
+- **Two pointer shapes.** `version = "v3.1"` names a stamp and is
+  frozen. `version = "v3"` names a line and follows its head, the
   latest stamp that passed its round; every run records the stamp the
   line resolved to, so a conformance claim always names a stamp.
   Nothing rolls across a major: a line pointer names its line, and
@@ -225,7 +239,7 @@ conventions.
 | `v1` | the code as it was, no definition | none | none | none | none | the default for a repository with no pointer |
 | `v2` | [v2/coding.md](v2/coding.md): R1 to R10, the architecture test, review and grading | [v2/architecture.md](v2/architecture.md): A1 to A6 | none: plugins are off in every release that follows v2 | [v2/contracts.md](v2/contracts.md): C1 to C9 | [v2/patterns.md](v2/patterns.md) | tag `2026-11-26`; conformant: the three references hold (round `2026-12-03`) |
 | `v2.1` | [v2.1/coding.md](v2.1/coding.md): v2's rules; the `.tehas/` layout, the check libraries ([v2.1/checks/](v2.1/checks/rust.toml)) and their pin | [v2.1/architecture.md](v2.1/architecture.md): A1 to A6 | none | [v2.1/contracts.md](v2.1/contracts.md): C1 to C9 | [v2.1/patterns.md](v2.1/patterns.md) | tag `2026-11-30`; adds no rule or required check, so a part at v2 keeps every count; stamped, not verified: no released reference declares it yet |
-| `v3` | [v3/coding.md](v3/coding.md): v2's rules and v2.1's, plus R11 to R15; the `.tehas/` layout, the check libraries ([v3/checks/](v3/checks/rust.toml)) and their pin | [v3/architecture.md](v3/architecture.md): A1 to A7 | [v3/plugins.md](v3/plugins.md): manifest `"plugin": 2` | [v3/contracts.md](v3/contracts.md): C1 to C9 and the catalogue | [v3/patterns.md](v3/patterns.md): v2's plus plugins and front ends | draft |
+| `v3` (the line; stamps `v3.0` and up) | [v3/coding.md](v3/coding.md): v2's rules and v2.1's, plus R11 to R15; the `.tehas/` layout, the check libraries ([v3/checks/](v3/checks/rust.toml)) and their pin | [v3/architecture.md](v3/architecture.md): A1 to A7 | [v3/plugins.md](v3/plugins.md): manifest `"plugin": 2` | [v3/contracts.md](v3/contracts.md): C1 to C9 and the catalogue | [v3/patterns.md](v3/patterns.md): v2's plus plugins and front ends | draft |
 
 **Which host meets which version.** A plugin host names the tehas-standard
 version whose plugin standard it meets, and the manifest number that goes
