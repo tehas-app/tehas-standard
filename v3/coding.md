@@ -319,9 +319,10 @@ host itself never builds.
 
 ### R15. The prototype is the oracle
 
-MUST, for a repository that serves pages (under architecture rule A7, the
-industry). SHOULD, for a plugin with a view; MUST for a plugin of ours.
-The interface is designed in a prototype first, and the prototype stays
+SHOULD, for interface work: a repository that serves pages (under
+architecture rule A7, the industry) and a plugin with a view. A
+repository MAY develop its interface without the oracle; where it keeps
+one, the rest of this rule holds. The interface is designed in a prototype first, and the prototype stays
 binding:
 
 - **One prototype.** `prototype/index.html`: one file with sample data,
@@ -347,7 +348,7 @@ decides, round after round, without the deep checks between rounds.
 3: build the settled design into the code with every check, its
 scenarios in the oracle, before the pull request opens.
 
-*Checked:* an `oracle` CI job that runs the scenarios on the prototype and
+*Checked:* where a repository keeps the oracle, an `oracle` CI job that runs the scenarios on the prototype and
 on the built pages, and fails on a difference or a scenario that is not
 run on both without its reason; in review ([v3/repository.md](repository.md)
 §5). A pull request that changes a page's files and nothing under
@@ -361,10 +362,10 @@ example.
 | Place | What it holds |
 | --- | --- |
 | The repository's architecture test | R1 to R14's mechanical checks (R15 is checked by its CI job and review), from `.tehas/architecture.toml` merged with the vendored check libraries by id ([v3/repository.md](repository.md) §1.3), by the canonical `scripts/architecture.py` |
-| The repository's CI | the `architecture`, `types` and, for plugins, `plugin` jobs; for pages and plugin views, `oracle` (R15) |
+| The repository's CI | the `architecture`, `types` and, for plugins, `plugin` jobs; for pages and plugin views that keep the oracle, `oracle` (R15) |
 | The host, at vetting | the plugin standard's `dist/` rules (§7 there): it refuses unsafe code, never code for its style |
 | The vetted list | a plugin of ours is listed `vetted` only at `v3` with its architecture test green at the vetted commit |
-| The starter | `tehas plugin new`, which scaffolds and checks `src/` and `dist/`, from a template repository at `v3`: `.tehas/tehas.toml` with the pin, `.tehas/architecture.toml`, the vendored library it uses, the script at its stamp's hash, one view island on the kit, a pure model with a test, a `prototype/` with its oracle and one scenario, the `types` and `plugin` jobs, `src/`, and the release workflow that builds, packs and attests the release package (plugin standard §3a) |
+| The starter | `tehas plugin new`, which scaffolds and checks `src/` and `dist/`, from a template repository at `v3`: `.tehas/tehas.toml` with the pin, `.tehas/architecture.toml`, the vendored library it uses, the script at its stamp's hash, one view island on the kit, a pure model with a test, a `prototype/` with its oracle and one scenario (R15, recommended), the `types` and `plugin` jobs, `src/`, and the release workflow that builds, packs and attests the release package (plugin standard §3a) |
 | Review | the review questions of [v3/repository.md](repository.md) §5, R11 to R15 included |
 
 ## 6. Isolation is the frame, not the component
