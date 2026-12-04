@@ -59,6 +59,9 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   told. An `enum` put on a field that had none is a narrowing, not a list
   of added values. Before this, narrowing a string to a pattern read as
   "No API changes". Under C3 either is a contract change.
+  Each branch of a `oneOf`, `anyOf` or `allOf` now has a path of its
+  own (`oneOf[0].source`), so a change in one branch is no longer hidden
+  by the branch after it.
 
 ## v3.1
 

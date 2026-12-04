@@ -214,9 +214,11 @@ def flatten(doc: object, path: str = "", required: bool = False,
             out: dict[str, dict] | None = None) -> dict[str, dict]:
     """Each property of a JSON Schema by its path: `a.b`, `a[]` for items.
 
-    The root is `.`. Composition (`allOf`, `anyOf`, `oneOf`) and `$defs`
-    are walked under the same path; a `$ref` is kept as written, not
-    followed, so a change in the referenced file shows there.
+    The root is `.`. Each branch of a composition has a path of its own,
+    `oneOf[1].source`, so a change in one branch is never hidden by
+    another; `$defs` entries are walked as `$defs.<name>`. A `$ref` is
+    kept as written, not followed, so a change in the referenced file
+    shows there. Reordering a composition's branches reads as changes.
     """
     out = {} if out is None else out
     if not isinstance(doc, dict):
@@ -239,8 +241,8 @@ def flatten(doc: object, path: str = "", required: bool = False,
     if isinstance(items, dict):
         flatten(items, f"{path}[]" if path else "[]", False, out)
     for key in ("allOf", "anyOf", "oneOf"):
-        for sub in doc.get(key, []) if isinstance(doc.get(key), list) else []:
-            flatten(sub, path, False, out)
+        for i, sub in enumerate(doc.get(key, []) if isinstance(doc.get(key), list) else []):
+            flatten(sub, f"{path}.{key}[{i}]" if path else f"{key}[{i}]", False, out)
     defs = doc.get("$defs")
     if isinstance(defs, dict):
         for name, sub in defs.items():

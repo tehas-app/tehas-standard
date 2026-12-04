@@ -272,6 +272,29 @@ class Schemas(Base):
         [c] = self.changes("--kind", "minor")
         self.assertIn("only additions", c.get("marked", ""))
 
+    def test_an_enum_value_removed_at_any_depth(self):
+        # bodyshop's log line: "settings" left an enum in one branch of a
+        # oneOf, inside $defs; the branch after it must not hide it
+        def line(values):
+            return {"$defs": {"line": {"oneOf": [
+                {"properties": {"source": {"enum": values}}},
+                {"properties": {"source": {"const": "host"}}}]}},
+                "items": {"anyOf": [{"properties": {"source": {"enum": values}}}, {"type": "null"}]},
+                "allOf": [{"properties": {"source": {"enum": values}}}, {"properties": {"source": {"type": "string"}}}]}
+        def change(f):
+            f["log.schema.json"] = line(["agent", "core"])
+        files = base_files()
+        files["log.schema.json"] = line(["agent", "core", "settings"])
+        self.tmp.cleanup()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Repo(pathlib.Path(self.tmp.name))
+        self.repo.commit(files, "v1.0.0")
+        self.head(change)
+        self.assertEqual({(c["what"], c["name"], c["detail"]) for c in self.changes()}, {
+            ("removed", "$defs.line.oneOf[0].source", 'enum value "settings"'),
+            ("removed", "[].anyOf[0].source", 'enum value "settings"'),
+            ("removed", "allOf[0].source", 'enum value "settings"')})
+
     def test_required(self):
         def change(d):
             d["required"] = ["api", "note"]
@@ -291,7 +314,8 @@ class Schemas(Base):
 
     def test_composition_walked(self):
         self.edit(lambda d: d.update({"allOf": [{"properties": {"extra": {"type": "integer"}}}]}))
-        self.assertEqual(self.names(), {("status.schema.json", "added", "extra")})
+        self.assertEqual(self.names(), {("status.schema.json", "added", "allOf[0]"),
+                                        ("status.schema.json", "added", "allOf[0].extra")})
 
     def test_schema_file_added_and_removed(self):
         def change(f):
