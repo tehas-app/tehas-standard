@@ -32,7 +32,13 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   script's built-in standards, and `git-argv` as one definition, under the
   upgrade rule (tehas-app/tehas-standard#45).
 
-## v3.1 (draft)
+## v3.1
+
+Named 2026-12-04 at 17a52e0, not verified: no released reference
+declares v3 yet. A repository that follows it writes
+`version = "v3.1"` and links
+`https://github.com/tehas-app/tehas-standard/tree/v3.1/v3` from its
+`AGENTS.md`.
 
 A fix to the tools, for the move from the v3 draft to the line. No rule
 changes.
