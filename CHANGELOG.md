@@ -32,6 +32,21 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   script's built-in standards, and `git-argv` as one definition, under the
   upgrade rule (tehas-app/tehas-standard#45).
 
+## v3.1 (draft)
+
+A fix to the tools, for the move from the v3 draft to the line. No rule
+changes.
+
+- The architecture script reads a `--base` in the form it was written
+  in. A base that still writes the v3 draft's bare `version = "v3"`, with
+  no `stamp`, is read as that draft and lends its libraries, so the pull
+  request that moves a repository to the line passes `--base`. Before
+  this, the base's library-defined checks could not be read and the run
+  stopped (issue 77). At the head the bare form is still refused.
+- `tools/dot_tehas.py` keeps the punctuation after AGENTS.md's standard
+  link when it rewrites it: a comma, a full stop or a closing
+  parenthesis after `tree/<stamp>/v3` stays (issue 77).
+
 ## v3.0
 
 Named 2026-12-04 at 512ddae, not verified: no released reference
