@@ -84,7 +84,11 @@ skips every check when the value found is not `ENFORCED`. A repository at
    named.
 9. **Refuses a downgrade.** With `--base`, a `[standard] version` lower than the base's fails, naming both. Removing the file counts as writing `v1`. A base whose
    pointer is there but cannot be read needs a head at least as high as
-   any version that broken text spells out, and at least `v2`.
+   any version that broken text spells out, and at least `v2`. A base
+   is read in the form it was written in: a bare `version = "v3"` with
+   no `stamp`, the v3 draft's form from before the line had stamps, is
+   read as that draft, below every stamp of the line, and lends its
+   libraries like any other base. At the head that form is refused.
 10. **Keeps v2's rules for the test itself:** ratchets that fail above and
    below their `max`; with `--base`, a raised `max`, a removed check or a
    changed scope needs a new `why`.
@@ -106,6 +110,8 @@ skips every check when the value found is not `ENFORCED`. A repository at
   `src/` (a driver) is counted;
 - with `--base` at `v3`, writing `v2` fails, and so does deleting the
   file;
+- a base at the draft's bare `v3`, with library-defined checks, and a
+  head at `v3.0`: `--base` passes with the base's checks read;
 - `v2` in the old name `.tehas/coding-standard` is refused and asks for
   the rename; `v1` there passes; keeping both fails;
 - a file whose hash is not the tag's fails.

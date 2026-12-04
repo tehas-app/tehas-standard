@@ -393,7 +393,9 @@ def agents(text, version, tag, directory):
     for a line it is the stamp the pointer resolved to and the line's
     directory, so a link never names a ref that does not exist."""
     text = re.sub(r"tehas-standard v[0-9]+(\.[0-9]+)?", f"tehas-standard {version}", text, count=1)
-    return re.sub(r"(tehas-standard/tree/)[^/\s]+/[^/\s]+", rf"\g<1>{tag}/{directory}", text, count=1)
+    # the directory is a version's name, so punctuation after the link
+    # (a comma, a full stop, a closing parenthesis) stays (issue 77)
+    return re.sub(r"(tehas-standard/tree/)[^/\s]+/v[0-9]+(?:\.[0-9]+)?", rf"\g<1>{tag}/{directory}", text, count=1)
 
 
 def tracked(root):

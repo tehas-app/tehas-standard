@@ -1391,7 +1391,7 @@ def read_pointer(tree, history):
     found, doc = [], None
     if text is not None:
         doc = parse_toml(text, tree.where(name))
-        found.append(standard_in_doc(doc, tree.where(name)))
+        found.append(standard_in_doc(doc, tree.where(name), history))
     if old_text is not None:
         old = standard_in_line(old_text, tree.where(OLD_STANDARD_FILE))
         if not history and old != "v1":
@@ -1702,7 +1702,7 @@ def major(version):
     return version.split(".")[0]
 
 
-def standard_in_doc(doc, name):
+def standard_in_doc(doc, name, history=False):
     table = doc.get("standard")
     if table is None:
         # Fail closed: a file that exists names its standard. A near miss
@@ -1736,7 +1736,10 @@ def standard_in_doc(doc, name):
         if not m or f"v{m.group(1)}" != version:
             raise Unreadable(f"{name}: stamp {stamp!r} is not a stamp of {version}; write \"{version}.M\", "
                              f"the stamp the line resolved to (dot_tehas.py sync writes it)")
-    elif "." not in version and int(version[1:]) >= LIVING_MAJOR:
+    elif "." not in version and int(version[1:]) >= LIVING_MAJOR and not history:
+        # A base may hold the form from before the line had stamps: the v3
+        # draft's bare `version = "v3"`. It is read as that draft, below
+        # every stamp of the line; a head must record its stamp.
         raise Unreadable(f"{name}: {version} follows a living line and records no stamp; run dot_tehas.py sync, "
                          f"which writes the stamp the line resolved to")
     return version

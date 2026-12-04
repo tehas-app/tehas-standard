@@ -732,5 +732,22 @@ class LivingLine(unittest.TestCase):
         self.assertIn("v2.1: a frozen stamp", out)
 
 
+
+class AgentsLink(unittest.TestCase):
+    """The link rewrite keeps the punctuation after the link (issue 77)."""
+
+    def test_punctuation_after_the_link_stays(self):
+        base = "https://github.com/tehas-app/tehas-standard/tree/main/v3"
+        for after in (", a draft, read at main", ". Read it first.", ") for the rules", "; then", ""):
+            with self.subTest(after=after):
+                text = f"This repository follows tehas-standard v3 ({base}{after}\n"
+                got = dot_tehas.agents(text, "v3.0", "v3.0", "v3")
+                self.assertIn(f"tehas-standard/tree/v3.0/v3{after}\n", got)
+
+    def test_a_minor_directory_is_replaced_whole(self):
+        text = "see https://github.com/tehas-app/tehas-standard/tree/2026-11-30/v2.1, then\n"
+        got = dot_tehas.agents(text, "v3.0", "v3.0", "v3")
+        self.assertIn("tree/v3.0/v3, then", got)
+
 if __name__ == "__main__":
     unittest.main()

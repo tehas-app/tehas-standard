@@ -2083,6 +2083,33 @@ class BaseLibraries(unittest.TestCase):
         self.assertEqual(code, 2, out)
         self.assertNotIn("| `routes`", out)
 
+    def test_a_base_at_the_v3_draft_lends_its_library_to_a_head_at_v3_0(self):
+        # tehas-standard#77: the base still writes the draft's bare
+        # `version = "v3"`, from before the line had stamps; the head takes
+        # v3.0. The base is read in its own form and lends its library.
+        lib = LIBRARY.format(pattern="/api/")
+        sums = {".tehas/checks/rust.toml": sha(lib)}
+        r = split_repo(extra=RS_ESCAPE)
+        r.write("AGENTS.md", agents("v3"))
+        draft = pinned_pointer("v2.1", sums).replace('version = "v2.1"', 'version = "v3"')
+        r.write(".tehas/tehas.toml", draft)
+        r.commit()
+        r.write(".tehas/tehas.toml", pinned_pointer("v3.0", sums))
+        r.write("AGENTS.md", agents("v3.0"))
+        code, out = r.run("--base", "main")
+        self.assertEqual(code, 0, out)
+        self.assertIn("| `routes` | R1 | 1 | 1 | 1 | holds |", out)
+
+    def test_a_head_at_the_bare_draft_form_is_still_refused(self):
+        lib = LIBRARY.format(pattern="/api/")
+        r = split_repo(extra=RS_ESCAPE)
+        r.write("AGENTS.md", agents("v3"))
+        r.write(".tehas/tehas.toml", pinned_pointer("v2.1", {".tehas/checks/rust.toml": sha(lib)})
+                .replace('version = "v2.1"', 'version = "v3"'))
+        code, out = r.run()
+        self.assertEqual(code, 2, out)
+        self.assertIn("records no stamp", out)
+
     def test_config_given_by_name_keeps_the_refusal_and_finds_the_base(self):
         r = base_repo()
         r.commit()
