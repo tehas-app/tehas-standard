@@ -16,14 +16,15 @@ major from `v3`. Read README.md and VERSIONS.md first.
   like anything else, and the stamp makes it a version. main's line
   is the standard's current text and technically always valid; the
   stamps are what the references check and what followers pin.
-- **Tags: the date and the name.** A stamp carries the date tag,
-  `2026-12-04` (`.2` and up for a further stamp the same day), and a
-  living line's stamp also carries the named tag, `v3.1`, on the same
-  commit. Both are annotated, the subject names the version it freezes
-  ("tehas-standard v3.1"), and the body carries that version's
-  changelog notes. A stamp never moves. The line's head (`vN`) is the
-  only moving tag, and `scripts/tag.py` fast-forwards it onto a clean
-  round alone.
+- **Tags: the name and the date.** In a living line the stamp is the
+  named tag, `v3.1`, made even when the round fails, its note then
+  saying NOT VERIFIED. The date tag, `2026-12-04` (`.2` and up the same
+  day), is made only by a clean round, on the stamp's commit, so it
+  always means verified on that date. Both are annotated, the subject
+  names the version ("tehas-standard v3.1"), and the body carries that
+  version's changelog notes. A stamp never moves. The line's head
+  (`vN`) is the only moving tag; it sits at the latest stamp with a
+  date tag. Frozen history keeps its date tags as they are.
 - **Each version directory is complete.** `coding.md` is its root and names
   the other files valid with it.
 - **Rules use BCP 14 key words** (MUST, SHOULD, MAY) in capitals. Each rule
@@ -38,14 +39,13 @@ major from `v3`. Read README.md and VERSIONS.md first.
   footers. Every change lands through a pull request.
 - **Check before you push:** `python3 -I scripts/check.py` and
   `python3 -I -m unittest discover -s tools -p '*_test.py'`.
-- **Tag through `scripts/tag.py`**, never `git tag`: it stamps the
-  annotated date tag (and, for a living line, the named tag on the
-  same commit), carries the changelog entry in the note, records the
-  round's verdict there and in VERSIONS.md, and fast-forwards the
-  line's head when the round was clean. The stamp is hard and
-  unconditional; conformant is a label the references (the factory,
-  the industry, the obeya) grant in a clean round, never by the stamp
-  alone, and only a clean round moves a head.
+- **Tag through `scripts/tag.py`**, never `git tag`: it makes the
+  named tag, carries the changelog entry in the note and records the
+  round's verdict there. When the round is clean, the first time or on
+  a later run for the same stamp, it adds the date tag and moves the
+  line's head. The named tag is unconditional; conformant is a label
+  the references (the factory, the industry, the obeya) grant in a
+  clean round, shown by the date tag, never by the stamp alone.
 - **Minors add, majors remove:** a minor adds rules or refines wording
   and never takes anything out; a removal or a breaking change opens a
   new major (v4), which need not resemble v3.

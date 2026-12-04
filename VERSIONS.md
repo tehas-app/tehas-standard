@@ -14,9 +14,11 @@ every version is a directory of its own and a date tag fixes it. From
 plus a stamp ([proposals/v4-living-line.md](proposals/v4-living-line.md);
 its §8 records the owner's call of 2026-12-04: the living line begins
 with `v3`, and v3's first stamp is `v3.0`).
-A stamp is a pair of tags on one commit: the date tag, `2026-12-04`,
-with `.2` and up for a further stamp the same day, and the named tag,
-`v3.1`. The date tag tells the when; the name gives the where.
+In a living line a stamp is the named tag, `v3.1`: the version, a
+frozen snapshot, which may stand unverified. Verification adds the
+date tag, `2026-12-04` (`.2` and up for a further one the same day), on
+the stamp's commit, and only a clean round makes one: a date tag on a
+living line always means "verified on that date".
 
 The numbers are not semantic versions. (A part's own releases are: its
 external API follows Semantic Versioning, and it records its surface for
@@ -81,16 +83,18 @@ request like anything else, so the review shows the change, not a
 copy. A major is clearly separate: `v4/` is made once, complete,
 planned from the diff of the line before, and then lives its own way.
 
-- **A stamp is the version.** The named tag `v3.1` and the date tag on
-  one commit are the whole frozen statement of `v3.1`: the `v3/`
-  directory of that tree. A stamp never moves; a correction is the
-  next minor. The first stamp of a line is `vN.0`.
+- **A stamp is the version.** The named tag `v3.1` is the whole frozen
+  statement of `v3.1`: the `v3/` directory of that tree. It MAY exist
+  unverified, so implementations can release at it. A stamp never
+  moves; a correction is the next minor. The first stamp of a line is
+  `vN.0`.
+- **The date tag is the verification.** A clean round adds the date
+  tag on the stamp's commit, the same round or a later one. A failing
+  round makes no date tag and moves nothing.
 - **The head is the line's current word.** The bare `vN` names no
-  version: it is the line's head, a tag that only fast-forwards from
-  one stamp to the next stamp whose round was clean. An unverified
-  stamp advances nothing a follower is held to, and it stays
-  unverified: its note never changes, so the head first appears at a
-  later stamp whose round is clean.
+  version: it is the line's head, at the latest stamp that has a date
+  tag. It only moves forward, and only when a clean round adds a date
+  tag.
 - **Reading and following are two acts.** Reading the standard is
   reading main. Following a line with a pointer pins verified stamps:
   `version = "v3"` means the head's stamp, and every run records which
@@ -108,41 +112,45 @@ planned from the diff of the line before, and then lives its own way.
   v3/`. Both stay readable for as long as any repository is at the
   older one.
 
-**The v3 line's first steps.** v3's first stamp is `v3.0`, a pair: a
-date tag and the named tag `v3.0` on one commit. The head `v3` exists
-only after a clean round. Until a released reference declares v3 and
-passes, there is no head to follow: a part that takes v3 pins the stamp,
-`version = "v3.0"`, and raises it on purpose. A stamp stamped unverified
-stays so, so the head first appears at a later stamp whose round is
-clean, and from then a part may write `version = "v3"` and follow it.
+**The v3 line's first steps.** v3's first stamp is the named tag
+`v3.0`, made unverified: no reference declares v3 yet. The references
+then release at `version = "v3.0"`. A clean round on `v3.0`
+(`scripts/tag.py v3.0` again) adds its date tag and makes the head `v3`
+there. Until then there is no head to follow: a part that takes v3
+pins `version = "v3.0"`, and from the head on it may write
+`version = "v3"` and follow it.
 
 [CHANGELOG.md](CHANGELOG.md) says what each tag changed.
 
 ## Tags
 
-A stamp is a pair of tags on one commit, both annotated, both with the
-version in their subject ("tehas-standard v3.1") and the version's
-CHANGELOG.md entry in the body. The first is the date tag, in UTC: the
-version stamped on 2026-12-04 is tagged `2026-12-04`, and when two
-versions are stamped the same day the second takes `.2` and the third
-`.3`; it tells the when. The second, for a living line, is the named
-tag, `v3.1`; it gives the where, and resolution reads it, not the
-dates. Frozen lines carry the date tag alone, as they always have; the
-named tag comes in with the living line.
+Every version tag is annotated, names the version in its subject
+("tehas-standard v3.1") and carries the version's CHANGELOG.md entry in
+its body.
+
+- **Living lines (from v3).** The named tag, `v3.1`, is the stamp: it
+  gives the where, and resolution reads it. It is made whatever the
+  round says, and its note carries the verdict, `NOT VERIFIED` when the
+  round failed. The date tag, in UTC (`2026-12-04`, then `.2`, `.3` for
+  further ones the same day), is made only by a clean round, on the
+  stamp's commit; it tells when the version was verified. A later
+  clean round on an existing stamp adds its date tag then.
+- **Frozen history (v1, v2, v2.1).** The date tag alone is the stamp,
+  made as it was: `2026-11-26` and `2026-11-30` stay as they are.
 
 `scripts/tag.py` composes the note from the entry it already requires
-before stamping, and when the round was clean it fast-forwards the
-line's head onto the new stamp. A stamp never moves; the head is the
-only moving tag, and only forward, only onto a clean stamp. Tag the
-commit whose tree holds the complete version directory (frozen) or the
-complete line directory (living).
+before stamping. When the round is clean it adds the date tag and
+fast-forwards the line's head onto the stamp. A stamp never moves; the
+head is the only moving tag, and only forward. Tag the commit whose
+tree holds the complete version directory (frozen) or the complete line
+directory (living).
 
 `scripts/check.py` keeps the two guarantees apart. For frozen history
 it reads each date tag, finds the version directories in its tree and
 refuses any change to them since. For a living line the stamps are the
-fixed things and main is not: a stamp's pair stays whole and on one
-commit, the head sits at the line's latest stamp whose round was
-clean, and the line's directory on main is complete and always valid;
+fixed things and main is not: each date tag shares its commit with a
+named stamp, the head sits at the line's latest stamp that has a date
+tag, and the line's directory on main is complete and always valid;
 nothing ties main to a stamp.
 
 The standard is universal: nothing in it belongs to one program. Which
@@ -167,13 +175,16 @@ the one for `v3`, not `v13.3.7`.
 For a living line the reference is per line: the latest release that
 declares the line or any of its stamps (`v3`, `v3.0`, `v3.1`) is the
 reference for every stamp of it, and a stamp's round runs it by the
-script of the commit being stamped.
+script of the commit being named, or of the named tag when it
+exists already.
 
-The stamp and the label are two facts, not one. A date tag is a hard
-timestamped snapshot of the standard, made whatever the references say:
-anyone may follow a stamped version at their own risk, and know that
-without a clean round there is no reference to rely on. Conformant is a
-label a version earns from the round, never from the stamp.
+The stamp and the label are two facts, not one. In a living line the
+named tag is a hard snapshot of the standard, made whatever the
+references say: anyone may follow it at their own risk, and know that
+without a date tag there is no reference to rely on. The date tag is
+the label: conformant, earned from a clean round, never from the stamp.
+In frozen history the date tag was made whatever the references said,
+and the row says the verdict.
 
 The stamping round checks this repository first: a clean tree, the
 version's row here, its entry in the changelog, `scripts/check.py` and
@@ -181,11 +192,11 @@ the tools' tests. Then it runs the round - each `--repo`'s reference for
 the version, its release tree taken into a temporary worktree and run by
 that version's canonical architecture script (at HEAD while the version
 is a draft) - and the verdict joins the tag's note after the changelog
-entry, so the stamp itself says whether it was stamped verified or
-stamped unverified. The stamp stands either way; `--dry-run` reads and
-reports without stamping. The standing verdict lives in the Status
-column of the version's row above: `stamped, not verified` until a
-clean round names it.
+entry, so the stamp itself says whether it was verified. The named
+tag stands either way; a clean round adds the date tag and moves the
+head, a failing one makes no date tag and moves nothing. `--dry-run`
+reads and reports without stamping. The Status column of the version's
+row above says the standing verdict.
 
 An implementation whose reference does not hold is not conformant and can
 never be labelled conformant; the standard is not loosened for it: the

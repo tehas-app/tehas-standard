@@ -69,9 +69,10 @@ changed.
 directory, never edited once tagged, the minor `v2.1/` a full copy.
 From `v3` a major is one directory that lives: `v3/` holds the whole
 v3 line, a minor is a change to it plus a stamp, and the stamp is the
-version, a named tag (`v3.1`) and its date tag on one commit. v3's
-first stamp is `v3.0`. The bare `v3` marks the line's head, the latest stamp that passed its round; it
-only ever moves forward, onto clean stamps. Reading the standard is
+version, a named tag (`v3.1`). A clean round adds its date tag, so a
+date tag means verified on that date. v3's first stamp is `v3.0`. The
+bare `v3` marks the line's head, the latest stamp with a date tag; it
+only ever moves forward. Reading the standard is
 reading main; following a line with a pointer pins verified stamps.
 Moving a repository between lines is planned from the diff of two
 directories, within a line from the diff of two stamps.
@@ -95,9 +96,10 @@ scripts/check.py    the repository's own check: links, frozen directories
                     the architecture script's hash
 scripts/tag.py      the rounds and the stamp: verify runs each reference
                     (the latest stable release declaring the version)
-                    under the canonical script; <version> stamps the
-                    annotated date tag unconditionally, the note telling
-                    whether the round was clean when it was stamped
+                    under the canonical script; <version> makes the
+                    named tag, its note telling whether the round was
+                    clean, and a clean round adds the date tag and
+                    moves the head (frozen history: the date tag alone)
 tools/              tools a part runs: api_changes.py, the API delta between two commits;
                     architecture.py, the architecture script; dot_tehas.py, which
                     moves a repository to .tehas/ and takes a version (tools/README.md)
