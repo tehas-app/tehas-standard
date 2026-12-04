@@ -196,7 +196,9 @@ entry, so the stamp itself says whether it was verified. The named
 tag stands either way; a clean round adds the date tag and moves the
 head, a failing one makes no date tag and moves nothing. `--dry-run`
 reads and reports without stamping. The Status column of the version's
-row above says the standing verdict.
+row above says the standing verdict. A tag freezes the commit before
+the one that records it, so inside a tag's own tree its row still reads
+"(draft)"; the row on main and the tag's note say what the tag is.
 
 An implementation whose reference does not hold is not conformant and can
 never be labelled conformant; the standard is not loosened for it: the
