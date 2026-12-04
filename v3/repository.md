@@ -243,7 +243,7 @@ network:
 | --- | --- |
 | `architecture` | `scripts/architecture.py` with `--base` on a pull request |
 | `types` | the pinned checker for each language present (coding standard R12) |
-| `plugin` | for a plugin: builds `dist/`, fails on a difference from the committed `dist/`, runs the host's `dist/` checks and the tests in the engine |
+| `plugin` | for a plugin: builds `dist/` fresh, fails on a tracked `dist/`, runs the host's `dist/` checks and the tests in the engine, and packs the release package and checks its index ([v3/plugins.md](plugins.md) §3a) |
 | `oracle` | for a repository with pages, or a plugin with a view: the scenarios of `prototype/oracle/` on the prototype and on the built pages (coding standard R15) |
 | the surface check | for a repository with an external API: the surface list is what the generator writes, nothing listed is gone, nothing retired is back |
 
