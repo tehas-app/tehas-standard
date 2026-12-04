@@ -30,11 +30,13 @@ ask its owner; neither keeps a copy.
 
 **A2. Every contract between programs is a schema in its owner's `api/`.**
 Read by the others at a pinned release, never re-declared. Types in
-another language are generated from it. The rules for contracts, and the
+another language are generated from it. Inside the owner the schema and
+its types have one source and the other is generated and drift-tested,
+in either direction ([v3/contracts.md](contracts.md) C2). The rules for contracts, and the
 catalogue of the system's external APIs, are in
 [v3/contracts.md](contracts.md).
 
-*Patterns* ([patterns.md](patterns.md) §3): schema first.
+*Patterns* ([patterns.md](patterns.md) §3): schema first; single source of truth.
 
 **A3. Event names in the ports' words, not a supplier's.** An event says
 what happened in our terms (`cycle.started`, `change.offered`,

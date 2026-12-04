@@ -69,10 +69,32 @@ JSON Schema (or, for the plugin host API, a WIT world) in the owner's
 `<name>.<case>.json`). The schema and samples are tested against the code
 that writes them. A reader takes the schema from the owner at a pinned
 release; it never re-declares the shape by hand (architecture rule A2).
-Types for a language are generated from the schema or the WIT, never
-written beside it. The formats:
+A reader's types for a language are generated from the schema, never written
+beside it.
 
-*Patterns* ([patterns.md](patterns.md) §3, §6): schema first; contract tests from recorded samples.
+Inside the owner, a schema and the owner's types have one source, and
+the other is generated from it and drift-tested, in either direction:
+types generated from the schema, or the schema generated from the types
+that own the knowledge. A WIT world is always the source of its bindings
+([v3/plugins.md](plugins.md)). Where the schema is generated:
+
+- **It is as strict as the parser.** It states every constraint the
+  owner's parser enforces. Rejection samples,
+  `<name>.invalid-<case>.json`, show it: each is refused by the schema
+  and by the parser, beside the samples both accept.
+- **The generator is pinned** to an exact version, and the generated
+  schema is checked in, with a test that fails when the code would
+  generate a different one. A change to the generated schema is a
+  change to the contract, under C3.
+
+*Checked:* the samples and rejection samples run against the schema and
+the code in the owner's tests; a drift test for each generated side; in
+review, a pull request that changes a schema in `api/` is read as a
+contract change.
+
+The formats:
+
+*Patterns* ([patterns.md](patterns.md) §3, §6): schema first; single source of truth; contract tests from recorded samples.
 
 | What crosses | Described by |
 | --- | --- |
