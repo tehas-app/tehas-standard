@@ -2,7 +2,8 @@
 
 Status: draft proposal of 2026-12-03. It is not standard text and
 changes nothing. It describes the scheme proposed for tehas-standard
-from v4, from the owner's direction of 2026-12-03. While it is open,
+from v3, from the owner's direction of 2026-12-03 and the call of
+2026-12-04 (§8). While it is open,
 lanes cite it as pending, not as a rule.
 
 ## 1. The problem it solves
@@ -194,10 +195,12 @@ Named so a reviewer sees exactly what moves:
   `tools/architecture.py` (the version key), `tools/dot_tehas.py` (the
   copy paths).
 
-## 8. The open call
+## 8. The call, made
 
-v3 has no stamp yet. Either the tooling lands first and the living rule
-binds v3 before its first stamp, which then is `v3.0` and makes `v3`
-the head (no part pins v3, so nothing breaks), or v3 is stamped under
-today's scheme and the living line begins with v4. Both paths close
-cleanly; the round decides which.
+v3 has no stamp yet. On 2026-12-03 the owner first ruled that v3 is
+stamped under the old scheme and the living line begins with v4. On
+2026-12-04, before v3 was stamped, the owner revised the call: the
+living line begins with v3, since v3 is expected to take minors, and
+v3's first stamp is `v3.0`. `v2/` and `v2.1/` stay frozen history. The
+tooling binds majors from v3, one constant per tool. The file keeps its
+name, so links to it hold.

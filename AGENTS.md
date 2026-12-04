@@ -1,25 +1,26 @@
 # Changing tehas-standard
 
 This repository holds the standards of the tehas system, in lines:
-frozen copies for `v1` to `v3`, one living directory per major from
-`v4`. Read README.md and VERSIONS.md first.
+frozen copies for `v1`, `v2` and `v2.1`, one living directory per
+major from `v3`. Read README.md and VERSIONS.md first.
 
-- **Frozen history is never edited.** The directories of `v1` to `v3`
-  are fixed as their tags hold them. A correction to a frozen line is
-  a new version: copy the latest directory whole to the new one,
-  change it there, add its row to VERSIONS.md and its entry to
-  CHANGELOG.md.
-- **A living line is edited on purpose.** From `v4` a major is one
+- **Frozen history is never edited.** `v2/` and `v2.1/` are fixed as
+  their tags hold them. Nothing new is written there: a correction
+  lands in a living line.
+- **A new major is a new directory.** Copy the latest line's directory
+  whole to `vN/`, change it there, add its row to VERSIONS.md and its
+  entry to CHANGELOG.md.
+- **A living line is edited on purpose.** From `v3` a major is one
   directory that lives: a minor is a change to `vN/` plus a stamp,
   never a copied directory. The change lands through a pull request
   like anything else, and the stamp makes it a version. main's line
   is the standard's current text and technically always valid; the
   stamps are what the references check and what followers pin.
 - **Tags: the date and the name.** A stamp carries the date tag,
-  `2026-12-03` (`.2` and up for a further stamp the same day), and a
-  living line's stamp also carries the named tag, `v4.1`, on the same
+  `2026-12-04` (`.2` and up for a further stamp the same day), and a
+  living line's stamp also carries the named tag, `v3.1`, on the same
   commit. Both are annotated, the subject names the version it freezes
-  ("tehas-standard v4.1"), and the body carries that version's
+  ("tehas-standard v3.1"), and the body carries that version's
   changelog notes. A stamp never moves. The line's head (`vN`) is the
   only moving tag, and `scripts/tag.py` fast-forwards it onto a clean
   round alone.
