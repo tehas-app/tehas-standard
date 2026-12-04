@@ -14,8 +14,15 @@ What it reads, at each of the two commits (contracts C2 and C3):
   `internal=<flag>,...` are not, so a feature that ships shows as added;
 - every other list `api/<name>.txt` (`events.txt`, `features.txt`, ...),
   one entry per line, except the frozen `<name>-<x.y.z>.txt` records;
-- every `api/*.schema.json`: each property's path, type, enum, const and
-  whether it is required.
+- every `api/*.schema.json`: each property's path, type, enum, const,
+  `$ref`, whether it is required, and the keywords that bound its values
+  (`format`, `pattern`, `minLength`, `maxLength`, `minimum`, `maximum`,
+  `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `minItems`,
+  `maxItems`, `uniqueItems`, `minProperties`, `maxProperties`). A change
+  to a bound says whether it narrowed or widened what the schema accepts,
+  when that can be told: a new lower bound above the old narrows, a
+  removed `pattern` widens, a changed `pattern` is only changed. Under C3
+  a narrowing or a widening is a change to the contract.
 
 Lines that are empty or start `#` are comments. A name is compared as
 written, so a reworded comment is no change.
@@ -181,6 +188,28 @@ def commands(text: str) -> dict[str, Command]:
     return out
 
 
+LOWER = ("minLength", "minimum", "exclusiveMinimum", "minItems", "minProperties")
+UPPER = ("maxLength", "maximum", "exclusiveMaximum", "maxItems", "maxProperties")
+SHAPE = ("format", "pattern", "multipleOf", "uniqueItems")  # direction only when added or removed
+BOUNDS = SHAPE + LOWER + UPPER
+
+
+def direction(key: str, old: object, new: object) -> str:
+    """"narrowed", "widened" or "" for a change to a bound."""
+    if key == "uniqueItems":
+        old, new = (old or None), (new or None)  # false is no bound
+    if old is None:
+        return "narrowed"
+    if new is None:
+        return "widened"
+    numbers = all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (old, new))
+    if key in LOWER and numbers:
+        return "narrowed" if new > old else "widened"
+    if key in UPPER and numbers:
+        return "narrowed" if new < old else "widened"
+    return ""
+
+
 def flatten(doc: object, path: str = "", required: bool = False,
             out: dict[str, dict] | None = None) -> dict[str, dict]:
     """Each property of a JSON Schema by its path: `a.b`, `a[]` for items.
@@ -195,7 +224,7 @@ def flatten(doc: object, path: str = "", required: bool = False,
     here = out.setdefault(path or ".", {})
     if path:
         here["required"] = here.get("required", False) or required
-    for key in ("type", "const", "$ref", "format"):
+    for key in ("type", "const", "$ref") + BOUNDS:
         if key in doc:
             here[key] = doc[key]
     if "enum" in doc and isinstance(doc["enum"], list):
@@ -304,12 +333,25 @@ def diff_schema(where: str, base: dict[str, dict], head: dict[str, dict]
             out.append(Change(where, "added", path, describe(head[path])))
             continue
         was, now = base[path], head[path]
-        for key in ("type", "const", "$ref", "format"):
+        for key in ("type", "const", "$ref"):
             if was.get(key) != now.get(key):
                 out.append(Change(where, "changed", path,
                                   f"{key}: {show(was.get(key))} -> {show(now.get(key))}"))
+        for key in BOUNDS:
+            if was.get(key) != now.get(key):
+                way = direction(key, was.get(key), now.get(key))
+                if way or key != "uniqueItems":
+                    out.append(Change(where, "changed", path,
+                                      f"{key}: {show(was.get(key))} -> {show(now.get(key))}"
+                                      + (f", {way}" if way else "")))
         old, new = set(was.get("enum", [])), set(now.get("enum", []))
-        if "enum" in was or "enum" in new:
+        if "enum" not in was and "enum" in now:
+            out.append(Change(where, "changed", path,
+                              f"enum: none -> {', '.join(sorted(new))}, narrowed"))
+        elif "enum" in was and "enum" not in now:
+            out.append(Change(where, "changed", path,
+                              f"enum: {', '.join(sorted(old))} -> none, widened"))
+        elif "enum" in was:
             for value in sorted(new - old):
                 out.append(Change(where, "added", path, f"enum value {value}"))
             for value in sorted(old - new):

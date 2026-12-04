@@ -51,6 +51,14 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   manifests and grants, an unknown field in a table that narrows access
   (an allow list, a deny rule, a limit on a scope) is refused, so an
   ignored field never widens what is allowed.
+- `tools/api_changes.py` reads the keywords that bound a value
+  (`format`, `pattern`, `minLength`, `maxLength`, `minimum`, `maximum`,
+  the exclusive bounds, `multipleOf`, `minItems`, `maxItems`,
+  `uniqueItems`, `minProperties`, `maxProperties`) and says whether each
+  change narrowed or widened what the schema accepts, where that can be
+  told. An `enum` put on a field that had none is a narrowing, not a list
+  of added values. Before this, narrowing a string to a pattern read as
+  "No API changes". Under C3 either is a contract change.
 
 ## v3.1
 

@@ -234,6 +234,44 @@ class Schemas(Base):
         self.assertEqual({(c["what"], c["detail"]) for c in self.changes()}, {
             ("added", 'enum value "parked"'), ("removed", 'enum value "running"')})
 
+    def test_bounds_narrowed_and_widened(self):
+        # bodyshop's case: any non-empty string became ^unix:///
+        def change(d):
+            d["properties"]["note"].update({"pattern": "^unix:///", "minLength": 9})
+            d["properties"]["running"].update({"maxItems": 4})
+        self.edit(change)
+        self.assertEqual({(c["what"], c["name"], c["detail"]) for c in self.changes()}, {
+            ("changed", "note", 'pattern: none -> "^unix:///", narrowed'),
+            ("changed", "note", "minLength: none -> 9, narrowed"),
+            ("changed", "running", "maxItems: none -> 4, narrowed")})
+
+    def test_bounds_moving_both_ways(self):
+        files = base_files()
+        bounded = json.loads(json.dumps(STATUS_1))
+        bounded["properties"]["note"].update({"minLength": 2, "maxLength": 10, "pattern": "^a", "format": "uri"})
+        files["status.schema.json"] = bounded
+        self.tmp.cleanup()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Repo(pathlib.Path(self.tmp.name))
+        self.repo.commit(files, "v1.0.0")
+        head = json.loads(json.dumps(bounded))
+        head["properties"]["note"].update({"minLength": 1, "maxLength": 5, "pattern": "^b"})
+        del head["properties"]["note"]["format"]
+        self.repo.commit(dict(files, **{"status.schema.json": head}), "head")
+        self.assertEqual({c["detail"] for c in self.changes()}, {
+            "minLength: 2 -> 1, widened", "maxLength: 10 -> 5, narrowed",
+            'pattern: "^a" -> "^b"', 'format: "uri" -> none, widened'})
+
+    def test_an_enum_added_narrows(self):
+        self.edit(lambda d: d["properties"]["note"].update({"enum": ["a", "b"]}))
+        [c] = self.changes()
+        self.assertEqual((c["what"], c["detail"]), ("changed", 'enum: none -> "a", "b", narrowed'))
+
+    def test_a_bound_change_is_marked_in_a_minor(self):
+        self.edit(lambda d: d["properties"]["note"].update({"minLength": 1}))
+        [c] = self.changes("--kind", "minor")
+        self.assertIn("only additions", c.get("marked", ""))
+
     def test_required(self):
         def change(d):
             d["required"] = ["api", "note"]
