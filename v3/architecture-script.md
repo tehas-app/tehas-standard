@@ -28,9 +28,10 @@ skips every check when the value found is not `ENFORCED`. A repository at
 `v3` would then pass with nothing checked. The v3 script:
 
 1. **Knows the versions up to its tag**, majors and minors (a minor is
-   `vN.M`, `M` from 1 with no leading zero, ordered by number, so `v2.9`
-   is below `v2.10`): `v1`, `v2`,
-   `v2.1`, ..., `v3`, `v3.1`, ... A value it does not know is refused by
+   `vN.M`, ordered by number, so `v2.9` is below `v2.10`; `M` runs from
+   1 in frozen history and from 0 in a living line): `v1`, `v2`,
+   `v2.1`, ..., the line `v3` with its recorded `stamp`, and the stamps
+   `v3.0`, `v3.1`, ... A value it does not know is refused by
    name ("this script is tehas-standard v3; take the script of v4 for v4"),
    never skipped.
 2. **Enforces in order.** The checks run at `v2` and every later version.
@@ -93,7 +94,9 @@ skips every check when the value found is not `ENFORCED`. A repository at
 `architecture_test.py` gains, at least:
 
 - `v3` is enforced, not skipped;
-- `v3.1` is enforced with the checks `v3.1/coding.md` names;
+- `v3.1` is enforced with the checks `v3/coding.md` names in the tree of
+  the stamp `v3.1`; the line `v3` needs its `stamp` key, and is checked
+  at that stamp;
 - `v4`, which the script does not know, is refused by name;
 - at `v3` a check with `rule = "R11"` (and `R12` to `R14`) is accepted, `R15`
   is refused by name, and at `v2` `R11` is refused;

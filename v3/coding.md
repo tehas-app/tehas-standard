@@ -2,7 +2,9 @@
 
 Part of tehas-standard v3. A repository follows it when its
 `.tehas/tehas.toml` (or, before it moves, `tehas.toml` at the root) says
-`[standard] version = "v3"` (see [v3/repository.md](repository.md) §1).
+`[standard] version` names the v3 line or one of its stamps: `"v3"`
+with the stamp it resolved to, or `"v3.0"`, `"v3.1"`, ... (see
+[v3/repository.md](repository.md) §1).
 
 v3 is v2 plus five rules for code that runs in a browser or in a plugin
 (R11 to R15), with the plugin rules written for the plugin standard of
@@ -362,7 +364,7 @@ example.
 | The repository's CI | the `architecture`, `types` and, for plugins, `plugin` jobs; for pages and plugin views, `oracle` (R15) |
 | The host, at vetting | the plugin standard's `dist/` rules (§7 there): it refuses unsafe code, never code for its style |
 | The vetted list | a plugin of ours is listed `vetted` only at `v3` with its architecture test green at the vetted commit |
-| The starter | `tehas plugin new`, which scaffolds and checks `src/` and `dist/`, from a template repository at `v3`: `.tehas/tehas.toml` with the pin, `.tehas/architecture.toml`, the vendored library it uses, the script at this tag's hash, one view island on the kit, a pure model with a test, a `prototype/` with its oracle and one scenario, the `types` and `plugin` jobs, `src/`, and the release workflow that builds, packs and attests the release package (plugin standard §3a) |
+| The starter | `tehas plugin new`, which scaffolds and checks `src/` and `dist/`, from a template repository at `v3`: `.tehas/tehas.toml` with the pin, `.tehas/architecture.toml`, the vendored library it uses, the script at its stamp's hash, one view island on the kit, a pure model with a test, a `prototype/` with its oracle and one scenario, the `types` and `plugin` jobs, `src/`, and the release workflow that builds, packs and attests the release package (plugin standard §3a) |
 | Review | the review questions of [v3/repository.md](repository.md) §5, R11 to R15 included |
 
 ## 6. Isolation is the frame, not the component
@@ -383,5 +385,5 @@ it does not ship a component into that page.
 | R3 for Rust only, in practice | R13: R3 for JavaScript models and plugin drivers |
 | No plugin rule | R14 and the plugin standard (`"plugin": 2`) |
 | No method for interfaces | R15: the prototype is the oracle, its scenarios run on the prototype and the build |
-| `.tehas/coding-standard`: `v1` or `v2`, one line | `.tehas/tehas.toml`, `[standard] version`: adds `"v3"` and minors as `"v3.1"`; one owner per table ([v3/repository.md](repository.md) §1.1) |
+| `.tehas/coding-standard`: `v1` or `v2`, one line | `.tehas/tehas.toml`, `[standard] version`: adds the line `"v3"` with its `stamp`, and stamps as `"v3.1"`; one owner per table ([v3/repository.md](repository.md) §1.1) |
 | `tehas.toml` and `architecture.toml` at the root, every check defined in the repository | the metadata under `.tehas/`, the check libraries ([v3/checks/rust.toml](checks/rust.toml)) and the pin ([v3/repository.md](repository.md) §1.3); taking a version by `tools/dot_tehas.py` (§1.4) |

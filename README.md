@@ -15,7 +15,9 @@ check libraries); before v2.1 it is `tehas.toml` at the root:
 # .tehas/tehas.toml
 [standard]
 url = "https://github.com/tehas-app/tehas-standard"
-version = "v3"
+version = "v3.0"    # a stamp ("v3.0") is frozen; a bare line name
+                    # ("v3", from v3) follows the line's head, the
+                    # latest stamp that passed its round
 ```
 
 From that line a person or an agent picking up any piece of code finds
@@ -42,9 +44,10 @@ of `.tehas/coding-standard`; that file is read only for `v1`.
 | [Repository conventions](v3/repository.md): the files, CI jobs, review and grading every repository keeps | in v2/coding.md | v3/repository.md |
 | [The architecture script](v3/architecture-script.md) | knows v1, v2 | knows v1 to v3 |
 
-[VERSIONS.md](VERSIONS.md) says how versions are numbered (`v2`, `v2.1`,
-`v3`: a major is a larger move, a minor a small correction) and what each
-holds. [CHANGELOG.md](CHANGELOG.md) says what changed.
+[VERSIONS.md](VERSIONS.md) says how versions are numbered (a major is a
+line, a minor a step within one: minors add and refine, removals open a
+new major) and what each holds. [CHANGELOG.md](CHANGELOG.md) says what
+changed.
 
 ## How the rules are written
 
@@ -60,15 +63,19 @@ holds. [CHANGELOG.md](CHANGELOG.md) says what changed.
 - External formats are standards of their own, named, not re-specified:
   JSON Schema 2020-12, OpenAPI 3.1, AsyncAPI 3.0, WIT, MADR 4.0, SLSA v1.1.
 
-## Every version is a directory
+## Lines: frozen copies, then living directories
 
-Each version is a directory of its own, complete and never edited once its
-version is tagged: `v2/` and `v3/` sit side by side, and a minor such as
-`v3.1/` is a full copy with its corrections. `v3/coding.md` names the other
-files valid with it. A version's git tag is the day it is tagged,
-`2026-11-26`, with `.2` and up for further versions tagged the same day,
-and its message names the version it freezes. Moving a repository between
-versions is planned from the diff of two directories.
+`v2/` and `v2.1/` are frozen history: each version a complete
+directory, never edited once tagged, the minor `v2.1/` a full copy.
+From `v3` a major is one directory that lives: `v3/` holds the whole
+v3 line, a minor is a change to it plus a stamp, and the stamp is the
+version, a named tag (`v3.1`). A clean round adds its date tag, so a
+date tag means verified on that date. v3's first stamp is `v3.0`. The
+bare `v3` marks the line's head, the latest stamp with a date tag; it
+only ever moves forward. Reading the standard is
+reading main; following a line with a pointer pins verified stamps.
+Moving a repository between lines is planned from the diff of two
+directories, within a line from the diff of two stamps.
 [VERSIONS.md](VERSIONS.md) has the rules.
 
 ## Layout
@@ -84,13 +91,15 @@ v3/                 tehas-standard v3: v2 and v2.1 plus R11 to R15: coding,
                     architecture, contracts, plugins, repository conventions,
                     patterns, the check libraries (v3/checks/), the architecture
                     script's spec
-scripts/check.py    the repository's own check: links, tagged directories unchanged,
+scripts/check.py    the repository's own check: links, frozen directories
+                    unchanged, living-line stamps and head,
                     the architecture script's hash
 scripts/tag.py      the rounds and the stamp: verify runs each reference
                     (the latest stable release declaring the version)
-                    under the canonical script; <version> stamps the
-                    annotated date tag unconditionally, the note telling
-                    whether the round was clean when it was stamped
+                    under the canonical script; <version> makes the
+                    named tag, its note telling whether the round was
+                    clean, and a clean round adds the date tag and
+                    moves the head (frozen history: the date tag alone)
 tools/              tools a part runs: api_changes.py, the API delta between two commits;
                     architecture.py, the architecture script; dot_tehas.py, which
                     moves a repository to .tehas/ and takes a version (tools/README.md)
