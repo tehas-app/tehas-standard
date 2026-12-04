@@ -148,7 +148,7 @@ def load(tree: Tree) -> Api:
             except json.JSONDecodeError as err:
                 raise Failure(f"{tree.api}/{name} at {tree.ref or 'the working tree'}"
                               f": not JSON ({err})") from err
-            api.schemas[name] = flatten(doc)
+            api.schemas[name] = doc
     return api
 
 
@@ -210,6 +210,52 @@ def direction(key: str, old: object, new: object) -> str:
     return ""
 
 
+COMPOSITIONS = ("allOf", "anyOf", "oneOf")
+NESTED = ("properties", "$defs")
+
+
+def same(a: object, b: object) -> bool:
+    return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+
+
+def aligned(base: object, head: object) -> object:
+    """`head` with each composition's branches put in `base`'s order where
+    they can be paired, so reordering branches is no change. A head branch
+    identical to a base branch takes that branch's index; the branches
+    left over fill the indexes left over in their own order, and are
+    compared there; extra head branches follow. The walk goes on into
+    paired properties, items, `$defs` and branches."""
+    if not (isinstance(base, dict) and isinstance(head, dict)):
+        return head
+    out = dict(head)
+    for key in NESTED:
+        if isinstance(base.get(key), dict) and isinstance(head.get(key), dict):
+            out[key] = {name: aligned(base[key].get(name), sub) for name, sub in head[key].items()}
+    if isinstance(base.get("items"), dict) and isinstance(head.get("items"), dict):
+        out["items"] = aligned(base["items"], head["items"])
+    for key in COMPOSITIONS:
+        was, now = base.get(key), head.get(key)
+        if not (isinstance(was, list) and isinstance(now, list)):
+            continue
+        slots: list[object] = [None] * len(was)
+        taken, left = set(), []
+        for branch in now:
+            match = next((i for i, b in enumerate(was) if i not in taken and same(b, branch)), None)
+            if match is None:
+                left.append(branch)
+            else:
+                taken.add(match)
+                slots[match] = branch
+        free = [i for i in range(len(was)) if i not in taken]
+        for i, branch in zip(free, left):
+            slots[i] = aligned(was[i], branch)
+        extra = left[len(free):]
+        # a branch with no partner stays a gap (None), so the branches after
+        # it keep their indexes and its own paths read as removed
+        out[key] = slots + extra
+    return out
+
+
 def flatten(doc: object, path: str = "", required: bool = False,
             out: dict[str, dict] | None = None) -> dict[str, dict]:
     """Each property of a JSON Schema by its path: `a.b`, `a[]` for items.
@@ -218,7 +264,8 @@ def flatten(doc: object, path: str = "", required: bool = False,
     `oneOf[1].source`, so a change in one branch is never hidden by
     another; `$defs` entries are walked as `$defs.<name>`. A `$ref` is
     kept as written, not followed, so a change in the referenced file
-    shows there. Reordering a composition's branches reads as changes.
+    shows there. Before the walk, branches are paired (aligned()), so a
+    reorder is no change.
     """
     out = {} if out is None else out
     if not isinstance(doc, dict):
@@ -281,7 +328,8 @@ def diff(base: Api, head: Api) -> list[Change]:
         elif name not in base.schemas:
             out.append(Change(name, "added", name, "the schema"))
         else:
-            out += diff_schema(name, base.schemas[name], head.schemas[name])
+            was, now = base.schemas[name], head.schemas[name]
+            out += diff_schema(name, flatten(was), flatten(aligned(was, now)))
     return out
 
 

@@ -295,6 +295,41 @@ class Schemas(Base):
             ("removed", "[].anyOf[0].source", 'enum value "settings"'),
             ("removed", "allOf[0].source", 'enum value "settings"')})
 
+    def reset_base(self, schema):
+        files = base_files()
+        files["log.schema.json"] = schema
+        self.tmp.cleanup()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Repo(pathlib.Path(self.tmp.name))
+        self.repo.commit(files, "v1.0.0")
+
+    def test_swapped_branches_are_no_change(self):
+        a = {"properties": {"source": {"enum": ["agent", "core"]}}}
+        b = {"properties": {"source": {"const": "host"}}, "required": ["source"]}
+        self.reset_base({"oneOf": [a, b], "items": {"anyOf": [a, b]}})
+        self.head(lambda f: f.update({"log.schema.json": {"oneOf": [b, a], "items": {"anyOf": [b, a]}}}))
+        self.assertEqual(self.changes(), [])
+        rc, _, _ = self.run_tool("--strict", "--kind", "minor")
+        self.assertEqual(rc, 0)
+
+    def test_a_changed_branch_is_compared_after_pairing(self):
+        a = {"properties": {"source": {"enum": ["agent", "core", "settings"]}}}
+        b = {"properties": {"source": {"const": "host"}}}
+        a2 = {"properties": {"source": {"enum": ["agent", "core"]}}}
+        self.reset_base({"oneOf": [a, b]})
+        self.head(lambda f: f.update({"log.schema.json": {"oneOf": [b, a2]}}))
+        self.assertEqual({(c["what"], c["name"], c["detail"]) for c in self.changes()}, {
+            ("removed", "oneOf[0].source", 'enum value "settings"')})
+
+    def test_a_removed_branch_keeps_the_others_in_place(self):
+        a = {"properties": {"source": {"enum": ["agent"]}}}
+        b = {"properties": {"source": {"const": "host"}}}
+        c = {"properties": {"kind": {"type": "string"}}}
+        self.reset_base({"oneOf": [a, b, c]})
+        self.head(lambda f: f.update({"log.schema.json": {"oneOf": [c, a]}}))
+        self.assertEqual({(x["what"], x["name"]) for x in self.changes()}, {
+            ("removed", "oneOf[1]"), ("removed", "oneOf[1].source")})
+
     def test_required(self):
         def change(d):
             d["required"] = ["api", "note"]

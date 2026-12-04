@@ -61,7 +61,9 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   "No API changes". Under C3 either is a contract change.
   Each branch of a `oneOf`, `anyOf` or `allOf` now has a path of its
   own (`oneOf[0].source`), so a change in one branch is no longer hidden
-  by the branch after it.
+  by the branch after it. Branches identical at another index are paired
+  first, so a reorder is no change; the branches left over are compared
+  in order.
 
 ## v3.1
 
