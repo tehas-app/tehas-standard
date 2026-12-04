@@ -56,7 +56,10 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   that fails; it is pinned by digest, never on the vetted list, never
   blessed, never an adapter or cycle plugin, off unless the admin turns it
   on, and marked "not verified" on its approval, in the plugin list and
-  on each view, drawn by the host outside the view's frame.
+  on each view, drawn by the host outside the view's frame. For testing,
+  a host may take the upload over MCP under an admin's sign-in: it only
+  checks by default, and installs only with a setting the admin turns on
+  in the host's own interface, within grants the admin sets there.
 - v3 carries v2.1's repository machinery forward: the `.tehas/` layout
   (pointer, checks, vendored libraries), the pin (`[checks] profiles`
   and `[sha256]`, repository conventions §1.3), and taking a version

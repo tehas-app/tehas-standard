@@ -386,6 +386,17 @@ checks it and runs it, always marked as not verified.
   manifest of `kind` `adapter` or `cycle` is refused. Every grant is the
   admin's to give (§5), each one shown with the not-verified mark. A host
   MAY turn sideloading off; it is off unless the admin turns it on.
+- **Over MCP, for testing.** A host MAY take the upload over its MCP
+  server too, so an agent building a plugin can test it, under the
+  caller's own sign-in, which must be an admin's.
+  - By default an MCP upload is checked only. The host answers with the
+    digest and every finding of the checks above, and installs nothing.
+  - Installing over MCP needs its own setting, off unless an admin turns
+    it on in the host's own interface, never over MCP. The admin also sets
+    there the most grants an MCP install may hold. An MCP install asks for
+    no grant beyond them; one that does is refused, not held.
+  - A plugin installed over MCP carries the not-verified mark and says it
+    came over MCP, and by whose sign-in.
 - **Every guarantee holds.** Guarantees 1 and 3 to 13 hold as for any
   plugin; guarantee 2 holds by digest.
 
@@ -398,7 +409,8 @@ in front of them.
 
 *Checked:* the host's tests show a sideload refused for each package
 rule, for each §7 and §8 check, for `kind` `adapter` or `cycle`, and when
-sideloading is off; and the not-verified mark on the approval, the list
+sideloading is off; an MCP upload that only checks, an MCP install refused
+while its setting is off and when it asks beyond the admin's grants; and the not-verified mark on the approval, the list
 and a view, drawn outside the view's frame.
 
 *Patterns* ([patterns.md](patterns.md) §3, §8): fail closed; vet the artifact you run.
