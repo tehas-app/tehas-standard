@@ -919,8 +919,8 @@ tehas-standard version it meets:
 - [ ] `dist/` passes the host's checks (`tehas plugin check`) in its CI.
 - [ ] Every host function it calls is covered by its asks; it asks for no
       more than it uses.
-- [ ] A view has its prototype and oracle (coding standard R15): SHOULD;
-      MUST for a plugin of ours.
+- [ ] A view has its prototype and oracle (coding standard R15): SHOULD,
+      for ours too.
 - [ ] Its views are static HTML or one custom element on the kit; its
       vendor libraries are verified.
 - [ ] Its WebAssembly modules keep their name sections (a vendored one: its
