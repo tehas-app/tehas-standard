@@ -35,7 +35,8 @@ requirement.
 
 | Term | Meaning |
 | --- | --- |
-| a plugin | An addition to a host: a git repository, pinned by commit, whose `dist/` the host vets and runs with the grants it was given. What a builder writes |
+| a plugin | An addition to a host: a git repository, pinned by commit, whose release package the host vets and runs with the grants it was given. What a builder writes |
+| a release package | The one archive a plugin's release carries: its manifest, `dist/` and skill files, built by the release workflow from the tagged commit (§3a). What a host runs. Its identity is its digest |
 | a host | The program that pins, vets and runs plugins and serves their views. The factory is the host today. Under architecture rule A7 the industry's shell draws the views (see Open for the owner) |
 | the operator | The host's service that runs plugins, each run in a fresh WebAssembly instance |
 | a builder | Whoever writes and builds a plugin |
@@ -59,9 +60,10 @@ plugin except where §2b says otherwise.
 
 1. **Off unless asked.** With plugins off, nothing is fetched, vetted or
    run, and nothing of plugins shows.
-2. **Pinned and vetted.** A plugin is a git URL and a full commit, on its
-   own schedule: a plugin is on no host release. The host
-   runs exactly the `dist/` bytes that were approved, by their hash. A new
+2. **Pinned and vetted.** A plugin is a git URL, a full commit and the
+   release of that commit, on its own schedule: a plugin is on no host
+   release. The host runs exactly the release package that was approved,
+   by its digest (§3a), never a `dist/` from the repository's tree. A new
    commit runs only once it is approved; the last approved commit keeps
    running meanwhile.
 3. **Fail closed.** A malformed plugin setting stops the settings load. A
@@ -151,7 +153,7 @@ the core's own code, delivered apart.
   release" binds ordinary plugins. A host release may ship a default
   vetted-list entry for our own adapter plugin, so a host that has chosen
   no adapter runs that entry. It is an entry like any other: signed, a
-  full commit, the `dist/` hash, its origins and routes. It is not a pin
+  full commit, its package digest (§3a), its origins and routes. It is not a pin
   in the release's code. Being blessed, it changes only with a release's
   default entry or an admin's pin, never because a newer signed entry
   appears.
@@ -224,8 +226,8 @@ nowhere else.
   the host has off: installs, project-local binaries and network access
   keep the host's setting for a cycle plugin whatever the product's file
   asks. The host's spec names these switches (§12).
-- **Fetched before, never during.** The host puts the pinned `dist/agent/`
-  in the cycle's sandbox, read only, before the cycle starts. Nothing of a
+- **Fetched before, never during.** The host puts `dist/agent/` from the
+  pinned release package in the cycle's sandbox, read only, before the cycle starts. Nothing of a
   cycle plugin is downloaded while the cycle runs. The tools it calls
   (language servers, linters) come from the host's sandbox, never from the
   plugin's own downloads.
@@ -257,6 +259,7 @@ vet the artifact you run.
 ```
 tehas-plugin.json   the manifest; its paths point into dist/
 src/                source: .ts, .tsx, .jsx, .js, tests, each module's source
+dist/               built, never tracked; shipped in the release package (§3a)
 dist/driver/        deployable driver JS; main.js exports run(ctx)
 dist/view/          deployable view JS, HTML and CSS
 dist/view/wasm/     WebAssembly modules the view runs in the browser
@@ -267,20 +270,105 @@ dist/agent/         a cycle plugin's package, as the agent loads it (§2b)
 skills/             skill files
 ```
 
-- **Builds are the builder's.** The builder picks the tools and commits
-  `dist/` at the pinned commit. The host ships no build command and
-  transforms nothing.
-- **The host deploys `dist/` and nothing else.** It never compares `dist/`
-  with `src/`; the builder's CI keeps them in step (coding standard R14).
-- **`src/` is for people.** It holds the source of the plugin's own
-  JavaScript. A WebAssembly module's source and build recipe may be named
-  there too; our own plugins must name them, so their modules rebuild to
-  the same bytes (§8).
+- **Builds are the builder's tools, run by the release workflow.** The
+  builder picks the tools and names one build command in the repository
+  (the template's `bin/build`). The plugin's release workflow runs it on
+  the tagged commit and packs the result (§3a). The host ships no build
+  command and transforms nothing.
+- **`dist/` is never tracked.** A commit whose tree holds `dist/` is
+  refused at vetting. The builder builds `dist/` locally to test and run
+  the simulator; it is ignored, not committed.
+- **The host deploys the release package and nothing else.** It never
+  builds, and never reads `dist/` from the repository's tree.
+- **`src/` is for people.** It holds the source of all the plugin's own
+  code, each WebAssembly module's source and build recipe included, so
+  the package rebuilds from it (§3a, §8).
 - **Types** come from the host: `tehas.d.ts`, generated from the host API
   (§6), and the kit's `kit.d.ts` and `solid.d.ts`.
 
-*Checked:* the host's checks of §7 run on `dist/` only; `src/` and `dist/`
-in step is the builder's CI job (coding standard R14).
+*Checked:* the host's checks of §7 run on the package's `dist/` only;
+the audit refuses a tracked `dist/` and rebuilds the package from the
+tagged commit (§3a).
+
+*Patterns* ([patterns.md](patterns.md) §8): vet the artifact you run.
+
+## 3a. The release package
+
+A plugin ships as one archive attached to a release of its repository.
+The release workflow builds it once, from the tagged commit; every host
+runs those bytes and no others.
+
+- **One release, one package.** A plugin's release is a tag on its
+  protected default branch and a release of that tag on its code host. The
+  release carries exactly one asset named `<name>-<tag>.plugin.tgz`
+  (`<name>` the manifest's), the release package.
+- **Built by the release workflow, on a hosted build platform.** The
+  workflow checks out the tagged commit, runs the repository's one build
+  command with the toolchains the repository pins, offline from its
+  locked and vendored dependencies, and packs the result. Nothing built
+  on a person's machine is attached. The release workflow is a gate file
+  (repository conventions §8).
+- **Provenance.** The workflow publishes SLSA v1.1 Build Level 2
+  provenance or better for the package, naming the repository, the
+  tagged commit, the workflow and the package's sha256 (on GitHub: an
+  artifact attestation). MUST for our own plugins; SHOULD for a
+  third-party plugin, whose approver is shown whether it has one.
+- **What it holds.** At its root: `tehas-plugin.json`, `dist/` whole,
+  `skills/` when the manifest names skill files, and the index
+  `tehas-package.sha256`. Nothing else: no `src/`, no tests' sources, no
+  `.git`, no lockfiles.
+- **The index.** `tehas-package.sha256` lists every other file in the
+  package, one line each, `<sha256 in lower-case hex>  <path>` (two
+  spaces, the `sha256sum` format), sorted by path as bytes, each path
+  once, ending with a newline. No file of the package is missing from
+  it, and nothing in it is missing from the package.
+- **The package digest** is the sha256 of the index file. It is what a
+  vetted entry, an admin's approval and a default entry name. It is
+  independent of how the archive was compressed, so a package and its
+  rebuild compare by digest, not by archive bytes.
+- **The archive.** A POSIX tar archive (ustar, or pax for long paths)
+  compressed with gzip (RFC 1952), and the host refuses one that breaks
+  any of these: every entry a regular file or a directory (no symbolic
+  or hard link, no device, no FIFO); paths in UTF-8, relative, with `/`
+  and no `.` or `..` segment, no leading `/`, no `\`, no two the same;
+  one gzip member; the entry count and the unpacked size under the
+  host's caps. Owners, modes and times in the archive mean nothing: the
+  host writes every file read only. The builder SHOULD write it
+  reproducibly (entries sorted, times, owner and group 0, mode 0644 or
+  0755, a gzip header with no name and time 0).
+- **It agrees with its commit.** The package's `tehas-plugin.json` and
+  skill files are byte for byte those of the tagged commit. A mismatch is
+  refused.
+- **It rebuilds from source.** The audit (§11) rebuilds the package from
+  the tagged commit with the same command and pinned toolchains, offline,
+  and compares the two digests: "rebuilt from source: matches" or "binary
+  only". Our own plugins must match, the JavaScript, HTML and CSS as much
+  as the modules, so their builds are reproducible. For a third-party
+  plugin the approver decides whether "binary only" is acceptable.
+- **The host fetches by pin and checks by digest.** For a pin (git URL,
+  full commit), the host finds the release whose tag points at that
+  commit, downloads its package, and refuses it unless its index matches
+  its files and its digest equals the one approved. It caches the package
+  by digest. A tag moved to another commit, or a package replaced on the
+  release, changes nothing a host runs: the approved digest no longer
+  matches, and the plugin is refused until a new one is approved.
+
+*Informative:* a gzipped tar was chosen because every platform and
+language reads it without extra tools, as npm packages and Rust crates
+are shipped; xz was weighed and not taken, since packages are small and
+gzip needs less memory and time to read. The index gives the package an
+identity that does not depend on an archiver's or a compressor's
+bytes. The rule exists so that what a host runs is known to be compiled
+from the source at one commit, by a build anyone can repeat, and so that
+built code stays out of the repository's history.
+
+*Checked:* the host's tests show a package refused for each archive rule,
+for an index that does not match its files, for a digest that differs from
+the approved one, for a manifest that differs from the tagged commit's,
+and for a pin whose commit has no release. The audit's tests show a
+tracked `dist/` refused and a rebuild that differs reported as "binary
+only". A plugin repository's release workflow builds, packs and attests
+in one job.
 
 *Patterns* ([patterns.md](patterns.md) §8): vet the artifact you run.
 
@@ -457,8 +545,8 @@ least authority, sandboxing in WebAssembly.
 
 ## 7. What `dist/` must be
 
-A host checks `dist/` before it runs or serves anything, and refuses a
-plugin that fails:
+A host checks the release package's `dist/` (§3a) before it runs or
+serves anything, and refuses a plugin that fails:
 
 - **Parse.** JS is ES modules the engine parses.
 - **Imports.** A driver imports only its own `dist/` files and the host
@@ -492,15 +580,17 @@ plugin that fails:
   functions.
 
 *Checked:* by the host's check of `dist/` (tehas: `tehas plugin check`),
-which runs at vetting and before every deploy, and in the builder's CI.
+which runs on the package at vetting and before every deploy, and in the
+builder's CI on a fresh build.
 
 *Patterns* ([patterns.md](patterns.md) §6, §8): vet the artifact you run, test at the interface, with
 fakes.
 
 ## 8. WebAssembly modules
 
-- Built by the builder, with any toolchain, and committed as built. The
-  host never compiles one.
+- Built with any toolchain the repository pins, by the release workflow,
+  and shipped in the release package (§3a); never committed. The host
+  never compiles one.
 - **Pure compute.** A driver's module imports nothing, or only `env.abort`
   or a null WASI preview 1 (no files, no sockets; output to `log`; random
   and a monotonic clock from the host; everything else `ENOSYS`). It gets
@@ -535,8 +625,9 @@ fakes.
     the `http.request` calls in one shell module.
 
   An ordinary plugin keeps core modules only.
-- **Our own plugins must match** their rebuild. For a third-party plugin
-  the approver decides whether "binary only" is acceptable.
+- **Our own plugins must match** their rebuild, as the whole package
+  must (§3a). For a third-party plugin the approver decides whether
+  "binary only" is acceptable.
 - **When.** A hot loop of one plugin. Heavy work on data that starts in the
   browser (images, media, files a person picks) runs in the view's own
   module, in a worker. A hot path several plugins share is asked of the
@@ -610,12 +701,13 @@ first.
 ## 11. Trust
 
 - **Our own plugins: automatic, audited.** Each commit to a listed plugin's
-  protected main branch passes an automatic audit (every §7 and §8 check,
-  the rebuild of each module, the tests, one real run against a fixture
-  host). A passing commit is written to the vetted list, which is signed;
+  protected main branch passes an automatic audit (every §3a, §7 and §8
+  check, the rebuild of the release package from the tagged commit, the
+  tests, one real run against a fixture host). A commit with no release
+  package is not audited. A passing commit is written to the vetted list, which is signed;
   no person approves it.
-- **The vetted list.** Each entry names the repository, commit, `dist/`
-  hash, manifest hash, vendor and module hashes, the most grants it may
+- **The vetted list.** Each entry names the repository, commit, release
+  tag, package digest (§3a), manifest hash, vendor and module hashes, the most grants it may
   have, and its `state`: `building`, `vetted`, `refused` or `revoked`. The
   list carries an increasing `serial` and an `expires` date; a host
   refuses a lower serial, and an expired or unsigned list turns
@@ -698,14 +790,19 @@ first.
   pull request and on a schedule, and fails closed: protection found off,
   a bypass actor found, a setting it cannot read, or a gate file without
   its code owner fails the build rather than passes unnoticed.
-- **Provenance.** The audit pipeline's signed list and the host's engine
-  release each carry SLSA v1.1 Build Level 2 provenance or better.
+- **Provenance.** The audit pipeline's signed list, the host's engine
+  release and each of our own plugins' release packages (§3a) carry SLSA
+  v1.1 Build Level 2 provenance or better. Before it signs an entry, the
+  audit verifies that the package's provenance names the plugin's
+  repository, the tagged commit and its release workflow.
 - **Revocation.** A revoked commit is turned off at the next update, with
   its state kept and the admin alerted.
 - **Third-party plugins** never get list trust. An admin approves the exact
-  `dist/` (by commit, hash and their own account) after a review that
-  shows the grants, all of `dist/` or its diff since the last approval,
-  the vendor and module results, and a link to `src/`. Adding one is the
+  release package (by commit, package digest and their own account) after
+  a review that shows the grants, all of the package's `dist/` or its
+  diff since the last approval, the vendor and module results, the
+  rebuild's result ("matches" or "binary only"), whether the package has
+  provenance, and a link to `src/`. Adding one is the
   admin's act and the admin's risk.
 - A coding standard rule binds our own plugins only: a plugin is listed
   `vetted` only at `[standard] version` `"v3"` or later, with its
@@ -738,6 +835,8 @@ tehas-standard version it meets:
   pause, model tokens per day) and their settings;
 - its settings and commands for plugins, their exit statuses;
 - how it signs a person in, its gate and its view policy in detail;
+- the code hosts it fetches release packages from, its caps on a
+  package (entries, unpacked size), and its package cache;
 - the vetted list's signing (tehas: Sigstore keyless, the allowed identity
   in `api/plugins-signers`), its audit pipeline, the fetch of private
   repositories;
@@ -750,7 +849,10 @@ tehas-standard version it meets:
 
 - [ ] `tehas-plugin.json` says `"plugin": 2` and passes the host's schema.
 - [ ] `src/` holds the source of all its own code; `dist/` is built from it
-      and committed.
+      and never tracked.
+- [ ] Each release carries one release package, built, packed and attested
+      by its release workflow from the tagged commit (§3a); for our own,
+      it rebuilds to the same digest.
 - [ ] `dist/` passes the host's checks (`tehas plugin check`) in its CI.
 - [ ] Every host function it calls is covered by its asks; it asks for no
       more than it uses.
@@ -759,7 +861,7 @@ tehas-standard version it meets:
 - [ ] Its views are static HTML or one custom element on the kit; its
       vendor libraries are verified.
 - [ ] Its WebAssembly modules keep their name sections (a vendored one: its
-      upstream hash) and, for our own, rebuild to the same bytes.
+      upstream hash).
 - [ ] Its tests run in the engine with fake host functions.
 - [ ] It reaches models only through `model.chat`.
 - [ ] Our own: the pointer `.tehas/tehas.toml`, at `"v3"` or later,
@@ -771,7 +873,7 @@ tehas-standard version it meets:
       adapter world.
 - [ ] A cycle plugin: on the vetted list, blessed for `kind: "cycle"`,
       asks only `cycle:<role>` and never for a role that reviews;
-      `dist/agent/` holds the whole package, every third-party package in
+      `dist/agent/` holds all the agent loads, every third-party package in
       it verified, and downloads nothing when it runs.
 
 ## 14. Hardening
