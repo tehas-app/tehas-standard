@@ -43,23 +43,24 @@ follows:
 # How this repository is kept. Each table has one owner.
 [standard]
 url = "https://github.com/tehas-app/tehas-standard"
-version = "v3"
+version = "v3"      # the line, following its head
+stamp = "v3.1"      # the stamp the head resolved to, written by dot_tehas.py
 ```
 
 | `version` | Means |
 | --- | --- |
 | no file, or `"v1"` | the code as it is, with no formal definition. The architecture test is skipped and passes, saying so |
 | `"v2"` | tehas-standard v2: coding standard v2, the architecture standard and the external contracts |
-| `"v3"` | `v3/coding.md` and the files it names: the architecture, contract and plugin standards v3 and these conventions |
-| `"v3.1"`, `"v3.2"`, ... | `v3.1/coding.md` (and so on) and the files it names |
+| `"v3"`, with `stamp = "v3.M"` | the v3 line at its head: `v3/coding.md` in the tree of the stamp recorded in `stamp`, and the files it names: the architecture, contract and plugin standards v3 and these conventions. `dot_tehas.py sync` moves `stamp` to the head; a recorded stamp behind the head fails the architecture test, naming the sync |
+| `"v3.0"`, `"v3.1"`, ... | one stamp, frozen: `v3/coding.md` in that stamp's tree and the files it names. No `stamp` key |
 | anything else | refused by name: a repository can't claim a standard nothing checks |
 
 `url` names the standard; a script checks only its own, and another
 standard brings its own script. `.tehas/` holds tehas's metadata and the
 project's own items tehas reads (what a factory reads, such as
 `needs.toml` and `definition/`). The value
-of `version` names one version exactly: `"v3"` means `v3/coding.md` and
-nothing later. A file that exists MUST have a `[standard]` table: an empty
+of `version` names one stamp exactly, or the line with the stamp it
+resolved to: a run always names the stamp it checked against. A file that exists MUST have a `[standard]` table: an empty
 file, a near miss (`[Standard]`, `[standards]`, a top-level `version`) or a
 file with other tables only is refused, so a typo can't switch the checks
 off; so is a symlink. A repository that names no standard has no file.
@@ -158,9 +159,11 @@ profiles = ["rust"]
 ### 1.4 Taking a version
 
 Taking a version is one pull request, made by the standard's
-`tools/dot_tehas.py`: `migrate --version <version> --ref <tag>` for the
-move to `.tehas/`, then `sync --version <version> --ref <tag>` for each
-later version. Both fetch tehas-standard at the tag (one shallow
+`tools/dot_tehas.py`: `migrate --version <version>` for the move to
+`.tehas/`, then `sync --version <version>` for each later stamp. A bare
+`--version v3` resolves the line through its head tag `v3` to the stamp
+it sits at and records it as `stamp`; `--version v3.1` takes that stamp
+and records no `stamp` key. Both fetch tehas-standard at the stamp (one shallow
 `git fetch` of the public standard into a temporary repository, no
 token), copy the pinned files byte for byte, rewrite the version and the
 hashes in the pointer, and run the architecture script. The move takes
@@ -194,7 +197,7 @@ larger one, planned from the diff of the two version directories (see
 | `.tehas/tehas.toml` | the pointer: the standard, the toolchains, the pin (§1) |
 | `.tehas/architecture.toml` | the repository's checks: scope and counts (§1.3) |
 | `.tehas/checks/<profile>.toml` | a check library, vendored byte for byte from the tag (§1.3) |
-| `AGENTS.md` | first, the standard and its exact version ("This repository follows tehas-standard v3 (`.tehas/tehas.toml`)" and a link to `v3/` at the version's tag - its date tag once stamped, `main` while it is a draft), so an agent reads it before anything else; then an architecture section: the rules in short and every departure the repository takes. The architecture script checks that the version named matches `[standard] version`. Style stays the repository's own |
+| `AGENTS.md` | first, the standard and its exact version ("This repository follows tehas-standard v3 (`.tehas/tehas.toml`)" and a link to `v3/` at the stamp, `tehas-standard/tree/v3.1/v3`, or `main` while the line has no stamp), so an agent reads it before anything else; then an architecture section: the rules in short and every departure the repository takes. The architecture script checks that the version named matches `[standard] version`. Style stays the repository's own |
 | `docs/architecture.md` | the repository's architecture description (§2.1): the knowledge map (each piece of knowledge, its owner, where else it is known, with counts); the ports with their adapters and fakes; the departures with their reasons; the table of grades, appended, never rewritten |
 | `docs/adr/` | decision records, one per decision, `NNNN-<slug>.md`, in the MADR 4.0 template |
 | `docs/architecture-review.md` | the review questions (§5), copied from this standard's tag |
