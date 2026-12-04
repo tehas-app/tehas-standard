@@ -130,6 +130,10 @@ of theirs leaves.
   upload over MCP under an admin's sign-in: it only checks by default,
   and installs only with a setting the admin turns on in the host's own
   interface.
+- Our own plugins are open source when they ship (§3a): a plugin
+  repository of ours is made public, under an open source licence,
+  before its first package goes on the vetted list, and is tested by
+  sideloading until then.
 - Code runs in a WebAssembly sandbox with one host API written in WIT,
   as its own operating system user, apart from the core. WebAssembly
   modules are pure compute; ordinary plugins use core modules only.
