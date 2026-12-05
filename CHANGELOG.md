@@ -40,6 +40,29 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
+## v3.4 (draft)
+
+- Every feature has a flag (contracts C11). A repository lists its
+  features in `.tehas/features.toml`, each with its state, default, date
+  added and description; a feature with no entry, or without
+  `default = true`, is off. The repository generates a typed registry
+  from the record for each of its languages (Rust, JavaScript, Python)
+  with `tehas-flags`, checks it in with a drift test, and reads its
+  flags with the `tehas-flags` library, whose shared cases hold the
+  three languages alike. A person or a site sets `[flags]` in the
+  program's settings; the shell reads them once at start and each is
+  tested at one seam. A non-boolean value exits 78; an unknown or
+  removed flag is warned about and ignored. A feature lives through
+  `building` (off; on only in a test build; `retire-by` within 90 days
+  unless a `why`), `shipped`, `retiring` (announced in a minor) and
+  `retired` (fixed, its branch deleted, then removed from the record,
+  refused while code still reads it). A shipped feature's flag retires
+  only in the part's next major. Adoption is a minor: existing
+  features are recorded as shipped and on, and a ratchet holds those
+  not yet behind a seam. Patterns §5 adds feature toggles. Repository
+  §2 adds the record to the files each repository keeps, and §5 a
+  review question.
+
 ## v3.3
 
 Stamped as `2026-12-05.5` at 878a2e4, not verified: no released

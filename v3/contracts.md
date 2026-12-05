@@ -17,7 +17,7 @@ outside the tehas system's own private parts may use it: a person or a
 program running a factory alone, a plugin's builder, a third party. It is
 **private** when only our own private parts read it: the industry, the
 annex plants, the end-to-end tests. Every external API keeps its
-document, its schemas and its end-to-end fit (C1, C2, C5, C7 to C10). C3's
+document, its schemas and its end-to-end fit (C1, C2, C5, C7 to C11). C3's
 "only add" and C4 bind the public ones. A private one MAY rename, remove
 or change a name in any release of its owner, when:
 
@@ -51,6 +51,8 @@ requirement.
 - [AsyncAPI 3.0](https://www.asyncapi.com/docs/reference/specification/v3.0.0), for every external event API.
 - The [Model Context Protocol specification](https://modelcontextprotocol.io/specification), at the revisions a server names, for every external MCP server.
 - The [Component Model](https://component-model.bytecodealliance.org/) and its WIT, for a plugin host API.
+- [TOML 1.0](https://toml.io/en/v1.0.0), for `.tehas/features.toml` and a settings file's `[flags]`.
+- `tehas-flags` ([tehas-app/tehas-flags](https://github.com/tehas-app/tehas-flags)), its record format, generator and libraries, for C11; see § Open.
 - Informative: [CloudEvents 1.0.2](https://github.com/cloudevents/spec), see § Open.
 
 ## 1. The rules
@@ -269,6 +271,101 @@ is written. The rest in review ([v3/repository.md](repository.md) §5).
 *Patterns* ([patterns.md](patterns.md) §7): the Unix philosophy;
 command line conventions.
 
+**C11. Every feature has a flag.** Every program of the tehas system
+turns its features on and off the same way, whatever its language, so a
+feature can be held back while it is built, switched off where a site
+needs it, and stripped out once it is simply how the program works:
+
+1. **The record.** A repository lists every feature it ships or builds
+   in `.tehas/features.toml`, one table each, `[features.<name>]`, the
+   name in kebab-case. Each says its `state`, its `default`, the date it
+   was `added` and in a `description` what it does. A feature with no
+   table, or without `default = true`, is off. The record is the one
+   source of what features the repository has; nothing else lists them
+   by hand.
+2. **The registry.** The repository generates its registry from the
+   record for each language it is written in (Rust, JavaScript,
+   Python), with the generator of `tehas-flags`, and checks the
+   generated files in. A drift test fails when they differ from what
+   the record makes. The registry names each feature as a typed name
+   (an enum in Rust, a constant in JavaScript and Python), so code
+   never spells a flag's name by hand.
+3. **The library.** A program reads its flags with the `tehas-flags`
+   library for its language, at a release it pins, never with a reader
+   of its own (A8). The library holds the behaviour of this rule; one
+   set of cases is run by every language's tests, so the three behave
+   alike.
+4. **The setting.** A person or a site sets a flag in the program's
+   settings (C10 item 9): in a TOML settings file, the table `[flags]`,
+   `<name> = true` or `false`. A program whose settings have another
+   form names each feature's setting in its record, and its parser hands
+   the values to the library by feature name. A flag is read from
+   nothing else: not from the network, an environment variable or
+   another program's files.
+5. **Read once, at one seam.** The shell reads the flags with the rest
+   of the settings when the program starts and passes each, as a value,
+   to the one place that chooses between the old code and the new
+   (branch by abstraction). A decision never reads the settings itself
+   (R3), and a flag is never tested at each place a feature shows (R1).
+   A change to a flag takes effect at the next start.
+6. **Fail closed, forgive the gone.** A flag whose value is not true or
+   false is malformed settings: exit 78 (C7). A flag the release does
+   not know is named in one warning on stderr and ignored, so settings
+   written for an older or newer release still run; for a removed flag
+   the warning names the release that removed it.
+7. **A feature's life.** Each feature is in one state:
+
+   | State | Default | A flag set for it | Next |
+   | --- | --- | --- | --- |
+   | `building` | off | turns it on only in a test build (debug or lab); a release refuses it with 78 | `shipped`, or removed if dropped |
+   | `shipped` | the record's `default` | is honoured | `retiring` |
+   | `retiring` | the record's `default` | is honoured, with a warning naming the major it goes in (`removal`) | `retired` in that major |
+   | `retired` | fixed at `default` | is ignored, with a warning | removed |
+
+   A building feature's names are marked `building=<feature>` (C6) and
+   are not public. Its record says `retire-by`, a date at most 90 days
+   after `added`, unless a `why` says otherwise; the record's check
+   fails once that date has passed, so a feature is shipped, dropped or
+   given a new date with its reason. A shipped feature's flag is a
+   public setting: it is on the surface list (C3) and its contract
+   lists it.
+8. **Retirement strips the lever.** A flag that no longer earns its
+   place, because its feature is simply how the program works or
+   because nobody turns it on, is retired: its value is fixed, the
+   generated Rust names it deprecated, and the generator's `uses`
+   lists every line that still reads it. The part deletes the branch
+   not taken at each, then removes the feature from the record; the
+   removal is refused while any line still reads the flag, and the
+   name joins `[removed]` with the release. A building feature retires
+   in any release. A shipped feature's flag takes away a public setting
+   when it retires, so it is announced as `retiring` in a minor and
+   retired only in the part's next major (C4).
+9. **Adoption is a minor.** A part that adopts this rule records each
+   feature it has as `shipped` with `default = true`, so nothing changes
+   for anyone, and puts each behind its seam. A feature recorded before
+   its seam exists carries `seam = false`; `[ratchet] without-seam`
+   holds their count, and the count only falls (repository §4).
+10. **Both sides tested.** The part's tests run each seam with its flag
+    off and on.
+11. **Not a flag.** A choice among more than two values (a backend, a
+    design) stays a setting; a value of it that is still being built is
+    held back by a building feature. A grant, a choice made per person
+    and an experiment on a share of people are not flags either. A
+    build option (a Cargo feature) chooses what is compiled, not what a
+    release does, and is not a flag.
+12. **Visible.** A program that offers `doctor` (C10 item 8) lists the
+    flags set, with each one's state and value.
+
+*Checked:* the record's check and the registry's drift test run in CI
+(`python3 -m tehas_flags check` and `generate --check`); the program's
+own tests run it with a non-boolean flag (status 78), an unknown flag
+(one warning, status 0), a building feature turned on in a release build
+(status 78) and each seam with its flag off and on. The rest in review
+([v3/repository.md](repository.md) §5).
+
+*Patterns* ([patterns.md](patterns.md) §5): feature toggles; branch by
+abstraction; ratchet.
+
 ## 2. The seams
 
 Each row is an external API. Its document and schemas are the owner's; this
@@ -338,7 +435,7 @@ is tagged into tehas-standard only when it has:
 
 - its terms, apart from any one host's;
 - its guarantees, as a numbered list a reader can rely on;
-- its contracts as rows of §2, each meeting C1 to C10;
+- its contracts as rows of §2, each meeting C1 to C11;
 - what a host keeps in its own spec, named;
 - a conformance checklist for the thing that extends (a plugin, an
   adapter);
@@ -348,6 +445,10 @@ is tagged into tehas-standard only when it has:
 
 *Informative.*
 
+- **tehas-flags is not released yet** (2026-12-05). Its first release
+  publishes the Rust crate, the npm package and the Python package that
+  C11 names; until then a part adopts C11's record and its own seams, and
+  takes the library at that release.
 - **The UI layer's view contract** (A7). It is public, since plugin
   builders write against it, and the industry that keeps it is private.
   Its document therefore belongs in this standard, as the plugin host

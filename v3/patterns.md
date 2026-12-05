@@ -22,7 +22,7 @@ for the reader; the wording here is ours, not quoted.
 ## Normative references
 
 - BCP 14: [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174), the key words.
-- The rules that apply the patterns: [coding.md](coding.md) (R1 to R16), [architecture.md](architecture.md) (A1 to A8), [contracts.md](contracts.md) (C1 to C10), [plugins.md](plugins.md).
+- The rules that apply the patterns: [coding.md](coding.md) (R1 to R16), [architecture.md](architecture.md) (A1 to A8), [contracts.md](contracts.md) (C1 to C11), [plugins.md](plugins.md).
 
 ## 1. Modules and knowledge
 
@@ -71,10 +71,11 @@ for the reader; the wording here is ours, not quoted.
 | Pattern | Source | Here | Rules |
 | --- | --- | --- | --- |
 | **Parallel change** (expand, then contract) | Danilo Sato, on martinfowler.com (2014) | A new term goes in beside the old, readers move, the old term goes in the next major | R9, A4, C4 |
-| **Branch by abstraction** | Paul Hammant (2007) | Inside a repository, a new module goes in beside the old behind one interface, and the old is removed once nothing calls it | R9 |
+| **Branch by abstraction** | Paul Hammant (2007) | Inside a repository, a new module goes in beside the old behind one interface, and the old is removed once nothing calls it | R9, C11 |
 | **Strangler fig** | Martin Fowler (2004) | Features move out of the factory and the industry into plugins and annexes one at a time, each port removing its old code from core in the same release | A small cores |
+| **Feature toggles** | Pete Hodgson, "Feature Toggles (aka Feature Flags)", on martinfowler.com (2017) | Every feature has a flag, listed in the repository's record and generated into each language; the flag is read once in the shell and tested at one seam, and a lever that no longer earns its place is retired and stripped out | C11 |
 | **Preparatory refactoring** | Kent Beck, in Fowler's *Refactoring*: "make the change easy, then make the easy change" | A move earns its place by making a named change easier, lands as an ordinary pull request and keeps behaviour | R10 |
-| **Ratchet** | common CI practice | Each architecture check holds today's count and may only fall; a raised count needs a written reason | [repository.md](repository.md) §4 |
+| **Ratchet** | common CI practice | Each architecture check holds today's count and may only fall; a raised count needs a written reason | [repository.md](repository.md) §4, C11 |
 
 ## 6. Tests
 
