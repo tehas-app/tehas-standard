@@ -35,9 +35,9 @@ CHANGELOG.md, `scripts/check.py` and the tools' tests passing), then the
 round runs and its verdict joins the tag's note after the changelog
 entry. `--dry-run` reads and reports without tagging.
 
-A living line (a major from v3) names its versions: the annotated tag
-`v3.1` on the commit being stamped, made whatever the round says, so
-implementations can release at it; its directory is the line's, `v3/`,
+A living line (a major from v3, and v2 from its stamp v2.1) names its
+versions: the annotated tag `v3.1` on the commit being stamped, made
+whatever the round says, so implementations can release at it; its directory is the line's, `v3/`,
 which lives on main and is never copied per minor. A clean round adds
 the date tag (today's UTC date, `.2` and up for a further one the same
 day) on the same commit and fast-forwards the line's head onto it: the
@@ -48,8 +48,10 @@ it: on a named tag that exists, the round runs by that tag's script, and
 a clean one adds the date tag and moves the head; one that is not clean
 changes nothing. Followers resolve a line pointer through the head.
 
-A frozen version (v1 to v2.1) is tagged by its date tag alone, and only
-on a clean round.
+A frozen version (v1) is tagged by its date tag alone, and only on a
+clean round. The date tags 2026-11-26 (v2) and 2026-11-30 (v2.1) are
+frozen history and stay as they are; the v2 line lives from a new
+named stamp v2.1 beside them.
 
 A line (v3, v3.1, ...) carries additions and small refinements only;
 a removal or a large change opens a new major. Exit 0 when the tags are
@@ -73,13 +75,30 @@ VERSION = re.compile(r"v[1-9][0-9]*(\.[0-9]+)?")
 DATE_TAG = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(?:\.([2-9]|[1-9][0-9]+))?")
 APP_TAG = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)$")  # stable releases: prereleases aside
 POINTERS = (".tehas/tehas.toml", "tehas.toml")
-LIVING_MAJOR = 3  # from here a major is a living line (proposals/v4-living-line.md §8, revised by the owner 2026-12-04: from v3)
+LIVING_FROM = 3  # majors from here are born living lines, first stamp vN.0 (proposals/v4-living-line.md §8, revised by the owner 2026-12-04: from v3)
+LIVING_SINCE = {"v2": "v2.1"}  # earlier majors ruled living: the line's first living stamp
+FROZEN_UNTIL = {"v2": "2026-11-30"}  # and the last date tag of its frozen history, which stays as it is
 HEAD_AT = re.compile(r"tehas-standard (v[1-9][0-9]*) head at (v[1-9][0-9]*\.[0-9][0-9]*)")
 
 
 def living(version) -> bool:
-    """Whether the version belongs to a living line: a major from LIVING_MAJOR."""
-    return int(version[1:].split(".")[0]) >= LIVING_MAJOR
+    """Whether the version belongs to a living line: a major from
+    LIVING_FROM, or one of LIVING_SINCE (`v2`: its stamps from `v2.1`)."""
+    return int(version[1:].split(".")[0]) >= LIVING_FROM or line_of(version) in LIVING_SINCE
+
+
+def first_stamp(line) -> str:
+    """A living line's first stamp: `vN.0`, or the stamp it turned living at."""
+    return LIVING_SINCE.get(line, f"{line}.0")
+
+
+def history(tag, line) -> bool:
+    """Whether a date tag is frozen history of a line that turned living
+    (a tag up to its FROZEN_UNTIL): it froze its version under the old
+    rule, and the living stamp of that version is a new pair on a later
+    commit."""
+    m, last = DATE_TAG.fullmatch(tag), FROZEN_UNTIL.get(line)
+    return m is not None and last is not None and (m.group(1), int(m.group(2) or 1)) <= (last, 1)
 
 
 def line_of(version) -> str:
@@ -146,7 +165,11 @@ def names(subject, version) -> bool:
 
 
 def standard_tag(version) -> str:
-    """The tag that names the version, or None while it is a draft."""
+    """The tag that names the version, or None while it is a draft. A
+    living stamp is its named tag, or a draft until it is made: history
+    that named the same version froze another directory."""
+    if living(version) and "." in version:
+        return version if git_ok("cat-file", "-t", f"refs/tags/{version}") is not None else None
     for tag in sorted(git("tag", "--list").split()):
         if DATE_TAG.fullmatch(tag) and names(git("for-each-ref", f"--format=%(contents:subject)",
                                                   f"refs/tags/{tag}", cwd=ROOT), version):
@@ -232,7 +255,10 @@ def preflight(version) -> list[str]:
         return [f"{version}: not a version such as v3.1"]
     directory = line_of(version) if living(version) else version
     if living(version) and "." not in version:
-        bad.append(f"{version}: a living line is stamped as vN.M, its first stamp is {version}.0")
+        bad.append(f"{version}: a living line is stamped as vN.M, its first stamp is {first_stamp(version)}")
+    elif living(version) and rank_of(version) < rank_of(first_stamp(line_of(version))):
+        bad.append(f"{version}: below {line_of(version)}'s first stamp {first_stamp(line_of(version))}; "
+                   f"what came before it is frozen history, never restamped")
     if not git("ls-tree", "HEAD", "--name-only", f"{directory}/coding.md").strip():
         what = "line" if living(version) else "version"
         bad.append(f"HEAD holds no {directory}/coding.md; commit the complete {what} directory first")
@@ -256,6 +282,8 @@ def preflight(version) -> list[str]:
     for tag in git("tag", "--list").split():
         subject = (git("for-each-ref", f"--format=%(contents:subject)", f"refs/tags/{tag}") or "").splitlines()
         if DATE_TAG.fullmatch(tag) and subject and names(subject[0], version):
+            if living(version) and history(tag, line_of(version)):
+                continue  # frozen history keeps its tag; the living stamp is a new pair beside it
             bad.append(f"the tag {tag} already names {version}")
     return bad
 
