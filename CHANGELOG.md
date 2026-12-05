@@ -84,6 +84,15 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 - `scripts/check.py` reads each living stamp's note against the table of
   versions in VERSIONS.md: the row names the stamp and says "not
   verified" exactly when the note does.
+- Front ends: existing code, native features, Modern Web Guidance
+  (coding R16, SHOULD). Whoever writes a page or a plugin view first
+  searches the repository and the kit for code that already does the
+  task and uses it; always uses the browser's native feature, never an
+  older pattern, a hand-written replacement or a library; reads the
+  Modern Web Guidance 1.x guides for the features it touches before
+  writing and in review; and names the guides in `AGENTS.md`. Where a guide and R11 to R15
+  differ, the rule holds. A review question for R16, and patterns §9
+  adds Baseline.
 
 ## v3.2
 

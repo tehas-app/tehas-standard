@@ -935,6 +935,9 @@ tehas-standard version it meets:
       more than it uses.
 - [ ] A view has its prototype and oracle (coding standard R15): SHOULD,
       for ours too.
+- [ ] Its views reuse existing code, use native features and review
+      Modern Web Guidance 1.x, named in its `AGENTS.md` (coding
+      standard R16): SHOULD, for ours too.
 - [ ] Its views are static HTML or one custom element on the kit; its
       vendor libraries are verified.
 - [ ] Its WebAssembly modules keep their name sections (a vendored one: its
