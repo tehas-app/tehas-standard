@@ -69,10 +69,41 @@ JSON Schema (or, for the plugin host API, a WIT world) in the owner's
 `<name>.<case>.json`). The schema and samples are tested against the code
 that writes them. A reader takes the schema from the owner at a pinned
 release; it never re-declares the shape by hand (architecture rule A2).
-Types for a language are generated from the schema or the WIT, never
-written beside it. The formats:
+A reader's types for a language are generated from the schema, never written
+beside it.
 
-*Patterns* ([patterns.md](patterns.md) §3, §6): schema first; contract tests from recorded samples.
+Inside the owner, a schema and the owner's types have one source, and
+the other is generated from it and drift-tested, in either direction:
+types generated from the schema, or the schema generated from the types
+that own the knowledge. A WIT world is always the source of its bindings
+([v3/plugins.md](plugins.md)). Where the schema is generated:
+
+- **It is as strict as the parser.** It states every constraint the
+  owner's parser enforces that JSON Schema 2020-12 can state, dependent
+  requirements included (`dependentRequired`, `if`/`then`). Rejection
+  samples, `<name>.invalid-<case>.json`, show it: each is refused by the
+  schema and by the parser, beside the samples both accept.
+- **What the schema language cannot state is named.** A constraint it
+  cannot state (an order between two fields, no two items with the same
+  key, a value that must be valid when computed, such as an ed25519 key
+  that is a curve point, a rule about the clock) is named in the
+  schema's `description`, enforced by the parser, and held by a
+  rejection sample wherever a document can carry the bad form. That
+  sample is refused by the parser; the schema accepts it, and its
+  description says why.
+- **The generator is pinned** to an exact version, and the generated
+  schema is checked in, with a test that fails when the code would
+  generate a different one. A change to the generated schema is a
+  change to the contract, under C3.
+
+*Checked:* the samples and rejection samples run against the schema and
+the code in the owner's tests; a drift test for each generated side; in
+review, a pull request that changes a schema in `api/` is read as a
+contract change.
+
+The formats:
+
+*Patterns* ([patterns.md](patterns.md) §3, §6): schema first; single source of truth; contract tests from recorded samples.
 
 | What crosses | Described by |
 | --- | --- |
@@ -152,9 +183,12 @@ contract (R9). A major lists what it changed once, in the contract's
 it does not know, and treats an enum value, a state or an event name it
 does not know as unknown, not as an error. A writer writes only what its
 schema allows; an object that fails its schema is refused at the edge and
-shown as unreadable (R4). Two exceptions fail closed: an unknown field in a manifest or a grant is
-refused, so a newer file never runs half read; and an unknown value or
-field in a gate's answer holds the act, never allows it.
+shown as unreadable (R4). Three exceptions fail closed: an unknown field in a manifest or a grant is
+refused, so a newer file never runs half read; an unknown field in a
+table that narrows access (an allow list, a deny rule, a limit on a
+scope) is refused, so an ignored field never widens what is allowed;
+and an unknown value or field in a gate's answer holds the act, never
+allows it.
 
 *Patterns* ([patterns.md](patterns.md) §3): tolerant reader.
 

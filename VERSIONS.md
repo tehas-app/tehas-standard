@@ -196,7 +196,9 @@ entry, so the stamp itself says whether it was verified. The named
 tag stands either way; a clean round adds the date tag and moves the
 head, a failing one makes no date tag and moves nothing. `--dry-run`
 reads and reports without stamping. The Status column of the version's
-row above says the standing verdict.
+row above says the standing verdict. A tag freezes the commit before
+the one that records it, so inside a tag's own tree its row still reads
+"(draft)"; the row on main and the tag's note say what the tag is.
 
 An implementation whose reference does not hold is not conformant and can
 never be labelled conformant; the standard is not loosened for it: the
@@ -255,7 +257,7 @@ conventions.
 | `v1` | the code as it was, no definition | none | none | none | none | the default for a repository with no pointer |
 | `v2` | [v2/coding.md](v2/coding.md): R1 to R10, the architecture test, review and grading | [v2/architecture.md](v2/architecture.md): A1 to A6 | none: plugins are off in every release that follows v2 | [v2/contracts.md](v2/contracts.md): C1 to C9 | [v2/patterns.md](v2/patterns.md) | tag `2026-11-26`; conformant: the three references hold (round `2026-12-03`) |
 | `v2.1` | [v2.1/coding.md](v2.1/coding.md): v2's rules; the `.tehas/` layout, the check libraries ([v2.1/checks/](v2.1/checks/rust.toml)) and their pin | [v2.1/architecture.md](v2.1/architecture.md): A1 to A6 | none | [v2.1/contracts.md](v2.1/contracts.md): C1 to C9 | [v2.1/patterns.md](v2.1/patterns.md) | tag `2026-11-30`; adds no rule or required check, so a part at v2 keeps every count; stamped, not verified: no released reference declares it yet |
-| `v3` (the line; stamps `v3.0` and up) | [v3/coding.md](v3/coding.md): v2's rules and v2.1's, plus R11 to R15; the `.tehas/` layout, the check libraries ([v3/checks/](v3/checks/rust.toml)) and their pin | [v3/architecture.md](v3/architecture.md): A1 to A7 | [v3/plugins.md](v3/plugins.md): manifest `"plugin": 2` | [v3/contracts.md](v3/contracts.md): C1 to C9 and the catalogue | [v3/patterns.md](v3/patterns.md): v2's plus plugins and front ends | `v3.0` named 2026-12-04, not verified: no released reference declares v3 yet, so it has no date tag and the line no head. `v3.1` named 2026-12-04, not verified: the tools read a base at the v3 draft's form |
+| `v3` (the line; stamps `v3.0` and up) | [v3/coding.md](v3/coding.md): v2's rules and v2.1's, plus R11 to R15; the `.tehas/` layout, the check libraries ([v3/checks/](v3/checks/rust.toml)) and their pin | [v3/architecture.md](v3/architecture.md): A1 to A7 | [v3/plugins.md](v3/plugins.md): manifest `"plugin": 2` | [v3/contracts.md](v3/contracts.md): C1 to C9 and the catalogue | [v3/patterns.md](v3/patterns.md): v2's plus plugins and front ends | `v3.0` named 2026-12-04, not verified: no released reference declares v3 yet, so it has no date tag and the line no head. `v3.1` named 2026-12-04, not verified: the tools read a base at the v3 draft's form. `v3.2` (draft): C2 and A2 allow one source in either direction |
 
 **Which host meets which version.** A plugin host names the tehas-standard
 version whose plugin standard it meets, and the manifest number that goes

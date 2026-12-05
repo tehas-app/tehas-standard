@@ -32,6 +32,26 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   script's built-in standards, and `git-argv` as one definition, under the
   upgrade rule (tehas-app/tehas-standard#45).
 
+## v3.2 (draft)
+
+- One source for a contract, in either direction (contracts C2,
+  architecture A2). Inside the owner, a schema and the owner's types
+  have one source; the other is generated from it and drift-tested. A
+  schema may be generated from the types that own the knowledge. Where
+  it is: it states every constraint the parser enforces, shown by
+  rejection samples (`<name>.invalid-<case>.json`) that both the schema
+  and the parser refuse, and a constraint the schema language cannot
+  state is named in the schema's description, enforced by the parser
+  and held by a rejection sample the parser refuses; the generator is pinned, the generated schema
+  is checked in with a drift test, and a change to it is a contract
+  change under C3. A WIT world stays the source of its bindings. Readers
+  still take the schema from the owner and generate their types from it.
+  Patterns §3 adds single source of truth.
+- Tables that narrow access fail closed (contracts C5). Beside
+  manifests and grants, an unknown field in a table that narrows access
+  (an allow list, a deny rule, a limit on a scope) is refused, so an
+  ignored field never widens what is allowed.
+
 ## v3.1
 
 Named 2026-12-04 at 17a52e0, not verified: no released reference
