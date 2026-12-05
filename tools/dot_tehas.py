@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Move a repository to `.tehas/`, and take a tehas-standard version.
 
-    dot_tehas.py migrate --version VERSION [--root DIR] [--from URL] [--ref REF]
-    dot_tehas.py sync    --version VERSION [--root DIR] [--from URL] [--ref REF]
+    dot_tehas.py migrate --version VERSION [--stamp STAMP] [--root DIR] [--from URL] [--ref REF]
+    dot_tehas.py sync    --version VERSION [--stamp STAMP] [--root DIR] [--from URL] [--ref REF]
     dot_tehas.py check                 [--root DIR] [--from URL]
 
 `migrate` makes the pull request that moves a repository from the root
@@ -45,32 +45,45 @@ removed. A repository with an oracle and no kit yet gets it the same way. A
 check whose library pattern changed is then a changed scope: re-measure and
 write each moved `max` with a why naming the version (v2.1 §4.4).
 
-`check` answers one question for a line pointer: is the stamp it records
-the line's head? It reads the head with one `git ls-remote` (no fetch),
-prints the resolution, and exits 1 when the recorded stamp is behind the
-head, naming the `sync` that closes the drift.
+`check` answers one question: where does the pointer stand against its
+line? A follower (below) is in step when the scripts it vendors are the
+head's; it exits 1 naming the `sync` that takes them. A frozen pointer
+says where it is frozen and names a newer stamp when there is one; it
+exits 0, since a freeze is on purpose.
 
-From `v3` a major is a living line: `version = "v3.1"` names a stamp and
-is frozen, `version = "v3"` names the line and follows its head, the
-latest stamp that passed its round. A line pointer never travels without
-its resolution: `migrate` and `sync` write `stamp = "v3.2"` beside the
-version, the stamp the line resolved to, and copy from the line's
-directory inside that stamp's tree (`v3/checks/...`, taken at tag `v3.2`).
-A bare `--version v3` takes the head, resolved by reading the head tag and
-the named stamp on the same commit: never a scan of the date tags. A stamp
-`--version v3.2` fetches its named tag and writes no `stamp` key: it is
-one. A frozen version (below `v3`: v1, and v2 and v2.1 as their history
-tags hold them) writes no `stamp` key and resolves as it always did. Until the line's first clean round there is no head:
-take a stamp by name, `--version v3.0`.
+From `v3` a major is a living line. Its stamps are date tags,
+`2026-12-05` (`.2` and up the same day), their subject naming the version
+("tehas-standard v3.2"); the line's head `vN` sits on the latest, its
+subject "tehas-standard v3 head at 2026-12-05". A pointer names the line:
 
-`v2` turned living on 2026-12-03, from its stamp `v2.1`: `version = "v2"`
-with a `stamp` follows the v2 line as above. Its history stays as it is: a
-`v2` pointer that records no stamp is the frozen `v2` of the date tag
-`2026-11-26`, and a stamp whose tree still holds the version's own frozen
-directory (`v2.1/`) is read from that directory.
+    [standard]
+    url = "https://github.com/tehas-app/tehas-standard"
+    version = "v3"            # follows the line: the latest stamp
+    # stamp = "2026-12-05"    # optional: freezes the repository there
+
+`--version v3` makes a FOLLOWER: the pointer names the line and records
+no stamp, and the architecture script resolves the line's head at each
+run and reads the check libraries from it. So a follower vendors no
+library: `[checks] profiles` names the libraries it uses, `[sha256]` pins
+only the scripts it runs (and the oracle kit), taken from the head, and
+`AGENTS.md` links the head, `tehas-standard/tree/v3/v3`.
+
+`--version v3 --stamp 2026-12-05` FREEZES the repository at that stamp:
+the pointer records `stamp`, the libraries are vendored from the stamp's
+tree and pinned, so its runs read nothing from the network, and
+`AGENTS.md` links `tehas-standard/tree/2026-12-05/v3`. The named stamps
+made before stamps were dates, `v3.0` and `v3.1`, are taken the same way
+(`--stamp v3.1`), or as a version of their own (`--version v3.1`, frozen,
+no `stamp` key), as before.
+
+A frozen version (below `v3`: v1, and v2 and v2.1 as their history tags
+hold them) writes no `stamp` key and resolves as it always did. `v2`
+turned living from its stamp `v2.1`, and a `v2` pointer with no stamp
+stays the frozen `v2` of the date tag `2026-11-26`: so `--version v2`
+freezes at the head, writing its stamp, and `--stamp` names another.
 
 Both read tehas-standard at `--ref` (default `refs/tags/VERSION`; a bare
-line from `v3` defaults to its head tag) from
+line defaults to its head tag, a `--stamp` to that stamp's tag) from
 `--from` (default the public standard): one shallow `git fetch` into a
 temporary repository, with no token. A version's tag is its tag date, not
 its name: a version tagged on 2026-12-03 is taken with
@@ -116,7 +129,9 @@ DEFINED = ("rule", "what") + COUNTED
 MENTIONS = ("AGENTS.md", "docs/architecture.md", "docs/architecture-review.md",
             "docs/architecture-rubric.md", "scripts/verify.sh", "scripts/check-generic.sh")
 VERSION = re.compile(r"v[1-9][0-9]*(\.[0-9][0-9]*)?")  # a living line's first stamp is vN.0
-STAMP_TAG = re.compile(r"v([1-9][0-9]*)\.([0-9][0-9]*)")  # a named stamp: the stamp, not the line
+STAMP_TAG = re.compile(r"v([1-9][0-9]*)\.([0-9][0-9]*)")  # a named stamp, made before stamps were dates
+DATE_TAG = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(?:\.([2-9]|[1-9][0-9]+))?")  # a stamp: its date
+HEAD_AT = re.compile(r"tehas-standard (v[1-9][0-9]*) head at (\S+)")
 KEY = re.compile(r"^\s*([A-Za-z0-9_-]+)\s*=")
 HEADER = re.compile(r"^\s*\[")
 TABLE = re.compile(r"^\s*(\[\[?)\s*([A-Za-z0-9_.-]+)\s*(\]\]?)\s*(#.*)?$")
@@ -141,7 +156,15 @@ class Standard:
         git("init", "-q", "--bare", self.tmp.name, cwd=".")
         git("fetch", "-q", "--depth", "1", source, ref, cwd=self.tmp.name)
         self.commit = git("rev-parse", "FETCH_HEAD^{commit}", cwd=self.tmp.name).strip()
+        self.object = git("rev-parse", "FETCH_HEAD", cwd=self.tmp.name).strip()
         self.ref = ref
+
+    def subject(self):
+        """The fetched annotated tag's subject, or None for anything else."""
+        if git("cat-file", "-t", self.object, cwd=self.tmp.name).strip() != "tag":
+            return None
+        body = git("cat-file", "tag", self.object, cwd=self.tmp.name).split("\n\n", 1)
+        return body[1].split("\n", 1)[0].strip() if len(body) > 1 else ""
 
     @property
     def tag(self):
@@ -199,25 +222,56 @@ def tags_at(source):
     return out
 
 
+def date_rank(tag):
+    """A date tag's place in the order: 2026-12-05 < 2026-12-05.2 < 2026-12-06."""
+    m = DATE_TAG.fullmatch(tag)
+    return (m[1], int(m[2] or 1))
+
+
 def head_stamp(source, line):
-    """A living line's head as (stamp name, commit): the head tag `vN` and the
-    named stamp `vN.M` that points at the same commit. Resolution reads the
-    head, never a scan of the date tags: the head is the recorded answer of
-    which stamp is current, made when the round last said so."""
+    """A living line's head as (stamp, the standard at the head): the head
+    tag `vN` is fetched, and its subject, "tehas-standard vN head at
+    <stamp>", names the stamp, a date tag (or, from before stamps were
+    dates, a named one) on the same commit. Resolution reads the head,
+    never a scan of the date tags."""
     refs = tags_at(source)
     head = refs.get(f"refs/tags/{line}")
     if head is None:
-        raise Refused(f"{line} has no head tag: the line is a draft until its first clean round "
-                      f"stamps it; a line pointer follows a head (scripts/tag.py makes it)")
-    stamps = []
-    for ref, commit in refs.items():
-        m = STAMP_TAG.fullmatch(ref[len("refs/tags/"):]) if ref.startswith("refs/tags/") else None
-        if m and f"v{m[1]}" == line and commit == head:
-            stamps.append((int(m[2]), ref[len("refs/tags/"):]))
-    if not stamps:
-        raise Refused(f"{line}: its head is not at a named stamp tag; the head only ever sits at "
-                      f"a stamp, and only onto a clean one (scripts/tag.py)")
-    return max(stamps)[1], head
+        raise Refused(f"{line} has no head tag: the line has no stamp yet (scripts/tag.py makes the first "
+                      f"and puts the head on it); until then take a stamp with --stamp")
+    standard = Standard(source, f"refs/tags/{line}")
+    m = HEAD_AT.fullmatch(standard.subject() or "")
+    if not m or m[1] != line:
+        raise Refused(f"{line}: the head tag's subject must read \"tehas-standard {line} head at <stamp>\"")
+    stamp = m[2]
+    if not (DATE_TAG.fullmatch(stamp) or (STAMP_TAG.fullmatch(stamp) and line_of(stamp) == line)):
+        raise Refused(f"{line}: the head names {stamp}, which is not a stamp of the line")
+    if refs.get(f"refs/tags/{stamp}") != standard.commit:
+        raise Refused(f"{line}: the head names {stamp}, and that tag is not on the head's commit; "
+                      f"the head sits on a stamp")
+    return stamp, standard
+
+
+def stamp_of(source, line, stamp, ref=None):
+    """The standard at a stamp of the line, to freeze at: a date tag whose
+    subject names the line, or a named stamp from before stamps were
+    dates."""
+    if DATE_TAG.fullmatch(stamp):
+        pass
+    elif STAMP_TAG.fullmatch(stamp) and line_of(stamp) == line:
+        if rank(stamp) < rank(first_stamp(line)):
+            raise Refused(f"--stamp {stamp}: below {line}'s first stamp {first_stamp(line)}; "
+                          f"what came before it is frozen history")
+    else:
+        raise Refused(f"--stamp {stamp!r}: a stamp of {line}, its date tag such as 2026-12-05")
+    standard = Standard(source, ref or f"refs/tags/{stamp}")
+    subject = standard.subject()
+    if ref is None and (subject is None or not re.search(rf"\btehas-standard {line}(\.[0-9]+)?\b", subject)):
+        raise Refused(f"--stamp {stamp}: not an annotated tag naming a version of {line} "
+                      f"(its subject: {subject!r})")
+    if standard.read(f"{line}/coding.md") is None:
+        raise Refused(f"--stamp {stamp}: its tree has no {line}/coding.md")
+    return standard
 
 
 def sha(data):
@@ -443,7 +497,13 @@ def defs_of(standard, version, profiles):
     return out
 
 
-def migrate(root, version, standard, directory, stamp):
+def link_tag(version, standard, stamp, follow):
+    """The ref AGENTS.md links: the head tag for a follower, else the stamp
+    or the fetched tag."""
+    return version if follow else (stamp or standard.tag)
+
+
+def migrate(root, version, standard, directory, stamp, follow=False):
     files = tracked(root)
     for name in (POINTER, CONFIG):
         if f"{DOT}/{name}" in files:
@@ -455,7 +515,9 @@ def migrate(root, version, standard, directory, stamp):
     defs = defs_of(standard, directory, standard.profiles(directory))
     config, taken = split(read(root, CONFIG), defs, CONFIG)
     used = sorted({defs[i]["profile"] for i in taken})
-    vendored = {f"{LIBRARY_DIR}/{p}.toml": standard.read(f"{directory}/checks/{p}.toml") for p in used}
+    # a follower reads the libraries from the line's head at each run
+    vendored = {} if follow else {f"{LIBRARY_DIR}/{p}.toml": standard.read(f"{directory}/checks/{p}.toml")
+                                  for p in used}
     for name in SCRIPTS:
         if f"scripts/{name}" in files and runs(root, files, name):
             data = standard.read(f"tools/{name}")
@@ -483,7 +545,7 @@ def migrate(root, version, standard, directory, stamp):
             text = read(root, path)
             new = mentions(text)
             if path == "AGENTS.md":
-                new = agents(new, version, stamp or standard.tag, directory)
+                new = agents(new, version, link_tag(version, standard, stamp, follow), directory)
             if new != text:
                 write(root, path, new)
                 changed.append(path)
@@ -491,7 +553,7 @@ def migrate(root, version, standard, directory, stamp):
     return taken, sorted(vendored)
 
 
-def sync(root, version, standard, directory, stamp):
+def sync(root, version, standard, directory, stamp, follow=False):
     path = f"{DOT}/{POINTER}"
     if not os.path.isfile(os.path.join(root, path)):
         raise Refused(f"{path}: not here; move the repository with `migrate` first")
@@ -506,10 +568,14 @@ def sync(root, version, standard, directory, stamp):
         if kit is None and pinned_kit:
             raise Refused(f"{pinned_kit[0]}: pinned, and the standard at {version} has no {KIT_LIST}")
         kit_folder(root, {*pinned_kit, *(kit or {})})
+    # the files to take: the pinned scripts, and the libraries unless the
+    # repository follows the line (it then reads them from the head)
+    libs = {f"{LIBRARY_DIR}/{p}.toml" for p in profiles}
+    wanted = {p for p in sums if not p.startswith(f"{ORACLE}/") and p not in libs}
+    if not follow:
+        wanted |= libs
     new = {}
-    for p in sorted(sums):
-        if p.startswith(f"{ORACLE}/"):
-            continue
+    for p in sorted(wanted):
         data = standard.read(source_of(p, directory))
         if data is None:
             raise Refused(f"{p}: the standard at {version} has no {source_of(p, directory)}")
@@ -518,7 +584,7 @@ def sync(root, version, standard, directory, stamp):
     for p, data in sorted((kit or {}).items()):
         write(root, p, data)
         new[p] = sha(data)
-    gone = [p for p in pinned_kit if p not in new]
+    gone = [p for p in sorted({*pinned_kit, *(libs if follow else ())}) if p not in new]
     for p in gone:
         git("rm", "-q", "-f", "--ignore-unmatch", "--", p, cwd=root)
         if os.path.exists(os.path.join(root, p)):
@@ -527,7 +593,7 @@ def sync(root, version, standard, directory, stamp):
     changed = [path, *sorted(new)]
     if "AGENTS.md" in tracked(root):
         agents_text = read(root, "AGENTS.md")
-        new_agents = agents(agents_text, version, stamp or standard.tag, directory)
+        new_agents = agents(agents_text, version, link_tag(version, standard, stamp, follow), directory)
         if new_agents != agents_text:
             write(root, "AGENTS.md", new_agents)
             changed.append("AGENTS.md")
@@ -535,10 +601,16 @@ def sync(root, version, standard, directory, stamp):
     return sorted(new)
 
 
+def follows(version, stamp):
+    """Whether a pointer follows its line: a living line named bare, with no
+    stamp. A bare `v2` with none is the frozen v2 of history."""
+    return living(version) and "." not in version and stamp is None and version not in LIVING_SINCE
+
+
 def check(root, source):
-    """The line pointer's drift check: the stamp the pointer records against
-    the line's head, read with one `ls-remote`. A frozen stamp, and a stamp
-    pointer, have nothing to follow."""
+    """Where the pointer stands against its line. A follower is in step when
+    the scripts it vendors are the head's (exit 1 names the sync); a frozen
+    pointer says where it is frozen and names a newer stamp (exit 0)."""
     for path in (f"{DOT}/{POINTER}", POINTER):
         if os.path.isfile(os.path.join(root, path)):
             doc = tomllib.loads(read(root, path))
@@ -549,16 +621,30 @@ def check(root, source):
     version = standard.get("version")
     if not isinstance(version, str) or not VERSION.fullmatch(version):
         raise Refused(f"the pointer names no version this tool knows: {version!r}")
-    if not living(version) or "." in version or (version in LIVING_SINCE and "stamp" not in standard):
-        # a bare major that turned living, with no stamp recorded, is
-        # that major's frozen history; `sync --version` it to follow the line
+    pinned = standard.get("stamp")
+    if not living(version) or "." in version or (version in LIVING_SINCE and pinned is None):
         print(f"{version}: a frozen stamp; nothing to follow.")
         return 0
-    stamp, _ = head_stamp(source, version)
-    if standard.get("stamp") == stamp:
-        print(f"{version} at {stamp}: the line's head, in step.")
+    head, at = head_stamp(source, version)
+    if pinned is not None:
+        newer = "" if pinned == head else f"; the line's head is {head}: sync --version {version} to follow it"
+        print(f"{version} frozen at {pinned}{newer}.")
         return 0
-    print(f"{version} records {standard.get('stamp') or 'no stamp'}, and the line's head is {stamp}: "
+    behind = []
+    for p in sorted(doc.get("sha256", {})):
+        if p.startswith("scripts/"):
+            data = at.read(source_of(p, version))
+            mine = os.path.join(root, p)
+            if data is None or not os.path.isfile(mine):
+                behind.append(p)
+                continue
+            with open(mine, "rb") as f:
+                if sha(f.read()) != sha(data):
+                    behind.append(p)
+    if not behind:
+        print(f"{version} follows the line, head at {head}: in step.")
+        return 0
+    print(f"{version} follows the line, head at {head}, and {', '.join(behind)} differ from the head's: "
           f"run python3 -I dot_tehas.py sync --version {version} --root {root}", file=sys.stderr)
     return 1
 
@@ -569,6 +655,7 @@ def main(argv=None):
     ap.add_argument("--version", help="the standard's version or line, such as v2.1 or v4")
     ap.add_argument("--root", default=".")
     ap.add_argument("--from", dest="source", default=STANDARD_URL, help="where tehas-standard is fetched from")
+    ap.add_argument("--stamp", help="freeze a line at this stamp, its date tag such as 2026-12-05")
     ap.add_argument("--ref", help="the commit to read (default refs/tags/VERSION; a bare line takes its head)")
     ap.add_argument("--no-run", action="store_true", help="do not run scripts/architecture.py afterwards")
     a = ap.parse_args(argv)
@@ -583,28 +670,38 @@ def main(argv=None):
         if living(a.version) and "." in a.version and rank(a.version) < rank(first_stamp(directory)):
             raise Refused(f"--version {a.version}: below {directory}'s first stamp {first_stamp(directory)}; "
                           f"what came before it is frozen history")
-        stamp = None
-        ref = a.ref or f"refs/tags/{a.version}"
-        if living(a.version) and "." not in a.version:
-            stamp, head = head_stamp(a.source, a.version)
-            ref = a.ref or f"refs/tags/{stamp}"
-        standard = Standard(a.source, ref)
-        if stamp is None and directory != a.version and (standard.read(f"{a.version}/coding.md") is not None
-                                                         or standard.read(f"{directory}/coding.md") is None):
-            # a stamp of a line that turned living, read where the tree still
-            # holds its frozen directory (v2.1/): history, byte for byte; a
-            # tree with neither is refused naming the version's own
-            directory = a.version
-        if stamp is not None and standard.commit != head:
-            raise Refused(f"{a.version}: --ref {ref} is not the line's head; a line pointer follows its head "
-                          f"(now {stamp}), and a draft on another ref is not pinnable")
-        took = f"{a.version}, resolved to {stamp}" if stamp else a.version
+        if a.stamp is not None and not (living(a.version) and "." not in a.version):
+            raise Refused(f"--stamp goes with a line, such as --version v3; {a.version} is frozen itself")
+        stamp, follow = a.stamp, False
+        if stamp is not None:
+            standard = stamp_of(a.source, directory, stamp, a.ref)
+            took = f"{a.version}, frozen at {stamp}"
+        elif living(a.version) and "." not in a.version:
+            stamp, standard = head_stamp(a.source, a.version)
+            if a.ref is not None and Standard(a.source, a.ref).commit != standard.commit:
+                raise Refused(f"{a.version}: --ref {a.ref} is not the line's head; a line follows its "
+                              f"head (now {stamp}), and a draft on another ref is not taken")
+            follow = follows(a.version, None)
+            if follow:
+                took = f"{a.version}, following the line (head at {stamp})"
+                stamp = None
+            else:
+                took = f"{a.version}, frozen at {stamp}, the line's head"
+        else:
+            standard = Standard(a.source, a.ref or f"refs/tags/{a.version}")
+            if directory != a.version and (standard.read(f"{a.version}/coding.md") is not None
+                                           or standard.read(f"{directory}/coding.md") is None):
+                # a stamp of a line that turned living, read where the tree
+                # still holds its frozen directory (v2.1/): history, byte
+                # for byte; a tree with neither is refused naming its own
+                directory = a.version
+            took = a.version
         if a.command == "migrate":
-            taken, vendored = migrate(a.root, a.version, standard, directory, stamp)
+            taken, vendored = migrate(a.root, a.version, standard, directory, stamp, follow)
             print(f"Moved to {DOT}/ at {took} ({standard.commit}).")
             print(f"Checks now defined by the library: {', '.join(taken) or 'none'}.")
         else:
-            vendored = sync(a.root, a.version, standard, directory, stamp)
+            vendored = sync(a.root, a.version, standard, directory, stamp, follow)
             print(f"Took {took} ({standard.commit}).")
         print(f"Vendored: {', '.join(vendored) or 'nothing'}.")
     except (Refused, OSError, tomllib.TOMLDecodeError) as e:
