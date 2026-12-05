@@ -221,14 +221,16 @@ person who knows one knows the rest:
 1. **Help.** `-h`, `--help` and `help` print the same text to stdout
    and exit 0. It starts with `usage: <program> ...` and lists each
    command with what it does, in plain words.
-2. **Version.** `--version` and `version` print one line,
-   `<program> <version>`, to stdout and exit 0. The version is the
-   part's semantic version (C3).
+2. **Version.** `--version` prints one line, `<program> <version>`,
+   to stdout and exits 0; a `version` command MAY print the same. The
+   version is the part's semantic version (C3). `-v` and `-V` never
+   print the version.
 3. **Wrong usage.** An unknown command or flag, or a missing argument,
    prints `<program>: <what was wrong>` as the first line on stderr,
    then the usage line, and exits 2. It never starts anything.
 4. **Exit statuses.** 0 done; 1 failed; 2 wrong usage; 78 malformed
-   settings (C7); 130 stopped by an interrupt. A command's own further
+   settings (C7); 130 stopped by an interrupt (128 and the signal's
+   number, as a shell reports it). A command's own further
    statuses lie between 3 and 63 and are listed in the contract. A
    public command whose statuses differ today keeps them until the
    part's next major, and its contract lists the difference (C4).
@@ -246,7 +248,10 @@ person who knows one knows the rest:
    status 2 and names the flag that answers it. `--yes` takes every
    default. An act that destroys (machines, data, a release) asks for
    its target's name typed, and `--yes` alone never passes that
-   question.
+   question. A person's no ends the command with status 1 and
+   `<program>: not done: <what was declined>` on stderr; it has no
+   status of its own, since a program that is not on a terminal never
+   asks.
 8. **Its own upkeep.** A program that installs itself offers `doctor`
    (each check with its result and, for a failure, its fix; status 1
    when one fails), `update [<tag>]` (the newest stable release, or the
@@ -257,7 +262,7 @@ person who knows one knows the rest:
 
 *Checked:* the program's own tests run the built program: the three
 help forms print the same text with status 0, `--version` prints one
-line, an unknown command exits 2 with one line on stderr before the
+line and `-v` does not, an unknown command exits 2 with one line on stderr before the
 usage, and with `NO_COLOR` set or a pipe for stdout no escape sequence
 is written. The rest in review ([v3/repository.md](repository.md) §5).
 

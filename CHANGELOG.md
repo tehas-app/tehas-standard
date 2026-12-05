@@ -98,11 +98,11 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   path-depends on another repository, nor reads another program's
   files. A moved command stays as a pointer for the current major.
 - One command line for every program (contracts C10): the same help
-  (`-h`, `--help`, `help`), version line, wrong usage (exit 2, one line
+  (`-h`, `--help`, `help`), `--version` (never `-v`), wrong usage (exit 2, one line
   on stderr first), exit statuses (0, 1, 2, 78, 130; a command's own
   from 3 to 63), streams (results on stdout, `--json`, no colour off a
   terminal or with `NO_COLOR`), errors, prompts (none off a terminal;
-  `--yes`; a destroying act asks its target's name), upkeep commands
+  `--yes`; a destroying act asks its target's name; a no exits 1), upkeep commands
   (`doctor`, `update`, `uninstall`) and XDG files. Patterns §7 adds the
   Unix philosophy, the rule of composition and command line
   conventions.
