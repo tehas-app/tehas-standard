@@ -40,7 +40,11 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
-## v3.4 (draft)
+## v3.4
+
+Stamped as `2026-12-05.6` at 3659e5f, not verified: no released
+reference declares v3 yet. The head `v3` sits there. A repository frozen
+at it writes `version = "v3"`, `stamp = "2026-12-05.6"`.
 
 - Every feature has a flag (contracts C11). A repository lists its
   features in `.tehas/features.toml`, each with its state, default, date
