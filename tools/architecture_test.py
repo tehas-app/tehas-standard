@@ -2318,6 +2318,23 @@ class Following(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("v3 frozen at 2026-12-05", out)
 
+    def test_after_the_head_moves_a_follower_takes_the_new_stamp_and_a_frozen_one_keeps_its_own(self):
+        s, follower = line_standard(), follower_repo()
+        frozen = split_repo(extra=RS_ESCAPE)
+        lib = LIBRARY.format(pattern="/api/")
+        frozen.write(".tehas/tehas.toml", FOLLOWER.replace('version = "v3"\n', 'version = "v3"\nstamp = "2026-12-05"\n')
+                     + f'\n[sha256]\n".tehas/checks/rust.toml" = "{sha(lib)}"\n')
+        frozen.write("AGENTS.md", agents("v3"))
+        s.write("v3/checks/rust.toml", LIBRARY.format(pattern="/api/[ab]"))
+        s.commit()
+        stamp(s, "2026-12-06", "v3.3")
+        code, out = self.run_from(follower, s)
+        self.assertEqual(code, 1, out)
+        self.assertIn("v3 resolved to 2026-12-06", out)
+        code, out = self.run_from(frozen, s)
+        self.assertEqual(code, 0, out)
+        self.assertIn("v3 frozen at 2026-12-05", out)
+
     def test_a_stamp_that_is_neither_a_date_nor_the_lines_is_refused(self):
         with self.assertRaises(architecture.Unreadable) as e:
             architecture.standard_in_doc({"standard": {"url": URL, "version": "v3", "stamp": "2026-13-01"}}, "t")

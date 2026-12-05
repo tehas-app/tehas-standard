@@ -30,8 +30,12 @@ skips every check when the value found is not `ENFORCED`. A repository at
 1. **Knows the versions up to its tag**, majors and minors (a minor is
    `vN.M`, ordered by number, so `v2.9` is below `v2.10`; `M` runs from
    1 in frozen history and from 0 in a living line): `v1`, `v2`,
-   `v2.1`, ..., the line `v3` with its recorded `stamp`, and the stamps
-   `v3.0`, `v3.1`, ... A value it does not know is refused by
+   `v2.1`, ..., the line `v3`, followed or frozen with `stamp`, and the
+   stamps `v3.0`, `v3.1`, ... The pointer and its two shapes are
+   defined in [repository.md](repository.md) §1: `version = "v3"` alone
+   follows the line, and each run resolves the line's latest stamp;
+   `stamp = "<date tag>"` beside it freezes the run at that stamp. A run
+   prints the stamp it resolved or was frozen at. A value it does not know is refused by
    name ("this script is tehas-standard v3; take the script of v4 for v4"),
    never skipped.
 2. **Enforces in order.** The checks run at `v2` and every later version.
@@ -86,9 +90,11 @@ skips every check when the value found is not `ENFORCED`. A repository at
    pointer is there but cannot be read needs a head at least as high as
    any version that broken text spells out, and at least `v2`. A base
    is read in the form it was written in: a bare `version = "v3"` with
-   no `stamp`, the v3 draft's form from before the line had stamps, is
-   read as that draft, below every stamp of the line, and lends its
-   libraries like any other base. At the head that form is refused.
+   no `stamp` that still pins vendored libraries, the v3 draft's form
+   from before the line had stamps, is read as that draft, below every
+   stamp of the line, and lends its libraries like any other base. At
+   the head that form is refused: a follower vendors no library, and a
+   repository that keeps them freezes with `stamp`.
 10. **Keeps v2's rules for the test itself:** ratchets that fail above and
    below their `max`; with `--base`, a raised `max`, a removed check or a
    changed scope needs a new `why`.
@@ -98,9 +104,13 @@ skips every check when the value found is not `ENFORCED`. A repository at
 `architecture_test.py` gains, at least:
 
 - `v3` is enforced, not skipped;
-- `v3.1` is enforced with the checks `v3/coding.md` names in the tree of
-  the stamp `v3.1`; the line `v3` needs its `stamp` key, and is checked
-  at that stamp;
+- the line `v3` with no `stamp` follows: each run resolves the line's
+  latest stamp and prints it. With a standard of two stamps whose head
+  has moved to the second, a follower is checked at the second and a
+  repository with `stamp` set to the first is still checked at the
+  first, each run naming its stamp;
+- `v3` frozen at a stamp is enforced with the checks `v3/coding.md`
+  names in that stamp's tree;
 - `v4`, which the script does not know, is refused by name;
 - at `v3` a check with `rule = "R11"` (and `R12` to `R14`) is accepted, `R15`
   is refused by name, and at `v2` `R11` is refused;

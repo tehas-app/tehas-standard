@@ -3,15 +3,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """Stamps tehas-standard versions, and rounds the references.
 
-    scripts/tag.py verify  --repo DIR [--repo DIR ...]
-    scripts/tag.py <version> --repo DIR [--repo DIR ...] [--dry-run]
+    scripts/tag.py verify  --repo ROLE=DIR [--repo ROLE=DIR ...]
+    scripts/tag.py <version> --repo ROLE=DIR [--repo ROLE=DIR ...] [--dry-run]
 
 A stamp is a date tag: today's UTC date, `.2` and up for a further one
 the same day, annotated, its subject naming the version ("tehas-standard
 v3.2"). The version is a label in the subject and the changelog, never a
 tag name. The note carries the version's changelog entry and the round's
-verdict: "conformant" when every reference given holds at its latest
-stable release declaring the version, "NOT VERIFIED" otherwise.
+verdict: "conformant" when every expected reference is given and holds
+at its latest stable release declaring the version, "NOT VERIFIED"
+otherwise.
 
 A reference is always a specific version of an implementation: its
 latest stable release (a `vN.M.P` tag, prereleases aside) whose pointer
@@ -21,9 +22,12 @@ standard version it meets: older releases are never re-verified. The
 numbers are the app's own and say nothing about the standard: if
 `v13.3.7` declares `v2`, it is the reference for `v2`; if `v13.3.8`
 declares `v3`, it is the one for `v3`, not `v13.3.7`. Each implementation
-is given as `--repo` (for tehas: the factory, the industry and the
-obeya; the standard itself is universal, and each owner names its own
-evidence).
+is given as `--repo ROLE=DIR`, one for each role of REFERENCES (for
+tehas: `factory`, `industry` and `obeya`; the standard itself is
+universal, and each owner names its own evidence). Each role takes a
+repository of its own. A round with a role not given is not clean, and
+the note has one line for each role, by its role name, never by a
+local directory's name.
 
 `verify` runs the round without stamping: each reference's tree, taken
 into a temporary worktree, runs by its declared version's canonical
@@ -85,6 +89,7 @@ LIVING_FROM = 3  # majors from here are born living lines, first stamp vN.0 (pro
 LIVING_SINCE = {"v2": "v2.1"}  # earlier majors ruled living: the line's first living stamp
 FROZEN_UNTIL = {"v2": "2026-11-30"}  # and the last date tag of its frozen history, which stays as it is
 HEAD_AT = re.compile(r"tehas-standard (v[1-9][0-9]*) head at ([0-9]{4}-[0-9]{2}-[0-9]{2}(?:\.(?:[2-9]|[1-9][0-9]+))?)")
+REFERENCES = ("factory", "industry", "obeya")  # the roles a clean round needs, each its own repository (VERSIONS.md "Tags")
 LEGACY_STAMPS = {"v3.0", "v3.1"}  # named stamps made before stamps became date tags (owner 2026-12-05); no new one
 
 
@@ -247,35 +252,77 @@ def conformant(repo: pathlib.Path, app_tag: str, version, source=None):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def reference_args(values):
+    """{role: repository} from `--repo ROLE=DIR` values, and the reasons
+    they cannot make a round: an unknown role, a role given twice, or
+    one repository given for two roles."""
+    repos, bad, seen = {}, [], {}
+    for value in values:
+        role, sep, path = value.partition("=")
+        if not sep or not path:
+            bad.append(f"--repo {value}: give it as ROLE=DIR, ROLE one of {', '.join(REFERENCES)}")
+            continue
+        if role not in REFERENCES:
+            bad.append(f"--repo {value}: {role} is not a reference role; the roles are {', '.join(REFERENCES)}")
+            continue
+        if role in repos:
+            bad.append(f"--repo {value}: {role} is given twice")
+            continue
+        repo = pathlib.Path(path).resolve()
+        common = git_ok("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=repo) \
+            if repo.is_dir() else None
+        same = pathlib.Path(common.strip()).resolve() if common else repo
+        if same in seen:
+            bad.append(f"--repo {value}: the repository of {seen[same]} again; each role takes its own")
+            continue
+        seen[same] = role
+        repos[role] = repo
+    return repos, bad
+
+
 def round_lines(repos, only=None, source=None):
     """The round's verdict lines, the failing ones among them, and the
-    lines about the version the stamp would name (when `only` is set)."""
+    lines about the version the stamp would name (when `only` is set),
+    one for each role of REFERENCES. `repos` maps a role to its
+    repository; a role it lacks fails the round."""
     lines, bad, for_version = [], [], []
     want = reference_key(only) if only else None  # a living stamp's references declare its line
-    for repo in repos:
+    for role in REFERENCES:
+        repo = repos.get(role)
+        if repo is None:
+            line = f"{role}: not given; the round is not complete"
+            lines.append(line)
+            bad.append(line)
+            for_version.append(f"{role}: not given")
+            continue
         if git_ok("rev-parse", "--git-dir", cwd=repo) is None:
-            bad.append(f"{repo}: not a git repository")
+            bad.append(f"{role} ({repo}): not a git repository")
+            for_version.append(f"{role}: not a git repository")
             continue
         refs = references(repo)
         if not refs:
-            bad.append(f"{repo}: no stable release declares a tehas-standard version; "
+            bad.append(f"{role} ({repo}): no stable release declares a tehas-standard version; "
                        "nothing there can be labelled conformant")
+            if want:
+                for_version.append(f"{role}: no release declares {want}")
             continue
         for version, tag in sorted(refs.items(), key=lambda kv: [-int(x) for x in kv[0][1:].split(".")]):
             if want and version != want:
                 continue
             ok, note = conformant(repo, tag, version, source if only else None)
-            line = f"{repo}: {tag} is the reference for {version}: {'conformant' if ok else f'not conformant ({note})'}"
+            line = f"{role} ({repo}): {tag} is the reference for {version}: " \
+                   f"{'conformant' if ok else f'not conformant ({note})'}"
             lines.append(line)
             if version == want:
-                for_version.append(f"{repo.name}: {tag} at {version} {'conformant' if ok else 'not conformant'}")
+                for_version.append(f"{role}: {tag} at {version} {'conformant' if ok else 'not conformant'}")
             if not ok:
-                bad.append(f"{repo}: {tag} is not conformant at {version}; it can never be labelled conformant")
+                bad.append(f"{role} ({repo}): {tag} is not conformant at {version}; "
+                           "it can never be labelled conformant")
         if want and want not in refs:
-            line = f"{repo}: no stable release declares {want}; it cannot be conformant"
+            line = f"{role} ({repo}): no stable release declares {want}; it cannot be conformant"
             lines.append(line)
             bad.append(line)
-            for_version.append(f"{repo.name}: no release declares {want}")
+            for_version.append(f"{role}: no release declares {want}")
     return lines, bad, for_version
 
 
@@ -331,7 +378,8 @@ def preflight(version) -> list[str]:
 def self_check() -> list[str]:
     bad = []
     for cmd in ([sys.executable, "-I", "scripts/check.py"],
-                [sys.executable, "-I", "-m", "unittest", "discover", "-s", "tools", "-p", "*_test.py"]):
+                [sys.executable, "-I", "-m", "unittest", "discover", "-s", "tools", "-p", "*_test.py"],
+                [sys.executable, "-I", "-m", "unittest", "discover", "-s", "scripts", "-p", "*_test.py"]):
         out = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
         if out.returncode != 0:
             tail = (out.stdout + out.stderr).strip().splitlines()
@@ -352,11 +400,17 @@ def new_tag() -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[1])
     ap.add_argument("command", help="the version to stamp, or verify")
-    ap.add_argument("--repo", action="append", required=True, type=pathlib.Path,
-                    help="a verified implementation, one flag each (the factory, the industry, the obeya)")
+    ap.add_argument("--repo", action="append", default=[], metavar="ROLE=DIR",
+                    help=f"a reference and its role, one flag each ({', '.join(REFERENCES)}); "
+                         "a role not given leaves the round not clean")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
-    repos = [r.resolve() for r in a.repo]
+    repos, bad = reference_args(a.repo)
+    if bad:
+        for line in bad:
+            print(line, file=sys.stderr)
+        print(f"{len(bad)} failure(s); the round cannot run")
+        return 1
 
     if a.command == "verify":
         lines, bad, _ = round_lines(repos)

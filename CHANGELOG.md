@@ -40,7 +40,57 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
-## v3.2 (draft)
+## v3.3 (draft)
+
+- One program, one task (architecture A8). Each program of the
+  system does one task, said in one sentence in its README and
+  contract. A program that needs another's task uses its released
+  program through its external API, or a library its owner publishes,
+  at the versions it states it fits; it never copies, vendors or
+  path-depends on another repository, nor reads another program's
+  files. A moved command stays as a pointer for the current major.
+- One command line for every program (contracts C10): the same help
+  (`-h`, `--help`, `help`), `--version` (never `-v`), wrong usage (exit 2, one line
+  on stderr first), exit statuses (0, 1, 2, 78, 130; a command's own
+  from 3 to 63), streams (results on stdout, `--json`, no colour off a
+  terminal or with `NO_COLOR`), errors, prompts (none off a terminal;
+  `--yes`; a destroying act asks its target's name; a no exits 1), upkeep commands
+  (`doctor`, `update`, `uninstall`) and XDG files. Patterns §7 adds the
+  Unix philosophy, the rule of composition and command line
+  conventions.
+- The pointer has one definition, in repository §1, and the
+  architecture script's document refers to it: `version = "v3"` alone
+  follows the line and each run resolves its latest stamp; with
+  `stamp = "<date tag>"` the run is frozen at that stamp. Its tests list
+  said the line needs its `stamp` key, which the script no longer
+  required since v3.2. A test shows a follower and a frozen repository
+  after the head moves: the follower takes the new stamp, the frozen one
+  keeps its own, and each run names its stamp.
+- Plugin terms cover both installations (plugins §1). A plugin is what
+  the host vets, approves and runs, from a release by commit or
+  sideloaded by digest; a grant is given for one approved installation.
+  A table says what the host records for each and when it asks again.
+  No rule changes.
+- A host checklist (plugins §13a, informative): for each obligation,
+  when it applies, the section that rules it and the evidence that
+  section names. It adds no requirement. §3a's closing notes, its
+  *Checked* paragraph among them, move back from the end of §3b to §3a.
+- `scripts/tag.py` takes each reference with its role,
+  `--repo factory=DIR`, `industry=DIR`, `obeya=DIR`, each role a
+  repository of its own. A round is conformant only when all three are
+  given and hold: before this, one passing reference given alone made a
+  clean round. The note has one line for each role, by role name.
+  `scripts/tag_test.py` holds its tests, run in CI.
+- `scripts/check.py` reads each living stamp's note against the table of
+  versions in VERSIONS.md: the row names the stamp and says "not
+  verified" exactly when the note does.
+
+## v3.2
+
+Stamped as `2026-12-05.3` at a56b38e, not verified: no released
+reference declares v3 yet. The head `v3` sits there. A repository frozen
+at it writes `version = "v3"`, `stamp = "2026-12-05.3"`.
+
 
 - One source for a contract, in either direction (contracts C2,
   architecture A2). Inside the owner, a schema and the owner's types
@@ -91,23 +141,6 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   named stamp is made after `v3.1`, and on 2026-12-05 the named tags
   `v3.0` and `v3.1` were replaced by their date tags `2026-12-05` and
   `2026-12-05.2`.
-
-- One program, one task (architecture A8). Each program of the
-  system does one task, said in one sentence in its README and
-  contract. A program that needs another's task uses its released
-  program through its external API, or a library its owner publishes,
-  at the versions it states it fits; it never copies, vendors or
-  path-depends on another repository, nor reads another program's
-  files. A moved command stays as a pointer for the current major.
-- One command line for every program (contracts C10): the same help
-  (`-h`, `--help`, `help`), `--version` (never `-v`), wrong usage (exit 2, one line
-  on stderr first), exit statuses (0, 1, 2, 78, 130; a command's own
-  from 3 to 63), streams (results on stdout, `--json`, no colour off a
-  terminal or with `NO_COLOR`), errors, prompts (none off a terminal;
-  `--yes`; a destroying act asks its target's name; a no exits 1), upkeep commands
-  (`doctor`, `update`, `uninstall`) and XDG files. Patterns §7 adds the
-  Unix philosophy, the rule of composition and command line
-  conventions.
 
 ## v3.1
 

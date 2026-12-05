@@ -35,13 +35,13 @@ requirement.
 
 | Term | Meaning |
 | --- | --- |
-| a plugin | An addition to a host: a git repository, pinned by commit, whose release package the host vets and runs with the grants it was given. What a builder writes |
+| a plugin | An addition to a host that the host vets, approves and runs with the grants it was given: a git repository pinned by commit, whose release package the host runs (§3a), or a sideloaded release package pinned by its digest (§3b). What a builder writes |
 | a release package | The one archive a plugin's release carries: its manifest, `dist/` and skill files, built by the release workflow from the tagged commit (§3a). What a host runs. Its identity is its digest |
 | a host | The program that pins, vets and runs plugins and serves their views. The factory is the host today. Under architecture rule A7 the industry's shell draws the views (see Open for the owner) |
 | the operator | The host's service that runs plugins, each run in a fresh WebAssembly instance |
 | a builder | Whoever writes and builds a plugin |
 | an admin | The person who manages a host's plugins: pins, approves, grants, turns on |
-| a grant | One capability a plugin may use on one host, given for one commit |
+| a grant | One capability a plugin may use on one host, given for one approved installation: a commit and its package digest, or a sideloaded package's digest (§5) |
 | a tool | A function a plugin offers to the chats (`tool:<id>`), which a model calls. Never a name for a plugin |
 | a module | An ES module (a file of `dist/`) or a WebAssembly module (`dist/wasm/<name>.wasm`). Never a name for a plugin |
 | our own plugins | Plugins on the host's signed vetted list, annexes' plugins included |
@@ -52,6 +52,15 @@ requirement.
 | an adapter plugin | A plugin of `kind: "adapter"`: an adapter the core calls on its own path, under §2a |
 | a cycle plugin | A plugin of `kind: "cycle"`: code the host loads into the agent of a cycle, so the agent gains a feature, under §2b |
 | an ordinary plugin | Any plugin that is not an adapter plugin or a cycle plugin |
+
+A plugin reaches a host in one of two ways. What the host records and
+approves, and when it asks again, follow from the way (guarantee 2, §3a,
+§3b, §5):
+
+| Installation | What the host records and approves | When a new approval is needed |
+| --- | --- | --- |
+| From a release (§3a) | The git URL, the full commit, the release package's digest and the grants given. The host runs only that digest | Before a new commit runs; until then the last approved commit keeps running |
+| Sideloaded (§3b) | The uploaded package's digest and the grants given, marked not verified | A new version is a new upload and a new approval |
 
 ## 2. The guarantees
 
@@ -360,6 +369,25 @@ runs those bytes and no others.
   release, changes nothing a host runs: the approved digest no longer
   matches, and the plugin is refused until a new one is approved.
 
+*Informative:* a gzipped tar was chosen because every platform and
+language reads it without extra tools, as npm packages and Rust crates
+are shipped; xz was weighed and not taken, since packages are small and
+gzip needs less memory and time to read. The index gives the package an
+identity that does not depend on an archiver's or a compressor's
+bytes. The rule exists so that what a host runs is known to be compiled
+from the source at one commit, by a build anyone can repeat, and so that
+built code stays out of the repository's history.
+
+*Checked:* the host's tests show a package refused for each archive rule,
+for an index that does not match its files, for a digest that differs from
+the approved one, for a manifest that differs from the tagged commit's,
+and for a pin whose commit has no release. The audit's tests show a
+tracked `dist/` refused and a rebuild that differs reported as "binary
+only". A plugin repository's release workflow builds, packs and attests
+in one job.
+
+*Patterns* ([patterns.md](patterns.md) §8): vet the artifact you run.
+
 ## 3b. Sideloading
 
 A third-party plugin need not live on a code host the host can reach. An
@@ -419,25 +447,6 @@ while its setting is off and when it asks beyond the admin's grants; and the not
 and a view, drawn outside the view's frame.
 
 *Patterns* ([patterns.md](patterns.md) §3, §8): fail closed; vet the artifact you run.
-
-*Informative:* a gzipped tar was chosen because every platform and
-language reads it without extra tools, as npm packages and Rust crates
-are shipped; xz was weighed and not taken, since packages are small and
-gzip needs less memory and time to read. The index gives the package an
-identity that does not depend on an archiver's or a compressor's
-bytes. The rule exists so that what a host runs is known to be compiled
-from the source at one commit, by a build anyone can repeat, and so that
-built code stays out of the repository's history.
-
-*Checked:* the host's tests show a package refused for each archive rule,
-for an index that does not match its files, for a digest that differs from
-the approved one, for a manifest that differs from the tagged commit's,
-and for a pin whose commit has no release. The audit's tests show a
-tracked `dist/` refused and a rebuild that differs reported as "binary
-only". A plugin repository's release workflow builds, packs and attests
-in one job.
-
-*Patterns* ([patterns.md](patterns.md) §8): vet the artifact you run.
 
 ## 4. The manifest
 
@@ -943,6 +952,33 @@ tehas-standard version it meets:
       asks only `cycle:<role>` and never for a role that reviews;
       `dist/agent/` holds all the agent loads, every third-party package in
       it verified, and downloads nothing when it runs.
+
+## 13a. A conformant host
+
+*Informative.* A host author's route through this standard. Each row
+names when it applies, the section that rules it and the evidence that
+section names. The sections hold the requirements and their exceptions;
+this list adds none. An adapter plugin keeps the guarantees except where
+§2a says otherwise, and a cycle plugin except where §2b says otherwise,
+so a host that runs them reads those sections before §2's tests.
+
+| Applies to | Section | Evidence named there |
+| --- | --- | --- |
+| Every host | §2, the guarantees | A test of each guarantee on a running host, each named in the host's spec |
+| Every host | §3a, packages from a release | Tests refusing a package for each archive rule, an index that does not match, a digest other than the approved one, a manifest other than the tagged commit's and a pin whose commit has no release |
+| Every host | §4, the manifest | The closed schema in the host's `api/`, refusing a manifest that does not fit and an unknown `"plugin"` number |
+| Every host | §5, capabilities and grants | Tests refusing an unknown name, showing that turning a plugin on gives no grant an admin gives by hand, and that a commit asking for more keeps the last that fits running |
+| Every host | §6, the host API and the request gate | The host side generated from the WIT in `api/`, a surface list that only grows, and request gate tests refusing a request outside a plugin's destinations |
+| Every host | §7 and §8, `dist/` and WebAssembly modules | The host's check of `dist/` at vetting and before every deploy, and a module's binary read at every deploy |
+| A host that serves views | §9, views | The kit export check of each compiled import, and a frame policy the host writes from hashes |
+| Every host | §10, events | A test of the event list showing no event under `plugin-` or `annex-` |
+| A host that runs our own or blessed plugins | §11, trust | The audit record and provenance of each entry, and the tests §11 lists for the vetted list, its expiry, blessing and the signing job |
+| A host that runs adapter plugins | §2a, adapter plugins | Tests refusing `kind: "adapter"` from a plugin that is not blessed and a request outside the routes of the port call in flight |
+| A host that loads cycle plugins | §2b, cycle plugins | Tests refusing `kind: "cycle"` from a plugin that is not blessed and `cycle:<role>` for a role that reviews, and the cycle and vetting tests §2b lists |
+| A host that allows sideloading | §3b, sideloading | Tests refusing a sideload for each package rule, each §7 and §8 check, `kind` `adapter` or `cycle` and sideloading off, and showing the not-verified mark on the approval, the list and a view, outside the view's frame |
+| A host that takes uploads over MCP | §3b, over MCP | Tests of an MCP upload that only checks, and of an MCP install refused while its setting is off and when it asks beyond the admin's grants |
+| Every host | §12, its own spec | The host's spec, naming the tehas-standard version it meets and each item §12 lists |
+| Every host | §14, hardening | A host test of each item, on the operator and in the supported browsers, and the spec's list of how each process is confined |
 
 ## 14. Hardening
 
