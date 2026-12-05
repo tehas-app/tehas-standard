@@ -15,18 +15,21 @@ every major from `v3`. Read README.md and VERSIONS.md first.
 - **A living line is edited on purpose.** `v2/` from v2.1 and, from
   `v3`, each major is one directory that lives: a minor is a change to
   `vN/` plus a stamp, never a copied directory. The change lands
-  through a pull request like anything else, and the stamp makes it a version. main's line
-  is the standard's current text and technically always valid; the
-  stamps are what the references check and what followers pin.
-- **Tags: the name and the date.** In a living line the stamp is the
-  named tag, `v3.1`, made even when the round fails, its note then
-  saying NOT VERIFIED. The date tag, `2026-12-04` (`.2` and up the same
-  day), is made only by a clean round, on the stamp's commit, so it
-  always means verified on that date. Both are annotated, the subject
-  names the version ("tehas-standard v3.1"), and the body carries that
-  version's changelog notes. A stamp never moves. The line's head
-  (`vN`) is the only moving tag; it sits at the latest stamp with a
-  date tag. Frozen history keeps its date tags as they are.
+  through a pull request like anything else, and the stamp makes it a
+  version. main's line is the standard's current text and technically
+  always valid; the stamps are what the references check, what
+  followers resolve at each run and what a frozen repository pins.
+- **Stamps are dates.** In a living line a stamp is a date tag,
+  `2026-12-05` (`.2` and up the same day), made whatever the round
+  says. It is annotated, its subject names the version
+  ("tehas-standard v3.2"), and its body carries that version's
+  changelog notes and the round's verdict: conformant, or NOT
+  VERIFIED. A stamp never moves. The line's head (`vN`) is the only
+  moving tag; it sits at the line's latest stamp, and a repository
+  that writes `version = "vN"` resolves through it at each run. The
+  first two stamps of v3 are the named tags `v3.0` and `v3.1`; no
+  further named stamp is made. Frozen history keeps its date tags as
+  they are.
 - **Each version directory is complete.** `coding.md` is its root and names
   the other files valid with it.
 - **Rules use BCP 14 key words** (MUST, SHOULD, MAY) in capitals. Each rule
@@ -42,12 +45,12 @@ every major from `v3`. Read README.md and VERSIONS.md first.
 - **Check before you push:** `python3 -I scripts/check.py` and
   `python3 -I -m unittest discover -s tools -p '*_test.py'`.
 - **Tag through `scripts/tag.py`**, never `git tag`: it makes the
-  named tag, carries the changelog entry in the note and records the
-  round's verdict there. When the round is clean, the first time or on
-  a later run for the same stamp, it adds the date tag and moves the
-  line's head. The named tag is unconditional; conformant is a label
-  the references (the factory, the industry, the obeya) grant in a
-  clean round, shown by the date tag, never by the stamp alone.
+  date tag, carries the changelog entry in the note, records the
+  round's verdict there and moves the line's head. A later clean round
+  for a stamp that was not verified adds a date tag on the same commit
+  saying conformant. Conformant is a label the references (the
+  factory, the industry, the obeya) grant in a clean round, read from
+  the note, never from the stamp alone.
 - **Minors add, majors remove:** a minor adds rules or refines wording
   and never takes anything out; a removal or a breaking change opens a
   new major (v4), which need not resemble v3.

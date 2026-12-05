@@ -72,6 +72,23 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   by the branch after it. Branches identical at another index are paired
   first, so a reorder is no change; the branches left over are compared
   in order.
+- A part follows the line by writing `version = "v3"` (repository §1,
+  §1.3, §1.4; owner, 2026-12-05). Each run of the architecture test
+  resolves the line's latest stamp, prints it, and reads that stamp's
+  check libraries: a follower vendors no library and needs no pull
+  request to take a minor. `stamp = "<date tag>"` freezes the part at
+  one stamp, with vendored and pinned libraries and no network. Following
+  a line is never a downgrade from one of its stamps; an earlier date
+  stamp is. `dot_tehas.py sync --version v3` makes a follower and
+  `--stamp` freezes; `dot_tehas.py check` says when a follower's scripts
+  are not the latest stamp's.
+- A library check may carry `binding = "YYYY-MM-DD"`, the day it starts
+  to fail (repository §1.3). Until then its count shows as a warning, so
+  a changed pattern reaches followers before it fails them.
+- Stamps are date tags. `scripts/tag.py` makes the date tag whatever the
+  round says, writes the verdict in its note and moves the head `v3`
+  onto it; a later clean round adds a date tag on the same commit. No
+  named stamp is made after `v3.1`.
 
 ## v3.1
 

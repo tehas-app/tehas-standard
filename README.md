@@ -15,10 +15,8 @@ check libraries); before v2.1 it is `tehas.toml` at the root:
 # .tehas/tehas.toml
 [standard]
 url = "https://github.com/tehas-app/tehas-standard"
-version = "v3.0"    # a stamp ("v3.0") is frozen; a bare line name
-                    # ("v3", and "v2" with a stamp) follows the
-                    # line's head, the latest stamp that passed its
-                    # round
+version = "v3"      # the line: each run resolves its latest stamp
+# stamp = "2026-12-05"   # optional: freezes the repository at that stamp
 ```
 
 From that line a person or an agent picking up any piece of code finds
@@ -71,12 +69,13 @@ v2.1's text and lives on main. The tag `2026-11-26` keeps the frozen
 `v2`, and the tag `2026-11-30` keeps the frozen `v2.1/` directory, which
 is no longer on main. From `v3` a major is one directory
 that lives: `v3/` holds the whole v3 line, a minor is a change to it
-plus a stamp, and the stamp is the version, a named tag (`v3.1`). A
-clean round adds its date tag, so a date tag means verified on that
-date. v3's first stamp is `v3.0`. The bare `v3` marks the line's head,
-the latest stamp with a date tag; it only ever moves forward. Reading
-the standard is
-reading main; following a line with a pointer pins verified stamps.
+plus a stamp, and the stamp is a date tag (`2026-12-05`) whose note
+names the version and says whether the references held. v3's first two
+stamps are the named tags `v3.0` and `v3.1`. The bare `v3` marks the
+line's head, the latest stamp; it only ever moves forward. Reading the
+standard is reading main; a repository that writes `version = "v3"`
+follows the line, resolving its latest stamp at each run, and one that
+adds `stamp` is frozen there.
 Moving a repository between lines is planned from the diff of two
 directories, within a line from the diff of two stamps.
 [VERSIONS.md](VERSIONS.md) has the rules.
@@ -99,9 +98,8 @@ scripts/check.py    the repository's own check: links, frozen directories
 scripts/tag.py      the rounds and the stamp: verify runs each reference
                     (the latest stable release declaring the version)
                     under the canonical script; <version> makes the
-                    named tag, its note telling whether the round was
-                    clean, and a clean round adds the date tag and
-                    moves the head (frozen history: the date tag alone)
+                    date tag, its note telling whether the round was
+                    clean, and moves the line's head onto it
 tools/              tools a part runs: api_changes.py, the API delta between two commits;
                     architecture.py, the architecture script; dot_tehas.py, which
                     moves a repository to .tehas/ and takes a version (tools/README.md)
