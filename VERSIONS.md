@@ -64,22 +64,27 @@ directory of its own. Repositories move up to it; none moves back to
 Two regimes live in this repository, and history keeps its own.
 
 **Frozen history (`v1`, `v2`, `v2.1`).** Each version was one
-directory: `v2/` and, for its minor, `v2.1/`. It holds every standard
+directory: `v2/` and, for its minor, `v2.1/`. It held every standard
 of that version, complete: `v2.1/coding.md`, `v2.1/architecture.md`,
 `v2.1/contracts.md`, `v2.1/patterns.md` and its check library. A
-directory is never edited once its version is tagged. A correction is a new version in a
+tagged directory is never edited; the tag's tree keeps it. A correction is a new version in a
 new directory, copied whole; git history is not how a version is
-found. `v2.1/` and the date tags `2026-11-26` and `2026-11-30` are
-frozen history and the living rule does not reach back to them.
+found. The date tags `2026-11-26` and `2026-11-30` are frozen history
+and the living rule does not reach back to them: the frozen `v2` is the
+tree of `2026-11-26`, the frozen `v2.1` the `v2.1/` directory in the
+tree of `2026-11-30` ([its coding.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/coding.md)).
+`v2.1/` left main on 2026-12-05 (the owner's call): its text lives on
+in `v2/`, and its tag keeps it byte for byte.
 
 **`v2`, turned living at `v2.1`.** `v2/` took v2.1's text, the frozen
-`v2.1/` carried forward whole, and from there it lives as a living line
+`v2.1/` carried forward whole and then removed from main, and from there it lives as a living line
 does: its stamps are `v2.1` (a new named tag on a later commit, beside
 the history that named v2.1 first), then `v2.2` and up, and its head is
 `v2`, at the latest stamp with a date tag. The frozen `v2` is the tree of the tag `2026-11-26`, not main's
 `v2/`. A pointer at `version = "v2"` that records no stamp keeps meaning
 that frozen `v2`; one that records a stamp (`stamp = "v2.1"`) follows the
-line. `version = "v2.1"` is read from `v2.1/` wherever a tree holds it.
+line. `version = "v2.1"` is read from `v2.1/` wherever a tree holds it,
+as the tag `2026-11-30` does.
 
 **Living lines (from `v3`).** A major is one directory that lives on
 main: `v3/` holds the v3 line, `v3.0`, `v3.1`, `v3.2` and up. It holds
@@ -267,7 +272,7 @@ conventions.
 | --- | --- | --- | --- | --- | --- | --- |
 | `v1` | the code as it was, no definition | none | none | none | none | the default for a repository with no pointer |
 | `v2` | the tag `2026-11-26`'s `v2/coding.md`: R1 to R10, the architecture test, review and grading; main's [v2/](v2/coding.md) is the line, living from `v2.1` | [v2/architecture.md](v2/architecture.md): A1 to A6 | none: plugins are off in every release that follows v2 | [v2/contracts.md](v2/contracts.md): C1 to C9 | [v2/patterns.md](v2/patterns.md) | tag `2026-11-26`; conformant: the three references hold (round `2026-12-03`) |
-| `v2.1` | [v2.1/coding.md](v2.1/coding.md): v2's rules; the `.tehas/` layout, the check libraries ([v2.1/checks/](v2.1/checks/rust.toml)) and their pin | [v2.1/architecture.md](v2.1/architecture.md): A1 to A6 | none | [v2.1/contracts.md](v2.1/contracts.md): C1 to C9 | [v2.1/patterns.md](v2.1/patterns.md) | tag `2026-11-30` (history); adds no rule or required check, so a part at v2 keeps every count; stamped, not verified: no released reference declares it yet. The first stamp of the living v2 line, the named tag `v2.1` on a later commit, is made by `scripts/tag.py v2.1` |
+| `v2.1` | [v2.1/coding.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/coding.md): v2's rules; the `.tehas/` layout, the check libraries ([v2.1/checks/](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/checks/rust.toml)) and their pin | [v2.1/architecture.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/architecture.md): A1 to A6 | none | [v2.1/contracts.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/contracts.md): C1 to C9 | [v2.1/patterns.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/patterns.md) | tag `2026-11-30` (history; `v2.1/` is no longer on main, the tag's tree holds it); adds no rule or required check, so a part at v2 keeps every count; stamped, not verified: no released reference declares it yet. The first stamp of the living v2 line, the named tag `v2.1` on a later commit, is made by `scripts/tag.py v2.1` |
 | `v3` (the line; stamps `v3.0` and up) | [v3/coding.md](v3/coding.md): v2's rules and v2.1's, plus R11 to R15; the `.tehas/` layout, the check libraries ([v3/checks/](v3/checks/rust.toml)) and their pin | [v3/architecture.md](v3/architecture.md): A1 to A7 | [v3/plugins.md](v3/plugins.md): manifest `"plugin": 2` | [v3/contracts.md](v3/contracts.md): C1 to C9 and the catalogue | [v3/patterns.md](v3/patterns.md): v2's plus plugins and front ends | `v3.0` named 2026-12-04, not verified: no released reference declares v3 yet, so it has no date tag and the line no head. `v3.1` named 2026-12-04, not verified: the tools read a base at the v3 draft's form. `v3.2` (draft): C2 and A2 allow one source in either direction |
 
 **Which host meets which version.** A plugin host names the tehas-standard

@@ -14,7 +14,7 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   shares, one library per language profile, and each repository keeps
   their scope and counts in a check of the same id. The script merges them
   by id, and refuses a repository check that redefines a library key.
-  [v2.1/checks/rust.toml](v2.1/checks/rust.toml) holds `github-rest`,
+  [v2.1/checks/rust.toml](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/checks/rust.toml) holds `github-rest`,
   `gh-argv`, `raw-statuses`, `docker-argv` and `systemd-calls`. A
   repository at v2 that takes them keeps every count. Tests and the rules
   for tests stay in each repository.
@@ -35,8 +35,8 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   2026-12-05): `v2/` took this version's text and its check library,
   and the named tag `v2.1` on a later commit makes it the first stamp of
   the v2 line. A clean round adds its date tag and puts the head `v2` on
-  it. `v2.1/` and the tags `2026-11-26` and `2026-11-30` stay as
-  history; a pointer at `"v2"` without a stamp keeps the frozen v2. The
+  it. The tags `2026-11-26` and `2026-11-30` stay as history, and
+  `v2.1/` left main on 2026-12-05: the tag `2026-11-30` holds it; a pointer at `"v2"` without a stamp keeps the frozen v2. The
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 

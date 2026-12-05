@@ -8,10 +8,10 @@
   tests in `architecture_test.py`. It knows no repository: what it checks
   is the repository's own `.tehas/architecture.toml` (or `architecture.toml`
   at the root, before the move), merged with the check libraries the
-  repository vendors ([v2.1/coding.md](../v2.1/coding.md) §4.2).
+  repository vendors ([v2/coding.md](../v2/coding.md) §4.2).
 - `dot_tehas.py`: moves a repository to `.tehas/` (`migrate`) and takes a
   version (`sync`), with its tests in `dot_tehas_test.py`
-  ([v2.1/coding.md](../v2.1/coding.md) §4.4).
+  ([v2/coding.md](../v2/coding.md) §4.4).
 - `oracle/`: the oracle kit, which runs a product's scenarios on its
   prototype and on its built pages, with a starter template and the kit's
   own tests. Its hashes are in `oracle.sha256`.
