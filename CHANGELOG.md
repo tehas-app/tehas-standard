@@ -40,7 +40,11 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
-## v3.3 (draft)
+## v3.3
+
+Stamped as `2026-12-05.5` at 878a2e4, not verified: no released
+reference declares v3 yet. The head `v3` sits there. A repository frozen
+at it writes `version = "v3"`, `stamp = "2026-12-05.5"`.
 
 - One program, one task (architecture A8). Each program of the
   system does one task, said in one sentence in its README and
@@ -97,7 +101,7 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 ## v3.2
 
 Stamped as `2026-12-05.3` at a56b38e, not verified: no released
-reference declares v3 yet. The head `v3` sits there. A repository frozen
+reference declares v3 yet. A repository frozen
 at it writes `version = "v3"`, `stamp = "2026-12-05.3"`.
 
 
