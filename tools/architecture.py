@@ -185,6 +185,7 @@ network.
 # tehas-standard v3
 
 import argparse
+import datetime
 import errno
 import hashlib
 import os
@@ -195,11 +196,11 @@ import subprocess
 import sys
 import tomllib
 
-CHECK_KEYS = {"id", "rule", "what", "pattern", "standard", "only", "never", "files", "allowed", "max", "why", "mode", "comment", "start", "end"}
+CHECK_KEYS = {"id", "rule", "what", "pattern", "standard", "only", "never", "files", "allowed", "max", "why", "mode", "comment", "start", "end", "binding"}
 CHECK_REQUIRED = {"id", "rule", "what", "files", "max"}
 # Every key but these decides what a check counts, so changing it moves
 # the count as surely as raising max does.
-NOT_SCOPE = {"id", "rule", "what", "max", "why"}
+NOT_SCOPE = {"id", "rule", "what", "max", "why", "binding"}
 SCOPE_DEFAULTS = {"allowed": [], "mode": "lines", "top": 10, "only": [], "never": []}
 REPORT_KEYS = {"id", "rule", "what", "pattern", "standard", "only", "never", "files", "allowed", "top", "mode", "comment", "start", "end", "why"}
 REPORT_REQUIRED = {"id", "rule", "what", "files"}
@@ -221,7 +222,7 @@ DOT = ".tehas"  # where tehas's own metadata lives; the root is the fallback
 PINNED_FROM = "v2.1"
 LIBRARY_DIR = ".tehas/checks"
 LIBRARY_TOP = {"version", "profile", "check"}
-LIBRARY_KEYS = {"id", "rule", "what", "pattern", "standard", "mode", "comment", "start", "end"}
+LIBRARY_KEYS = {"id", "rule", "what", "pattern", "standard", "mode", "comment", "start", "end", "binding"}
 DEFINED_BY_LIBRARY = LIBRARY_KEYS - {"id"}
 PIN_TABLES = {"checks", "sha256"}
 PROFILE = re.compile(r"[a-z][a-z0-9-]*")
@@ -243,7 +244,10 @@ LIVING_FROM = 3  # majors from here are born living lines: `vN` names the
 LIVING_SINCE = {"v2": "v2.1"}  # earlier majors ruled living on 2026-12-03, each
                                # with its first living stamp; a bare pointer
                                # with no stamp is the frozen major of history
-STAMP_TAG = re.compile(r"v([1-9][0-9]*)\.([0-9][0-9]*)")  # a stamp of a line: vN.M, M from 0
+STAMP_TAG = re.compile(r"v([1-9][0-9]*)\.([0-9][0-9]*)")  # a named stamp of a line: vN.M (the first stamps)
+DATE_STAMP = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(?:\.([2-9]|[1-9][0-9]+))?")  # a stamp: its date tag
+BINDING = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")  # the day a library check starts to fail
+FROM_ENV = "TEHAS_STANDARD_FROM"  # where a follower fetches the standard from, for tests and mirrors
 
 # What each version adds (from its coding.md): the checks architecture.toml
 # must hold from that version on, each (id, rule, where it applies). A
@@ -373,6 +377,10 @@ def parse(text, where, level=ENFORCED, defs=None):
     except tomllib.TOMLDecodeError as e:
         raise ConfigError(f"{where}: {e}")
     problems = []
+    for c in doc.get("check", []) if isinstance(doc.get("check"), list) else []:
+        if isinstance(c, dict) and "binding" in c and not (defs and c.get("id") in defs):
+            problems.append(f"{where}: check {c.get('id')!s}: binding is a library's key, the day its check "
+                            f"starts to fail; a repository's own check binds at once")
     if defs and isinstance(doc.get("check"), list):
         merged = []
         for c in doc["check"]:
@@ -1155,20 +1163,31 @@ def run(root, config_path, base, summary, notes=(), level=ENFORCED, platform=Non
             base_checks = {c["id"]: c for c in base_doc.get("check", [])}
             base_reports = {r["id"]: r for r in base_doc.get("report", [])}
 
+    today = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
     for c in doc.get("check", []):
         hits = count(c, files_of(c), read)
         now, limit = len(hits), c["max"]
         state = "holds"
+        # a library check with a binding day later than today warns first:
+        # its count is shown, and it fails from that day
+        grace = c.get("binding", "") > today
+        said = []
         if now > limit:
             state = "rose"
-            failures.append(f"{c['id']} ({c['rule']}): {now} places, {limit} allowed. {c['what']}.")
+            said.append(f"{c['id']} ({c['rule']}): {now} places, {limit} allowed. {c['what']}.")
             for path, n, line in hits[:SHOWN]:
-                failures.append(f"    {path}:{n}: {line[:160]}")
+                said.append(f"    {path}:{n}: {line[:160]}")
             if len(hits) > SHOWN:
-                failures.append(f"    and {len(hits) - SHOWN} more")
+                said.append(f"    and {len(hits) - SHOWN} more")
         elif now < limit:
             state = "fell"
-            failures.append(f"{c['id']} ({c['rule']}): {now} places, fewer than {limit}. Set max = {now} in {config_path}, so it cannot rise again.")
+            said.append(f"{c['id']} ({c['rule']}): {now} places, fewer than {limit}. Set max = {now} in {config_path}, so it cannot rise again.")
+        if said and grace:
+            state += f", binding {c['binding']}"
+            notes.append(f"Warning: {said[0]} The library's check binds from {c['binding']}; until then this "
+                         f"does not fail.")
+        else:
+            failures += said
         if limit > 0 and not c.get("why", "").strip():
             state = "no why"
             failures.append(f"{c['id']} ({c['rule']}): max is {limit} with no why. Write in its why why the count is not 0 yet, and the step that lowers it.")
@@ -1402,10 +1421,12 @@ def read_pointer(tree, history):
                               f"url = \"{STANDARD_URL}\", version = \"{old}\"")
         found.append(old)
     level = max(found, key=rank) if found else None
-    # a line pointer runs at the stamp it records: the checks and any
-    # conformance claim name a stamp, never a bare line
+    # a pointer frozen at a named stamp (v3.1) runs at it; a date stamp and
+    # a follower run at the line, the checks of its major
     if level is not None and isinstance((doc or {}).get("standard"), dict):
-        level = doc["standard"].get("stamp") or level
+        stamp = doc["standard"].get("stamp")
+        if isinstance(stamp, str) and STAMP_TAG.fullmatch(stamp):
+            level = stamp
     return level, doc
 
 
@@ -1462,9 +1483,11 @@ def safe_path(path):
             and all(p not in ("", ".", "..") for p in path.split("/")))
 
 
-def pin_of(doc, name, found):
+def pin_of(doc, name, found, line=None):
     """(the profiles, {path: sha256}) the pointer pins, checked, or ((), {})
-    when it pins nothing. Both tables are v2.1's."""
+    when it pins nothing. Both tables are v2.1's. A follower of `line`
+    names its profiles and vendors no library: the libraries are the
+    line's latest, read at each run."""
     doc = doc or {}
     if not PIN_TABLES & doc.keys():
         return (), {}
@@ -1487,6 +1510,13 @@ def pin_of(doc, name, found):
             raise ConfigError(f"{name}: [sha256] {path!r}: a path in the repository, relative, with no . or .. part")
         if not (isinstance(digest, str) and SHA256.fullmatch(digest)):
             raise ConfigError(f"{name}: [sha256] {path}: the sha256 in 64 lowercase hex digits")
+    if line is not None:
+        vendored = sorted(path for path in sums if path.startswith(f"{LIBRARY_DIR}/"))
+        if vendored:
+            raise ConfigError(f"{name}: version = \"{line}\" follows the line, whose libraries are read at each "
+                              f"run, and [sha256] pins {', '.join(vendored)}; take the vendored libraries out "
+                              f"(dot_tehas.py sync --version {line}), or freeze with stamp = \"<date tag>\"")
+        return tuple(profiles), dict(sums)
     for p in profiles:
         if f"{LIBRARY_DIR}/{p}.toml" not in sums:
             raise ConfigError(f"{name}: [checks] profiles names {p}, and [sha256] has no "
@@ -1533,6 +1563,8 @@ def library(text, where, profile):
                     re.compile(c[k])
                 except (re.error, TypeError) as e:
                     problems.append(f"{name}: {k}: {e}")
+        if "binding" in c and not (isinstance(c["binding"], str) and BINDING.fullmatch(c["binding"])):
+            problems.append(f"{name}: binding is the day the check starts to fail, written YYYY-MM-DD")
         cid = c.get("id")
         if isinstance(cid, str):
             if cid in out:
@@ -1543,7 +1575,7 @@ def library(text, where, profile):
     return out
 
 
-def libraries_at_base(base):
+def libraries_at_base(base, live=None):
     """The base's library checks, read from the base's own vendored files and
     held to the base's own pin, so a library that changes a pattern is a
     changed scope. They are never borrowed from the head: a library the base
@@ -1557,6 +1589,17 @@ def libraries_at_base(base):
         return {}
     name = base.where(located(base, STANDARD_FILE, history=True)[0])
     doc = doc or {}
+    line = follows(doc)
+    sums_here = doc.get("sha256", {}) if isinstance(doc.get("sha256", {}), dict) else {}
+    if line is not None and not any(path.startswith(f"{LIBRARY_DIR}/") for path in sums_here):
+        # a base that followed the line is read with the line's latest
+        # libraries, the same the head reads: what moved is the stamp's
+        checks = doc.get("checks", {})
+        profiles = checks.get("profiles", []) if isinstance(checks, dict) else None
+        if not (isinstance(profiles, list) and all(isinstance(p, str) and PROFILE.fullmatch(p) for p in profiles)):
+            raise ConfigError(f"{name}: [checks] profiles is not a list of names; the base's checks cannot be read")
+        held = live.get(line) if live is not None else None
+        return libraries(held or Line(line), profiles)
     checks, sums = doc.get("checks", {}), doc.get("sha256", {})
     profiles = checks.get("profiles", []) if isinstance(checks, dict) else None
     if not (isinstance(profiles, list) and all(isinstance(p, str) and PROFILE.fullmatch(p) for p in profiles)):
@@ -1591,6 +1634,101 @@ def libraries(tree, profiles):
     return defs
 
 
+def follows(doc):
+    """The line a pointer follows, or None: `version = "vN"` of a line
+    from LIVING_FROM with no `stamp`. Each run resolves that line's latest
+    stamp. `v2` with no stamp is the frozen v2 of history, not a follower."""
+    table = (doc or {}).get("standard")
+    if not isinstance(table, dict) or table.get("stamp") is not None:
+        return None
+    version = table.get("version")
+    if isinstance(version, str) and VERSION.fullmatch(version) and "." not in version \
+            and int(version[1:]) >= LIVING_FROM:
+        return version
+    return None
+
+
+def cache_dir(source):
+    """The cache that keeps a follower's last resolution: one bare
+    repository per source, under $XDG_CACHE_HOME (or ~/.cache)."""
+    home = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    key = hashlib.sha256(source.encode()).hexdigest()[:16]
+    return os.path.join(home, "tehas-standard", key)
+
+
+def quiet_git(*args, cwd):
+    """(returncode, stdout) of git, with no prompt for credentials."""
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    r = subprocess.run(["git", *args], cwd=cwd, capture_output=True, env=env)
+    return r.returncode, r.stdout.decode("utf-8", "replace")
+
+
+class Line:
+    """A line's latest stamp, read from the standard: the head tag `vN`, the
+    date tag it names, and the tree of its commit. `read` maps a vendored
+    library's path (`.tehas/checks/rust.toml`) to the line's own
+    (`v3/checks/rust.toml`) in that tree."""
+
+    def __init__(self, line, source=None):
+        self.line = line
+        self.source = source or os.environ.get(FROM_ENV) or STANDARD_URL
+        self.repo = cache_dir(self.source)
+        self.notes = []
+        self.ref = f"refs/tehas/{line}"
+        if not os.path.isdir(self.repo):
+            os.makedirs(self.repo, exist_ok=True)
+            quiet_git("init", "--quiet", "--bare", cwd=self.repo)
+        code, _ = quiet_git("fetch", "--quiet", "--depth=1", "--no-tags", self.source,
+                            f"+refs/tags/{line}:{self.ref}", cwd=self.repo)
+        if code != 0:
+            if quiet_git("rev-parse", "--verify", "--quiet", f"{self.ref}^{{commit}}", cwd=self.repo)[0] != 0:
+                raise ConfigError(f"{line}: cannot read the line's head from {self.source}, and nothing is cached "
+                                  f"at {self.repo}; a follower needs the network once, or freeze the repository "
+                                  f"with stamp = \"<date tag>\" and vendored libraries (dot_tehas.py sync)")
+            self.notes.append(f"Warning: {self.source} could not be reached; the checks ran at the last "
+                              f"resolution of {line}, cached at {self.repo}.")
+        if quiet_git("cat-file", "-t", self.ref, cwd=self.repo)[1].strip() != "tag":
+            raise ConfigError(f"{line}: the head is not an annotated tag in {self.source}")
+        self.commit = quiet_git("rev-parse", f"{self.ref}^{{commit}}", cwd=self.repo)[1].strip()
+        subject = quiet_git("for-each-ref", "--format=%(contents:subject)", self.ref, cwd=self.repo)[1].strip()
+        m = re.fullmatch(rf"tehas-standard {re.escape(line)} head at (\S+)", subject)
+        if not m:
+            raise ConfigError(f"{line}: the head's subject reads {subject!r}, not "
+                              f"\"tehas-standard {line} head at <stamp>\"")
+        self.stamp = m.group(1)
+
+    def show(self, path):
+        code, out = quiet_git("show", f"{self.commit}:{path}", cwd=self.repo)
+        return out if code == 0 else None
+
+    def read(self, path):
+        if path.startswith(f"{LIBRARY_DIR}/"):
+            path = f"{self.line}/checks/{path[len(LIBRARY_DIR) + 1:]}"
+        return self.show(path)
+
+    def where(self, path):
+        if path.startswith(f"{LIBRARY_DIR}/"):
+            path = f"{self.line}/checks/{path[len(LIBRARY_DIR) + 1:]}"
+        return f"tehas-standard {self.stamp}:{path}"
+
+
+def script_behind(root, sums, line):
+    """A note when a vendored copy of this script differs from the one at
+    the line's latest stamp: the libraries follow the line at each run,
+    the script by `dot_tehas.py sync`."""
+    try:
+        theirs = git_bytes("show", f"{line.commit}:tools/architecture.py", cwd=line.repo)
+    except ConfigError:
+        theirs = None
+    notes = []
+    for path in sorted(sums):
+        if path.endswith("/architecture.py") and theirs is not None:
+            if hashlib.sha256(theirs).hexdigest() != sums[path]:
+                notes.append(f"Note: {path} is not the script of {line.line}'s latest stamp ({line.stamp}); "
+                             f"take it with dot_tehas.py sync --version {line.line}.")
+    return notes
+
+
 def parse_toml(text, name):
     try:
         return tomllib.loads(text)
@@ -1608,7 +1746,34 @@ def verify_base(root, base):
         raise ConfigError(f"--base {base}: not a commit in {root}; fetch it, or pass a ref that exists")
 
 
-def no_downgrade(base, found, platform):
+def stamp_of(doc):
+    """The pointer's `[standard] stamp`, or None."""
+    table = (doc or {}).get("standard")
+    return table.get("stamp") if isinstance(table, dict) else None
+
+
+def line_ok(was, found, base_doc, head_doc):
+    """Whether a head at the same line as its base is no downgrade: a
+    follower of the line never is, and a date stamp is not when the base
+    froze at no later date."""
+    if found is None or was is None or major(found) != major(was) or not living(found):
+        return False
+    if follows(head_doc) is not None:
+        return True
+    head_stamp, base_stamp = date_rank(stamp_of(head_doc)), date_rank(stamp_of(base_doc))
+    if head_stamp is not None:
+        # from a named stamp or from following, onto a date stamp of the line
+        return base_stamp is None or head_stamp >= base_stamp
+    return False
+
+
+def date_rank(stamp):
+    """A date stamp's place in the order (2026-12-05 < 2026-12-05.2), or None."""
+    m = DATE_STAMP.fullmatch(stamp) if isinstance(stamp, str) else None
+    return (m.group(1), int(m.group(2) or 1)) if m else None
+
+
+def no_downgrade(base, found, platform, head_doc=None):
     """Adopted standards only go up: refuse a head that names a lower standard
     than its base, or none where the base names one. The same for
     `[platform]`: a toolchain the base names may not disappear. `base` is a
@@ -1636,7 +1801,12 @@ def no_downgrade(base, found, platform):
                     else "the base's [platform] is not compared, since its file cannot be parsed")
         return [f"The base's standard cannot be read ({e}). This head names {found}, at or above {floor}, "
                 f"the highest version the base's pointer spells out, so it is no downgrade; {compared}."]
-    if was is not None and (found is None or rank(found) < rank(was)):
+    base_doc = pointer_doc(base, history=True)[1]
+    earlier = (was is not None and found is not None and major(found) == major(was)
+               and date_rank(stamp_of(head_doc)) is not None and date_rank(stamp_of(base_doc)) is not None
+               and date_rank(stamp_of(head_doc)) < date_rank(stamp_of(base_doc)))
+    if earlier or (was is not None and (found is None or rank(found) < rank(was))
+                   and not line_ok(was, found, base_doc, head_doc)):
         raise ConfigError(f"the standard goes down from {was} at {base.ref} to {found or 'none'}; "
                           f"an adopted standard only goes up")
     platform_kept(base, before, platform)
@@ -1735,26 +1905,27 @@ def standard_in_doc(doc, name, history=False):
                          f"and another standard brings its own script")
     stamp = table.get("stamp")
     if stamp is not None:
-        # the line pointer's key: it records, at sync time, the stamp the
-        # line resolved to, so every conformance claim names a stamp
+        # the optional key that freezes a line pointer at one stamp: a date
+        # tag of the line, or one of its first named stamps (v3.0, v3.1).
+        # With no stamp, `vN` follows the line: each run resolves the latest
         if "." in version:
-            raise Unreadable(f"{name}: stamp is the line pointer's key; version {version} is a stamp itself")
+            raise Unreadable(f"{name}: stamp freezes a line pointer; version {version} is a stamp itself")
         if not living(version):
-            raise Unreadable(f"{name}: {version} is a frozen line, it has no head to resolve and no stamp to record")
+            raise Unreadable(f"{name}: {version} is a frozen line, it has no stamps to freeze at")
         m = STAMP_TAG.fullmatch(stamp) if isinstance(stamp, str) else None
-        if not m or f"v{m.group(1)}" != version:
-            raise Unreadable(f"{name}: stamp {stamp!r} is not a stamp of {version}; write \"{version}.M\", "
-                             f"the stamp the line resolved to (dot_tehas.py sync writes it)")
+        dated = isinstance(stamp, str) and DATE_STAMP.fullmatch(stamp)
+        if dated:
+            try:
+                datetime.date.fromisoformat(dated.group(1))
+            except ValueError:
+                dated = None
+        if not dated and (not m or f"v{m.group(1)}" != version):
+            raise Unreadable(f"{name}: stamp {stamp!r} is not a stamp of {version}; write the date tag of the "
+                             f"stamp to freeze at, such as \"2026-12-05\", or leave stamp out to follow the line")
         first = LIVING_SINCE.get(version, f"{version}.0")
-        if rank(stamp) < rank(first):
+        if m and rank(stamp) < rank(first):
             raise Unreadable(f"{name}: stamp {stamp} is below {version}'s first stamp {first}; "
                              f"what came before it is frozen history")
-    elif "." not in version and int(version[1:]) >= LIVING_FROM and not history:
-        # A base may hold the form from before the line had stamps: the v3
-        # draft's bare `version = "v3"`. It is read as that draft, below
-        # every stamp of the line; a head must record its stamp.
-        raise Unreadable(f"{name}: {version} follows a living line and records no stamp; run dot_tehas.py sync, "
-                         f"which writes the stamp the line resolved to")
     return version
 
 
@@ -1831,42 +2002,51 @@ def main(argv=None):
     ap.add_argument("--summary", default=os.environ.get("GITHUB_STEP_SUMMARY"), help="a file to append the summary to")
     ap.add_argument("--root", default=".")
     ap.add_argument("--force", action="store_true", help=f"run the checks below standard {ENFORCED}")
+    ap.add_argument("--from", dest="source", help=f"where a follower reads the standard (default ${FROM_ENV}, "
+                                                  f"else {STANDARD_URL})")
     a = ap.parse_args(argv)
     try:
         head = WorkTree(a.root)
         found, doc = pointer_doc(head)
         platform = None if doc is None else doc.get("platform")
         check_platform(platform)
-        follows = stamp = None
+        named = stamp = None
         if found is not None and isinstance((doc or {}).get("standard"), dict):
-            follows = doc["standard"].get("version")
+            named = doc["standard"].get("version")
             stamp = doc["standard"].get("stamp")
+        line = follows(doc) if found is not None else None
+        live = {}
         if stamp:
-            print(f"architecture: {follows} recorded at {stamp}")
+            print(f"architecture: {named} frozen at {stamp}")
         name = located(head, STANDARD_FILE)[0]
-        profiles, sums = pin_of(doc, name, found)
+        profiles, sums = pin_of(doc, name, found, line)
         verify_pin(a.root, sums, name)
-        named = (CONFIG_FILE, f"{DOT}/{CONFIG_FILE}")
-        by_name = a.config is None or a.config in named
+        if line is not None:
+            live[line] = Line(line, a.source)
+            print(f"architecture: {line} resolved to {live[line].stamp} ({live[line].commit[:12]})")
+        config_names = (CONFIG_FILE, f"{DOT}/{CONFIG_FILE}")
+        by_name = a.config is None or a.config in config_names
         config = config_name(head) if by_name else a.config
         if a.config is not None and by_name and a.config != config:
             raise ConfigError(f"--config {a.config}: this repository's checks are {config}")
         notes, base_config, base_defs = [], None, None
+        if line is not None:
+            notes += live[line].notes + script_behind(a.root, sums, live[line])
         if a.base:
             verify_base(a.root, a.base)
             base = Commit(a.root, a.base)
-            notes = no_downgrade(base, found, platform)
+            notes += no_downgrade(base, found, platform, doc)
             # a known name is found in the base the same way, so the pull
             # request that moves the file is still compared with its base
             base_config = config_name(base, history=True) if by_name else a.config
-            base_defs = libraries_at_base(base)
+            base_defs = libraries_at_base(base, live)
         enforced = found is not None and rank(found) >= rank(ENFORCED)
         if not enforced and not a.force:
             return skipped(found, a.summary, notes)
-        defs = libraries(head, profiles)
+        defs = libraries(live[line] if line is not None else head, profiles)
         # --force below v2 runs v2's checks, and only those
         return run(a.root, config, a.base, a.summary, notes, found if enforced else ENFORCED, platform,
-                   defs, base_config, base_defs, profiles, name, named=follows)
+                   defs, base_config, base_defs, profiles, name, named=named)
     except (ConfigError, OSError) as e:
         print(f"architecture: {e}", file=sys.stderr)
         return 2
