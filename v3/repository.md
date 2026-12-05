@@ -226,6 +226,7 @@ larger one, planned from the diff of the two version directories (see
 | `.tehas/tehas.toml` | the pointer: the standard, the toolchains, the pin (§1) |
 | `.tehas/architecture.toml` | the repository's checks: scope and counts (§1.3) |
 | `.tehas/checks/<profile>.toml` | a check library, vendored byte for byte from the tag (§1.3) |
+| `.tehas/features.toml` | the feature record: every feature with its state and default, the removed flags, the ratchet of features without a seam ([v3/contracts.md](contracts.md) C11) |
 | `AGENTS.md` | first, the standard and its exact version ("This repository follows tehas-standard v3 (`.tehas/tehas.toml`)" and a link to `v3/` at the line's head, `tehas-standard/tree/v3/v3`, or at the frozen stamp, `tehas-standard/tree/2026-12-05/v3`), so an agent reads it before anything else; then an architecture section: the rules in short and every departure the repository takes. The architecture script checks that the version named matches `[standard] version`. Style stays the repository's own |
 | `docs/architecture.md` | the repository's architecture description (§2.1): the knowledge map (each piece of knowledge, its owner, where else it is known, with counts); the ports with their adapters and fakes; the departures with their reasons; the table of grades, appended, never rewritten |
 | `docs/adr/` | decision records, one per decision, `NNNN-<slug>.md`, in the MADR 4.0 template |
@@ -320,6 +321,7 @@ answers what is mechanical; a review never re-checks it by hand.
 | A7 | Does a part other than the industry now serve a new page, or add a feature that only a page reaches? |
 | A8 | Does a program now take a command for a second task, copy or vendor another program's code, depend on another repository by path or unpinned reference, or read another program's files? |
 | C10 | Does a command now print its help, version, wrong usage, errors, prompts or files other than the common way, or use an exit status outside the table? |
+| C11 | Does a feature now turn on or off other than by its flag in the record, is a flag read outside the shell or tested at more than one place, does a building feature pass its `retire-by` without a reason, or does a retired flag's branch stay in the code? |
 
 ## 6. Grading
 
