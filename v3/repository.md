@@ -53,7 +53,6 @@ version = "v3"      # the line: each run resolves its latest stamp
 | `"v2"` | tehas-standard v2: coding standard v2, the architecture standard and the external contracts |
 | `"v3"` | the v3 line, followed: `v3/coding.md` at the line's latest stamp, and the files it names: the architecture, contract and plugin standards v3 and these conventions. Each run of the architecture test resolves the latest stamp and reads its check libraries (§1.3) |
 | `"v3"`, with `stamp = "<date tag>"` | the v3 line, frozen at that stamp: `v3/coding.md` in the stamp's tree and the files it names. The libraries are vendored and pinned, and the run reads nothing from the network |
-| `"v3.0"`, `"v3.1"` | the line's first two stamps, named before stamps were dates: frozen, as above. No `stamp` key |
 | anything else | refused by name: a repository can't claim a standard nothing checks |
 
 `url` names the standard; a script checks only its own, and another

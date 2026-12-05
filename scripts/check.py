@@ -17,8 +17,7 @@
    commit of the line's latest stamp ("tehas-standard v3 head at
    2026-12-05"): the stamp of the highest version, the latest date tag
    among its stamps. A line with stamps has a head. No named stamp `vN.M`
-   is made any more; the legacy ones (LEGACY_STAMPS) stay as annotated
-   tags naming exactly themselves. Main holds a complete `vN/` directory.
+   exists: v3.0 and v3.1 were replaced by their date tags on 2026-12-05. Main holds a complete `vN/` directory.
 5. `tools/architecture.py.sha256` is the sha256 of `tools/architecture.py`,
    the hash a repository checks its copy against.
 6. `tools/oracle.sha256` lists exactly the files under `tools/oracle/kit/`,
@@ -44,7 +43,7 @@ FROZEN_UNTIL = {"v2": "2026-11-30"}  # and the last date tag of its frozen histo
 STAMP_TAG = re.compile(r"v([1-9][0-9]*)\.([0-9][0-9]*)")  # a living line's named stamp
 HEAD_TAG = re.compile(r"v([1-9][0-9]*)")  # a living line's head: not a version, the moving marker
 HEAD_AT = re.compile(r"tehas-standard (v[1-9][0-9]*) head at ([0-9]{4}-[0-9]{2}-[0-9]{2}(?:\.(?:[2-9]|[1-9][0-9]+))?)")
-LEGACY_STAMPS = {"v3.0", "v3.1"}  # named stamps made before stamps became date tags (owner 2026-12-05); no new one
+LEGACY_STAMPS = set()  # v3.0 and v3.1, once named tags, were replaced by their date tags and removed (owner 2026-12-05)
 
 
 def living(version) -> bool:

@@ -253,8 +253,9 @@ optional stamp freezes it. This revises §8's tag meaning:
 
 - A stamp is a date tag made whenever a version is named. Its subject
   names the version and its note the round's verdict. The head moves
-  onto every stamp. `v3.0` and `v3.1` stay as v3's first stamps; no
-  named stamp is made after them.
+  onto every stamp. The named tags `v3.0` and `v3.1` were replaced
+  the same day by their date tags, `2026-12-05` and `2026-12-05.2`, and
+  removed; no named stamp is made.
 - `version = "v3"` follows: the architecture test resolves the head at
   each run and reads the latest stamp's check libraries. A follower
   vendors no library. `stamp = "<date tag>"` freezes, as a stamp

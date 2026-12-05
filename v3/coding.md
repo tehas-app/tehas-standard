@@ -3,8 +3,7 @@
 Part of tehas-standard v3. A repository follows it when its
 `.tehas/tehas.toml` (or, before it moves, `tehas.toml` at the root) says
 `[standard] version` names the v3 line: `"v3"`, which follows the
-line's latest stamp, or freezes at one stamp with `stamp`; or one of
-its first named stamps, `"v3.0"` or `"v3.1"` (see
+line's latest stamp, or freezes at one stamp with `stamp` (see
 [v3/repository.md](repository.md) §1).
 
 v3 is v2 plus five rules for code that runs in a browser or in a plugin
