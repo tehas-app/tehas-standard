@@ -35,7 +35,7 @@ of `.tehas/coding-standard`; that file is read only for `v1`.
 
 | | v2 | v3 |
 | --- | --- | --- |
-| [Coding standard](v3/coding.md): rules for code inside one repository | R1 to R10 | R1 to R15: v2 and v2.1 plus pages, types, pure models, plugins, the prototype as oracle |
+| [Coding standard](v3/coding.md): rules for code inside one repository | R1 to R10 | R1 to R16: v2 and v2.1 plus pages, types, pure models, plugins, the prototype as oracle, native features and Modern Web Guidance for front ends |
 | [Architecture standard](v3/architecture.md): rules across repositories | A1 to A6 | A1 to A8: v2 plus one UI layer, one task for each program |
 | [External contracts](v3/contracts.md): the rules for external APIs and the catalogue of the system's seams | C1 to C9 | C1 to C11, the plugin host API added, public and private APIs, one command line, a flag for every feature |
 | [Architecture patterns](v3/patterns.md): the published patterns the rules rest on (deep modules, ports and adapters, functional core, parse don't validate, parallel change, ...) | §1 to §6 | §1 to §9: v2's plus microkernel, capabilities, islands, micro frontends |
@@ -71,7 +71,7 @@ is no longer on main. From `v3` a major is one directory
 that lives: `v3/` holds the whole v3 line, a minor is a change to it
 plus a stamp, and the stamp is a date tag (`2026-12-05`) whose note
 names the version and says whether the references held (v3.0 is
-`2026-12-05`, v3.1 `2026-12-05.2`, v3.2 `2026-12-05.3`). The bare `v3` marks the
+`2026-12-05`, v3.1 `2026-12-05.2`, v3.2 `2026-12-05.3`, v3.3 `2026-12-05.5`). The bare `v3` marks the
 line's head, the latest stamp; it only ever moves forward. Reading the
 standard is reading main; a repository that writes `version = "v3"`
 follows the line, resolving its latest stamp at each run, and one that
@@ -88,7 +88,7 @@ VERSIONS.md         the versions and what each holds
 CHANGELOG.md        what each tag changed
 v2/                 the v2 line, living from v2.1: coding, architecture,
                     contracts, patterns, the check libraries (v2/checks/)
-v3/                 tehas-standard v3: v2 and v2.1 plus R11 to R15: coding,
+v3/                 tehas-standard v3: v2 and v2.1 plus R11 to R16: coding,
                     architecture, contracts, plugins, repository conventions,
                     patterns, the check libraries (v3/checks/), the architecture
                     script's spec

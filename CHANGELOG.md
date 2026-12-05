@@ -40,7 +40,34 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
-## v3.3 (draft)
+## v3.4 (draft)
+
+- Every feature has a flag (contracts C11). A repository lists its
+  features in `.tehas/features.toml`, each with its state, default, date
+  added and description; a feature with no entry, or without
+  `default = true`, is off. The repository generates a typed registry
+  from the record for each of its languages (Rust, JavaScript, Python)
+  with `tehas-flags`, checks it in with a drift test, and reads its
+  flags with the `tehas-flags` library, whose shared cases hold the
+  three languages alike. A person or a site sets `[flags]` in the
+  program's settings; the shell reads them once at start and each is
+  tested at one seam. A non-boolean value exits 78; an unknown or
+  removed flag is warned about and ignored. A feature lives through
+  `building` (off; on only in a test build; `retire-by` within 90 days
+  unless a `why`), `shipped`, `retiring` (announced in a minor) and
+  `retired` (fixed, its branch deleted, then removed from the record,
+  refused while code still reads it). A shipped feature's flag retires
+  only in the part's next major. Adoption is a minor: existing
+  features are recorded as shipped and on, and a ratchet holds those
+  not yet behind a seam. Patterns §5 adds feature toggles. Repository
+  §2 adds the record to the files each repository keeps, and §5 a
+  review question.
+
+## v3.3
+
+Stamped as `2026-12-05.5` at 878a2e4, not verified: no released
+reference declares v3 yet. The head `v3` sits there. A repository frozen
+at it writes `version = "v3"`, `stamp = "2026-12-05.5"`.
 
 - One program, one task (architecture A8). Each program of the
   system does one task, said in one sentence in its README and
@@ -84,31 +111,20 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 - `scripts/check.py` reads each living stamp's note against the table of
   versions in VERSIONS.md: the row names the stamp and says "not
   verified" exactly when the note does.
-- Every feature has a flag (contracts C11). A repository lists its
-  features in `.tehas/features.toml`, each with its state, default, date
-  added and description; a feature with no entry, or without
-  `default = true`, is off. The repository generates a typed registry
-  from the record for each of its languages (Rust, JavaScript, Python)
-  with `tehas-flags`, checks it in with a drift test, and reads its
-  flags with the `tehas-flags` library, whose shared cases hold the
-  three languages alike. A person or a site sets `[flags]` in the
-  program's settings; the shell reads them once at start and each is
-  tested at one seam. A non-boolean value exits 78; an unknown or
-  removed flag is warned about and ignored. A feature lives through
-  `building` (off; on only in a test build; `retire-by` within 90 days
-  unless a `why`), `shipped`, `retiring` (announced in a minor) and
-  `retired` (fixed, its branch deleted, then removed from the record,
-  refused while code still reads it). A shipped feature's flag retires
-  only in the part's next major. Adoption is a minor: existing
-  features are recorded as shipped and on, and a ratchet holds those
-  not yet behind a seam. Patterns §5 adds feature toggles. Repository
-  §2 adds the record to the files each repository keeps, and §5 a
-  review question.
+- Front ends: existing code, native features, Modern Web Guidance
+  (coding R16, SHOULD). Whoever writes a page or a plugin view first
+  searches the repository and the kit for code that already does the
+  task and uses it; always uses the browser's native feature, never an
+  older pattern, a hand-written replacement or a library; reads the
+  Modern Web Guidance 1.x guides for the features it touches before
+  writing and in review; and names the guides in `AGENTS.md`. Where a guide and R11 to R15
+  differ, the rule holds. A review question for R16, and patterns §9
+  adds Baseline.
 
 ## v3.2
 
 Stamped as `2026-12-05.3` at a56b38e, not verified: no released
-reference declares v3 yet. The head `v3` sits there. A repository frozen
+reference declares v3 yet. A repository frozen
 at it writes `version = "v3"`, `stamp = "2026-12-05.3"`.
 
 
