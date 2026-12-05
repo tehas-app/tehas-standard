@@ -6,8 +6,8 @@ Part of tehas-standard v3. A repository follows it when its
 line's latest stamp, or freezes at one stamp with `stamp` (see
 [v3/repository.md](repository.md) §1).
 
-v3 is v2 plus five rules for code that runs in a browser or in a plugin
-(R11 to R15), with the plugin rules written for the plugin standard of
+v3 is v2 plus rules for code that runs in a browser or in a plugin
+(R11 to R16), with the plugin rules written for the plugin standard of
 this version ([v3/plugins.md](plugins.md), manifest `"plugin": 2`). It names:
 
 | With coding standard v3 | Valid version |
@@ -41,6 +41,7 @@ requirement.
 - BCP 14: [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174), the key words.
 - The other parts of this tag: [v3/architecture.md](architecture.md), [v3/contracts.md](contracts.md), [v3/plugins.md](plugins.md), [v3/repository.md](repository.md), [v3/patterns.md](patterns.md).
 - The host's front-end standard for the kit (tehas `host/docs/frontend.md`) at the host release a repository pins.
+- [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) 1.x, its release tags `v1.*`, the web platform guides front-end work is reviewed against (R16).
 
 ## 1. Aim and scope
 
@@ -177,7 +178,7 @@ rewrite.
 
 ## 4. The rules v3 adds
 
-R11 to R15 bind the code a repository ships to a browser or runs as a
+R11 to R16 bind the code a repository ships to a browser or runs as a
 plugin. A repository with neither (a Rust service with no pages) is at
 `v3` as soon as it meets R1 to R10 and the v3 repository conventions.
 
@@ -357,16 +358,54 @@ run on both without its reason; in review ([v3/repository.md](repository.md)
 *Patterns* ([patterns.md](patterns.md) §9): test oracle; specification by
 example.
 
+### R16. Front ends: existing code, native features, Modern Web Guidance
+
+SHOULD, strongly: a repository that serves pages, and a plugin with a
+view. [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) 1.x is the
+source for the web platform under the kit: guides for HTML, CSS, forms,
+accessibility, performance and security, with browser support for each
+feature, kept by the Chrome, Edge, Firefox and MDN teams. Front-end work
+goes in this order, and is reviewed against it:
+
+- **Existing code first.** Before writing a module or a function, whoever
+  writes it searches the repository and the kit for code that already
+  does the task, and uses or extends that. A second copy of the same
+  behaviour is the defect R1 counts.
+- **Read before writing.** Whoever writes a page or a view, a person or
+  an agent, reads the guides for the features the change touches, at a
+  1.x release, before writing, and again in review.
+- **Native features, always.** Where the browser has a native feature
+  for the task (an element, an attribute, a CSS property, a web API),
+  the page uses it, never an older pattern, a hand-written replacement
+  or a library. New script is written only for what neither the
+  existing code nor the platform does.
+- **Named in `AGENTS.md`.** The repository's `AGENTS.md` names Modern
+  Web Guidance 1.x in its architecture section and tells agents to
+  review it for any front-end change.
+- **The kit still decides.** Where a guide and R11 to R15 differ, the
+  rule holds: a guide that brings in a library or a pattern the kit does
+  not export is not taken.
+
+A repository that departs writes why in `docs/architecture.md`, as for
+any SHOULD.
+
+*Checked:* `AGENTS.md` names Modern Web Guidance 1.x; in review
+([v3/repository.md](repository.md) §5): a pull request that changes a
+page's or a view's files answers the R16 review question.
+
+*Patterns* ([patterns.md](patterns.md) §1, §9): information leakage;
+Baseline.
+
 ## 5. Where v3 is enforced
 
 | Place | What it holds |
 | --- | --- |
-| The repository's architecture test | R1 to R14's mechanical checks (R15 is checked by its CI job and review), from `.tehas/architecture.toml` merged with the vendored check libraries by id ([v3/repository.md](repository.md) §1.3), by the canonical `scripts/architecture.py` |
+| The repository's architecture test | R1 to R14's mechanical checks (R15 is checked by its CI job and review, R16 in review), from `.tehas/architecture.toml` merged with the vendored check libraries by id ([v3/repository.md](repository.md) §1.3), by the canonical `scripts/architecture.py` |
 | The repository's CI | the `architecture`, `types` and, for plugins, `plugin` jobs; for pages and plugin views that keep the oracle, `oracle` (R15) |
 | The host, at vetting | the plugin standard's `dist/` rules (§7 there): it refuses unsafe code, never code for its style |
 | The vetted list | a plugin of ours is listed `vetted` only at `v3` with its architecture test green at the vetted commit |
 | The starter | `tehas plugin new`, which scaffolds and checks `src/` and `dist/`, from a template repository at `v3`: `.tehas/tehas.toml` with the pin, `.tehas/architecture.toml`, the script at its stamp's hash, one view island on the kit, a pure model with a test, a `prototype/` with its oracle and one scenario (R15, recommended), the `types` and `plugin` jobs, `src/`, and the release workflow that builds, packs and attests the release package (plugin standard §3a) |
-| Review | the review questions of [v3/repository.md](repository.md) §5, R11 to R15 included |
+| Review | the review questions of [v3/repository.md](repository.md) §5, R11 to R16 included |
 
 ## 6. Isolation is the frame, not the component
 
@@ -386,5 +425,6 @@ it does not ship a component into that page.
 | R3 for Rust only, in practice | R13: R3 for JavaScript models and plugin drivers |
 | No plugin rule | R14 and the plugin standard (`"plugin": 2`) |
 | No method for interfaces | R15: the prototype is the oracle, its scenarios run on the prototype and the build |
+| No source for the web platform | R16: existing code first, native features always, front-end work reviewed against Modern Web Guidance 1.x |
 | `.tehas/coding-standard`: `v1` or `v2`, one line | `.tehas/tehas.toml`, `[standard] version`: adds the line `"v3"`, followed at each run or frozen with `stamp`; one owner per table ([v3/repository.md](repository.md) §1.1) |
 | `tehas.toml` and `architecture.toml` at the root, every check defined in the repository | the metadata under `.tehas/`, the check libraries ([v3/checks/rust.toml](checks/rust.toml)) and the pin ([v3/repository.md](repository.md) §1.3); taking a version by `tools/dot_tehas.py` (§1.4) |

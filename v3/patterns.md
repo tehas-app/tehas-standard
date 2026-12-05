@@ -22,7 +22,7 @@ for the reader; the wording here is ours, not quoted.
 ## Normative references
 
 - BCP 14: [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174), the key words.
-- The rules that apply the patterns: [coding.md](coding.md) (R1 to R15), [architecture.md](architecture.md) (A1 to A8), [contracts.md](contracts.md) (C1 to C10), [plugins.md](plugins.md).
+- The rules that apply the patterns: [coding.md](coding.md) (R1 to R16), [architecture.md](architecture.md) (A1 to A8), [contracts.md](contracts.md) (C1 to C10), [plugins.md](plugins.md).
 
 ## 1. Modules and knowledge
 
@@ -31,7 +31,7 @@ for the reader; the wording here is ours, not quoted.
 | **Information hiding** | David Parnas, "On the Criteria To Be Used in Decomposing Systems into Modules" (1972) | Each design decision that may change (a supplier's shapes, a file layout, a set of state words) is hidden in one module, its owner | R1, A1 |
 | **Deep modules** | John Ousterhout, *A Philosophy of Software Design* | A module's interface is small against what it hides. Shallow modules and pass-through methods are folded into their neighbours | R5 |
 | **Decomposition by knowledge, not by time order** | Ousterhout, as above | Modules are grouped by what they know, never by kind of code ("all the helpers") or by the order steps run | R5 |
-| **Information leakage** | Ousterhout, as above | The same knowledge in two modules is the defect R1 counts and the architecture test holds at a ratchet | R1 |
+| **Information leakage** | Ousterhout, as above | The same knowledge in two modules is the defect R1 counts and the architecture test holds at a ratchet; front-end work searches for the existing module before writing one | R1, R16 |
 | **Somewhat general-purpose interfaces** | Ousterhout, as above, held back by **speculative generality** (Martin Fowler and Kent Beck, *Refactoring*) | A port is general enough for two suppliers and no further | R2 |
 | **Design it twice** | Ousterhout, as above | A port's first design is drafted twice and read by fresh reviewers before one is chosen | review |
 
@@ -113,6 +113,7 @@ for the reader; the wording here is ours, not quoted.
 | **Origin isolation** | the web platform's same-origin policy | A plugin's view runs on its own origin, framed by the host; a shadow root is never treated as a boundary | coding standard §6, plugin standard §9 |
 | **Test oracle** | William Howden, "Theoretical and empirical studies of program testing" (1978) | The prototype decides what the built pages must do; where they disagree, the build is wrong | R15 |
 | **Specification by example** | Gojko Adzic, *Specification by Example* (2011) | The prototype's behaviour is named scenarios a person would act out, run on the prototype and on the build | R15 |
+| **Baseline** | the W3C WebDX Community Group (2023); Modern Web Guidance 1.x, which carries browser support for each feature | A page uses the browser's native feature, available across browsers, never an older pattern, a hand-written replacement or a library, and its author reads the feature's guide first | R16 |
 | **Micro frontends in one application shell** | Thoughtworks Technology Radar (2016); Cam Jackson, "Micro Frontends" (2019) | Each part owns its screens as views it declares; one shell, the industry's, composes and draws them, so a part's screen changes without a release of the shell | A7 |
 
 ## Changes from v2
@@ -120,4 +121,5 @@ for the reader; the wording here is ours, not quoted.
 The patterns of §1 to §6 are v2's. v3 adds §7's microkernel as the frame
 for plugins, §8 and §9, and the front-end side of functional core,
 imperative shell (R13). §9's micro frontends in one application shell
-rest A7; its test oracle and specification by example rest R15.
+rest A7; its test oracle and specification by example rest R15, and
+Baseline rests R16.
