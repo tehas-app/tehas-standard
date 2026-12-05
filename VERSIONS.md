@@ -89,7 +89,7 @@ a stamp (`stamp = "<date tag>"`) is frozen at that stamp of the line.
 tag `2026-11-30` does.
 
 **Living lines (from `v3`).** A major is one directory that lives on
-main: `v3/` holds the v3 line, `v3.0`, `v3.1`, `v3.2` and up. It holds
+main: `v3/` holds the v3 line, v3.0, v3.1, v3.2 and up. It holds
 every standard of the line, complete: `v3/coding.md`,
 `v3/architecture.md`, `v3/contracts.md`, `v3/plugins.md`,
 `v3/repository.md`, `v3/patterns.md`, `v3/architecture-script.md`. The
@@ -106,8 +106,8 @@ planned from the diff of the line before, and then lives its own way.
   version (`tehas-standard v3.2`), and its note says whether the round
   was clean. It MAY stand unverified, so implementations can release at
   it. A stamp never moves; a correction is the next minor. v3's first
-  two stamps are the named tags `v3.0` and `v3.1`, made before stamps
-  were dates; no further named stamp is made.
+  two stamps were named tags, `v3.0` and `v3.1`; on 2026-12-05 they were
+  replaced by their date tags and removed, and no named stamp is made.
 - **Verification is the note.** A clean round says conformant in the
   stamp's note. A later clean round for a stamp that was not verified
   adds a date tag on the same commit that says so.
@@ -119,21 +119,22 @@ planned from the diff of the line before, and then lives its own way.
   architecture test resolves the head, prints the stamp, and reads that
   stamp's check libraries. `stamp = "<date tag>"` beside it freezes the
   repository at that stamp, with its libraries vendored and pinned.
-  `version = "v3.1"` is frozen at a named stamp.
 - **`coding.md` is the line's root.** It names the other files valid
   with the line, so a pointer leads through the stamp's tree to
   `v3/coding.md` and that file to everything else.
 - **Moving between lines is a diff of two directories.** A repository
   moving from `v3` to `v4` reads `diff -r v3 v4`, and each file's
   "Changes from" section, and plans its refactoring from that. Within
-  a line the plan is the diff between stamps, `git diff v3.1
-  2026-12-05 -- v3/`. Both stay readable for as long as any repository is at the
+  a line the plan is the diff between stamps, `git diff
+  2026-12-05.2 2026-12-05.3 -- v3/`. Both stay readable for as long as any repository is at the
   older one.
 
-**The v3 line's first steps.** v3's first stamps are the named tags
-`v3.0` and `v3.1`, made unverified: no reference declares v3 yet. From
-`v3.2` the stamps are date tags, and the first one makes the head `v3`,
-so a part may write `version = "v3"` and follow the line from then.
+**The v3 line's first steps.** v3's first stamps were the named tags
+`v3.0` and `v3.1`, made unverified on 2026-12-04: no reference declares
+v3 yet. On 2026-12-05 each got its date tag on its own commit, v3.0
+`2026-12-05` and v3.1 `2026-12-05.2`, the named tags were removed, and
+v3.2 was stamped `2026-12-05.3` with the head `v3` on it. A part writes
+`version = "v3"` and follows the line.
 
 [CHANGELOG.md](CHANGELOG.md) says what each tag changed.
 
@@ -149,7 +150,8 @@ its body.
   VERIFIED` when the round failed. The head `vN` moves onto it, its
   subject reading "tehas-standard v3 head at 2026-12-05". A later clean
   round for a stamp that was not verified adds a date tag on the same
-  commit. The named tags `v3.0` and `v3.1` stay as v3's first stamps.
+  commit. No named stamp is kept: `v3.0` and `v3.1` were removed on
+  2026-12-05, their date tags `2026-12-05` and `2026-12-05.2` stand.
 - **Frozen history (v1, v2, v2.1).** The date tag alone is the stamp,
   made as it was: `2026-11-26` and `2026-11-30` stay as they are.
 
@@ -163,7 +165,7 @@ complete line directory (living).
 it reads each date tag, finds the version directories in its tree and
 refuses any change to them since. For a living line the stamps are the
 fixed things and main is not: each stamp's tree holds the line's
-directory, no named stamp is made after `v3.1`, the head sits at the
+directory, no named stamp `vN.M` exists, the head sits at the
 line's latest stamp, and the line's directory on main is complete and
 always valid; nothing ties main to a stamp.
 
@@ -187,8 +189,7 @@ own and say nothing about the standard: if release `v13.3.7` declares
 the one for `v3`, not `v13.3.7`.
 
 For a living line the reference is per line: the latest release that
-declares the line or any of its stamps (`v3`, `v3.0`, `v3.1`, a date
-stamp) is the reference for every stamp of it, and a stamp's round runs
+declares the line or any of its versions (`v3`, `v3.0`, `v3.1`, ...) is the reference for every stamp of it, and a stamp's round runs
 it by the script of the commit being stamped.
 
 The stamp and the label are two facts, not one. In a living line the
@@ -238,8 +239,7 @@ conventions.
 - **Two pointer shapes.** `version = "v3"` names the line and follows
   it: each run resolves the latest stamp and prints it, so a run always
   names the stamp it checked against. `stamp = "<date tag>"` beside it
-  freezes the part at that stamp (and `version = "v3.1"` at a named
-  one). Nothing rolls across a major: a line pointer names its line,
+  freezes the part at that stamp. Nothing rolls across a major: a line pointer names its line,
   and v3 to v4 stays the deliberate pointer edit.
 - Where a standard's major asks for a change the part's own contract allows
   only in its next major (removing a public name), the part moves when its
@@ -268,8 +268,8 @@ conventions.
 | --- | --- | --- | --- | --- | --- | --- |
 | `v1` | the code as it was, no definition | none | none | none | none | the default for a repository with no pointer |
 | `v2` | the tag `2026-11-26`'s `v2/coding.md`: R1 to R10, the architecture test, review and grading; main's [v2/](v2/coding.md) is the line, living from `v2.1` | [v2/architecture.md](v2/architecture.md): A1 to A6 | none: plugins are off in every release that follows v2 | [v2/contracts.md](v2/contracts.md): C1 to C9 | [v2/patterns.md](v2/patterns.md) | tag `2026-11-26`; conformant: the three references hold (round `2026-12-03`) |
-| `v2.1` | [v2.1/coding.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/coding.md): v2's rules; the `.tehas/` layout, the check libraries ([v2.1/checks/](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/checks/rust.toml)) and their pin | [v2.1/architecture.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/architecture.md): A1 to A6 | none | [v2.1/contracts.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/contracts.md): C1 to C9 | [v2.1/patterns.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/patterns.md) | tag `2026-11-30` (history; `v2.1/` is no longer on main, the tag's tree holds it); adds no rule or required check, so a part at v2 keeps every count; stamped, not verified: no released reference declares it yet. The first stamp of the living v2 line, the named tag `v2.1` on a later commit, is made by `scripts/tag.py v2.1` |
-| `v3` (the line; stamps `v3.0` and up) | [v3/coding.md](v3/coding.md): v2's rules and v2.1's, plus R11 to R15; the `.tehas/` layout, the check libraries ([v3/checks/](v3/checks/rust.toml)) and their pin | [v3/architecture.md](v3/architecture.md): A1 to A8 | [v3/plugins.md](v3/plugins.md): manifest `"plugin": 2` | [v3/contracts.md](v3/contracts.md): C1 to C10 and the catalogue | [v3/patterns.md](v3/patterns.md): v2's plus plugins and front ends | `v3.0` named 2026-12-04, not verified: no released reference declares v3 yet, so it has no date tag and the line no head. `v3.1` named 2026-12-04, not verified: the tools read a base at the v3 draft's form. `v3.2` (draft): C2 and A2 allow one source in either direction; a part writes `version = "v3"` and follows the line, or freezes with `stamp`; v3.2's stamp will be the line's first date tag and its head |
+| `v2.1` | [v2.1/coding.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/coding.md): v2's rules; the `.tehas/` layout, the check libraries ([v2.1/checks/](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/checks/rust.toml)) and their pin | [v2.1/architecture.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/architecture.md): A1 to A6 | none | [v2.1/contracts.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/contracts.md): C1 to C9 | [v2.1/patterns.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/patterns.md) | tag `2026-11-30` (history; `v2.1/` is no longer on main, the tag's tree holds it); adds no rule or required check, so a part at v2 keeps every count; stamped, not verified: no released reference declares it yet. The first stamp of the living v2 line is `2026-12-05.4` (a56b38e), verified: the three references hold at v2; the head `v2` sits there |
+| `v3` (the line; stamps `v3.0` and up) | [v3/coding.md](v3/coding.md): v2's rules and v2.1's, plus R11 to R15; the `.tehas/` layout, the check libraries ([v3/checks/](v3/checks/rust.toml)) and their pin | [v3/architecture.md](v3/architecture.md): A1 to A8 | [v3/plugins.md](v3/plugins.md): manifest `"plugin": 2` | [v3/contracts.md](v3/contracts.md): C1 to C10 and the catalogue | [v3/patterns.md](v3/patterns.md): v2's plus plugins and front ends | `v3.0` stamped `2026-12-05` and `v3.1` `2026-12-05.2` (first named 2026-12-04, those tags removed), not verified: no released reference declares v3 yet. `v3.2` stamped `2026-12-05.3`, not verified: C2 and A2 allow one source in either direction; a part writes `version = "v3"` and follows the line, or freezes with `stamp`. The head `v3` sits at `2026-12-05.3`. `v3.3` (draft): A8, one task for each program; C10, one command line |
 
 **Which host meets which version.** A plugin host names the tehas-standard
 version whose plugin standard it meets, and the manifest number that goes

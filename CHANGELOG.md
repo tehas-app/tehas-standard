@@ -88,7 +88,9 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 - Stamps are date tags. `scripts/tag.py` makes the date tag whatever the
   round says, writes the verdict in its note and moves the head `v3`
   onto it; a later clean round adds a date tag on the same commit. No
-  named stamp is made after `v3.1`.
+  named stamp is made after `v3.1`, and on 2026-12-05 the named tags
+  `v3.0` and `v3.1` were replaced by their date tags `2026-12-05` and
+  `2026-12-05.2`.
 
 - One program, one task (architecture A8). Each program of the
   system does one task, said in one sentence in its README and
@@ -109,11 +111,12 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 
 ## v3.1
 
-Named 2026-12-04 at 17a52e0, not verified: no released reference
-declares v3 yet. A repository that follows it writes
-`version = "v3.1"` and links
-`https://github.com/tehas-app/tehas-standard/tree/v3.1/v3` from its
-`AGENTS.md`.
+Stamped as `2026-12-05.2` at 17a52e0, not verified: no released
+reference declares v3 yet. It was first the named tag `v3.1` (made
+2026-12-04, removed 2026-12-05). A repository frozen at it writes
+`version = "v3"`, `stamp = "2026-12-05.2"` and links
+`https://github.com/tehas-app/tehas-standard/tree/2026-12-05.2/v3`
+from its `AGENTS.md`.
 
 A fix to the tools, for the move from the v3 draft to the line. No rule
 changes.
@@ -130,11 +133,12 @@ changes.
 
 ## v3.0
 
-Named 2026-12-04 at 512ddae, not verified: no released reference
-declares v3 yet. A repository that follows it writes
-`version = "v3.0"` and links
-`https://github.com/tehas-app/tehas-standard/tree/v3.0/v3` from its
-`AGENTS.md`. A clean round adds the date tag and the head `v3`.
+Stamped as `2026-12-05` at 512ddae, not verified: no released
+reference declares v3 yet. It was first the named tag `v3.0` (made
+2026-12-04, removed 2026-12-05). A repository frozen at it writes
+`version = "v3"`, `stamp = "2026-12-05"` and links
+`https://github.com/tehas-app/tehas-standard/tree/2026-12-05/v3` from
+its `AGENTS.md`.
 
 The first stamp of the v3 line. What v3.0 changes from v2.1, for a
 repository that takes it. v3 holds every rule of v2 and v2.1; nothing

@@ -26,10 +26,11 @@ every major from `v3`. Read README.md and VERSIONS.md first.
   changelog notes and the round's verdict: conformant, or NOT
   VERIFIED. A stamp never moves. The line's head (`vN`) is the only
   moving tag; it sits at the line's latest stamp, and a repository
-  that writes `version = "vN"` resolves through it at each run. The
-  first two stamps of v3 are the named tags `v3.0` and `v3.1`; no
-  further named stamp is made. Frozen history keeps its date tags as
-  they are.
+  that writes `version = "vN"` resolves through it at each run. Every
+  stamp is a date tag: v3.0 is `2026-12-05`, v3.1 `2026-12-05.2`,
+  v3.2 `2026-12-05.3`. The named tags `v3.0` and `v3.1` were removed
+  on 2026-12-05 and no named stamp is made. Frozen history keeps its
+  date tags as they are.
 - **Each version directory is complete.** `coding.md` is its root and names
   the other files valid with it.
 - **Rules use BCP 14 key words** (MUST, SHOULD, MAY) in capitals. Each rule
