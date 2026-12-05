@@ -295,6 +295,14 @@ needs it, and stripped out once it is simply how the program works:
    of its own (A8). The library holds the behaviour of this rule; one
    set of cases is run by every language's tests, so the three behave
    alike.
+
+   Until `tehas-flags` publishes its packages in crates.io, npm and
+   PyPI, items 2 and 3 are SHOULD, not MUST. A part MAY pin a tag of
+   the `tehas-flags` repository instead. A part that generates its
+   registry or reads its flags with code of its own meanwhile keeps
+   every other item of this rule, passes the shared cases of
+   `tehas-flags` with that code, and lists it as a departure in its
+   `docs/architecture.md` until it takes the packages.
 4. **The setting.** A person or a site sets a flag in the program's
    settings (C10 item 9): in a TOML settings file, the table `[flags]`,
    `<name> = true` or `false`. A program whose settings have another
@@ -445,10 +453,10 @@ is tagged into tehas-standard only when it has:
 
 *Informative.*
 
-- **tehas-flags is not released yet** (2026-12-05). Its first release
-  publishes the Rust crate, the npm package and the Python package that
-  C11 names; until then a part adopts C11's record and its own seams, and
-  takes the library at that release.
+- **tehas-flags has no packages yet** (2026-12-05). The Rust crate, the
+  npm package and the Python package that C11 names are not in crates.io,
+  npm or PyPI, so C11's items 2 and 3 are SHOULD until they are. A minor
+  makes them MUST again once the packages are published.
 - **The UI layer's view contract** (A7). It is public, since plugin
   builders write against it, and the industry that keeps it is private.
   Its document therefore belongs in this standard, as the plugin host
