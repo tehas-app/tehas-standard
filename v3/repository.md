@@ -319,6 +319,8 @@ answers what is mechanical; a review never re-checks it by hand.
 | R15 | Where the repository keeps the oracle: does the interface change here without the prototype and its scenario changing first, or do the prototype and the build disagree at merge? |
 | C1-C9 | Does an external API change without its document, schema, surface line or "Changed in" entry? Does a private one change without its readers' version pins and the manifest's new set? |
 | A7 | Does a part other than the industry now serve a new page, or add a feature that only a page reaches? |
+| A8 | Does a program now take a command for a second task, copy or vendor another program's code, depend on another repository by path or unpinned reference, or read another program's files? |
+| C10 | Does a command now print its help, version, wrong usage, errors, prompts or files other than the common way, or use an exit status outside the table? |
 
 ## 6. Grading
 

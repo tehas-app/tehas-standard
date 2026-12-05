@@ -22,7 +22,7 @@ for the reader; the wording here is ours, not quoted.
 ## Normative references
 
 - BCP 14: [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174), the key words.
-- The rules that apply the patterns: [coding.md](coding.md) (R1 to R15), [architecture.md](architecture.md) (A1 to A7), [contracts.md](contracts.md) (C1 to C9), [plugins.md](plugins.md).
+- The rules that apply the patterns: [coding.md](coding.md) (R1 to R15), [architecture.md](architecture.md) (A1 to A8), [contracts.md](contracts.md) (C1 to C10), [plugins.md](plugins.md).
 
 ## 1. Modules and knowledge
 
@@ -85,13 +85,16 @@ for the reader; the wording here is ours, not quoted.
 | **End-to-end fit check** | common release practice | The released versions of the parts run together before a tag, and the versions that fit are recorded | A5, C9 |
 | **Proofs of the core by bounded model checking** | bounded model checking, Biere, Cimatti, Clarke and Zhu (1999); Kani, the Rust model checker | Proofs beside the code show a property for every input within a bound, where tests show it for some; they run before a final tag, not on each pull request | repository §7 |
 
-## 7. Composition: cores, plugins, annexes
+## 7. Composition: cores, plugins, annexes, programs
 
 | Pattern | Source | Here | Rules |
 | --- | --- | --- | --- |
 | **Microkernel (plugin architecture)** | Frank Buschmann and others, *Pattern-Oriented Software Architecture*, volume 1 (1996) | The factory and the industry are small cores; additions come as plugins and annexes through documented external APIs | A small cores, plugin standard |
 | **Event notification and hooks** | Fowler, "What do you mean by Event-Driven?" (2017) | An event's `after` side notifies and nothing waits; its `before` side is a gate that holds without an answer | A3, plugin standard §10 |
 | **Pull first** | the events' design | Every event is also a fact the factory API prints, so a reader that polls sees what a listener would | external contracts §2 |
+| **The Unix philosophy** | Doug McIlroy, foreword to the UNIX Time-Sharing System issue of the *Bell System Technical Journal* (1978): "make each program do one thing well" | Each program does one task; a second task is a second program | A8, C10 |
+| **Rule of composition** | Eric S. Raymond, *The Art of Unix Programming* (2003) | Programs are written to be used by other programs: results on stdout, `--json` with its schema, named exit statuses; one program uses another through its external API or its published library, never by embedding it | A8, C10 |
+| **Command line conventions** | IEEE Std 1003.1 (POSIX), Utility Syntax Guidelines; the GNU Coding Standards, `--help` and `--version`; `sysexits.h` (78 for settings); the `NO_COLOR` convention; the XDG Base Directory Specification | Every program's command line reads the same: the help, the version, wrong usage, the exit statuses, the streams, the prompts and its files | C10 |
 
 ## 8. Plugins and sandboxing
 

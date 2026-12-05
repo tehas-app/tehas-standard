@@ -1,7 +1,7 @@
 # Architecture standard v3
 
 Part of tehas-standard v3. The coding standard's rules hold inside one
-repository. These seven rules carry the same ideas across repositories:
+repository. These eight rules carry the same ideas across repositories:
 across the factory, the industry, the annexes and the plugins.
 
 ## Terms
@@ -93,6 +93,35 @@ next major release. It takes no new features, and the seam it rests on
 
 *Patterns* ([patterns.md](patterns.md) §9): micro frontends in one
 application shell; islands architecture.
+
+**A8. One program, one task; programs compose, never embed.** Each
+program of the tehas system that a person or another program runs does
+one task, said in one sentence at the top of its README and of its
+`docs/contract.md`. A command that serves another task belongs to
+another program. A program that needs another's task depends on it as
+an independent part, in one of two ways:
+
+- its released program, run through its external API (its commands and
+  their `--json` objects, its routes), at the versions the caller states
+  it fits; a caller refuses to run with another (fail closed,
+  [v3/contracts.md](contracts.md) C7);
+- a library its owner publishes for that use, as an external API of the
+  owner under C1 to C3, at a pinned release.
+
+A program never embeds another: no copied or vendored source, no
+dependency by path or by an unpinned git reference on another
+repository, no reading of another program's files, state or cache
+(A1). When a task moves out of a program into one of its own, the old
+command stays for the program's current major as a pointer that names
+the new program, and goes in its next major (A4).
+
+*Checked:* in review ([v3/repository.md](repository.md) §5); a
+dependency on another repository is read in the build manifest
+(`Cargo.toml`, `package.json`), where a path or an unpinned git
+reference shows.
+
+*Patterns* ([patterns.md](patterns.md) §7): the Unix philosophy; rule of
+composition.
 
 ## Conformance language
 

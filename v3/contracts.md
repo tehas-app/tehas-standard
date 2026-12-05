@@ -17,7 +17,7 @@ outside the tehas system's own private parts may use it: a person or a
 program running a factory alone, a plugin's builder, a third party. It is
 **private** when only our own private parts read it: the industry, the
 annex plants, the end-to-end tests. Every external API keeps its
-document, its schemas and its end-to-end fit (C1, C2, C5, C7 to C9). C3's
+document, its schemas and its end-to-end fit (C1, C2, C5, C7 to C10). C3's
 "only add" and C4 bind the public ones. A private one MAY rename, remove
 or change a name in any release of its owner, when:
 
@@ -214,6 +214,61 @@ manifest of versions that fit is kept (architecture rule A5).
 
 *Patterns* ([patterns.md](patterns.md) §6): end-to-end fit check.
 
+**C10. One command line for every program.** Every program of the
+tehas system with a command line keeps the same conventions, so a
+person who knows one knows the rest:
+
+1. **Help.** `-h`, `--help` and `help` print the same text to stdout
+   and exit 0. It starts with `usage: <program> ...` and lists each
+   command with what it does, in plain words.
+2. **Version.** `--version` prints one line, `<program> <version>`,
+   to stdout and exits 0; a `version` command MAY print the same. The
+   version is the part's semantic version (C3). `-v` and `-V` never
+   print the version.
+3. **Wrong usage.** An unknown command or flag, or a missing argument,
+   prints `<program>: <what was wrong>` as the first line on stderr,
+   then the usage line, and exits 2. It never starts anything.
+4. **Exit statuses.** 0 done; 1 failed; 2 wrong usage; 78 malformed
+   settings (C7); 130 stopped by an interrupt (128 and the signal's
+   number, as a shell reports it). A command's own further
+   statuses lie between 3 and 63 and are listed in the contract. A
+   public command whose statuses differ today keeps them until the
+   part's next major, and its contract lists the difference (C4).
+5. **Streams.** A command's result goes to stdout; progress, prompts,
+   warnings and errors go to stderr. A command that prints a result a
+   program may read SHOULD offer `--json`, with its schema in `api/`
+   (C2). No colour, cursor movement or animation is written to a
+   stream that is not a terminal, or when `NO_COLOR` is set and not
+   empty.
+6. **Errors.** A failure prints `<program>: <what failed>` on stderr
+   and, where the program knows it, the next step for the person. No
+   stack trace is printed unless the person asks for it.
+7. **Prompts.** A program prompts only when stdin and stderr are
+   terminals. Otherwise a question it would ask fails the command with
+   status 2 and names the flag that answers it. `--yes` takes every
+   default. An act that destroys (machines, data, a release) asks for
+   its target's name typed, and `--yes` alone never passes that
+   question. A person's no ends the command with status 1 and
+   `<program>: not done: <what was declined>` on stderr; it has no
+   status of its own, since a program that is not on a terminal never
+   asks.
+8. **Its own upkeep.** A program that installs itself offers `doctor`
+   (each check with its result and, for a failure, its fix; status 1
+   when one fails), `update [<tag>]` (the newest stable release, or the
+   release named) and `uninstall` (itself and its cache, after a yes).
+9. **Files.** Its settings, cache and state go under the XDG base
+   directories, in a directory named after the program, unless the
+   person names a path.
+
+*Checked:* the program's own tests run the built program: the three
+help forms print the same text with status 0, `--version` prints one
+line and `-v` does not, an unknown command exits 2 with one line on stderr before the
+usage, and with `NO_COLOR` set or a pipe for stdout no escape sequence
+is written. The rest in review ([v3/repository.md](repository.md) §5).
+
+*Patterns* ([patterns.md](patterns.md) §7): the Unix philosophy;
+command line conventions.
+
 ## 2. The seams
 
 Each row is an external API. Its document and schemas are the owner's; this
@@ -283,7 +338,7 @@ is tagged into tehas-standard only when it has:
 
 - its terms, apart from any one host's;
 - its guarantees, as a numbered list a reader can rely on;
-- its contracts as rows of §2, each meeting C1 to C9;
+- its contracts as rows of §2, each meeting C1 to C10;
 - what a host keeps in its own spec, named;
 - a conformance checklist for the thing that extends (a plugin, an
   adapter);

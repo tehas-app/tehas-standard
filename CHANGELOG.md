@@ -90,6 +90,23 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   onto it; a later clean round adds a date tag on the same commit. No
   named stamp is made after `v3.1`.
 
+- One program, one task (architecture A8). Each program of the
+  system does one task, said in one sentence in its README and
+  contract. A program that needs another's task uses its released
+  program through its external API, or a library its owner publishes,
+  at the versions it states it fits; it never copies, vendors or
+  path-depends on another repository, nor reads another program's
+  files. A moved command stays as a pointer for the current major.
+- One command line for every program (contracts C10): the same help
+  (`-h`, `--help`, `help`), `--version` (never `-v`), wrong usage (exit 2, one line
+  on stderr first), exit statuses (0, 1, 2, 78, 130; a command's own
+  from 3 to 63), streams (results on stdout, `--json`, no colour off a
+  terminal or with `NO_COLOR`), errors, prompts (none off a terminal;
+  `--yes`; a destroying act asks its target's name; a no exits 1), upkeep commands
+  (`doctor`, `update`, `uninstall`) and XDG files. Patterns §7 adds the
+  Unix philosophy, the rule of composition and command line
+  conventions.
+
 ## v3.1
 
 Named 2026-12-04 at 17a52e0, not verified: no released reference
