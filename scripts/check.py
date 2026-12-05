@@ -36,10 +36,37 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 TAG = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(\.([2-9]|[1-9][0-9]+))?")  # a version tag: its tag date
 VERSION_DIR = re.compile(r"v[1-9][0-9]*(\.[0-9]+)?")
-LIVING_MAJOR = 3  # from here a major is a living line (proposals/v4-living-line.md §8, revised by the owner 2026-12-04: from v3)
+LIVING_FROM = 3  # majors from here are born living lines, first stamp vN.0 (proposals/v4-living-line.md §8, revised by the owner 2026-12-04: from v3)
+LIVING_SINCE = {"v2": "v2.1"}  # earlier majors ruled living: the line's first living stamp
+FROZEN_UNTIL = {"v2": "2026-11-30"}  # and the last date tag of its frozen history, which stays as it is
 STAMP_TAG = re.compile(r"v([1-9][0-9]*)\.([0-9][0-9]*)")  # a living line's named stamp
 HEAD_TAG = re.compile(r"v([1-9][0-9]*)")  # a living line's head: not a version, the moving marker
 HEAD_AT = re.compile(r"tehas-standard (v[1-9][0-9]*) head at (v[1-9][0-9]*\.[0-9][0-9]*)")
+
+
+def living(version) -> bool:
+    """Whether the version belongs to a living line: a major from
+    LIVING_FROM, or one of LIVING_SINCE (`v2`: its stamps from `v2.1`)."""
+    major = version.split(".")[0]
+    return int(major[1:]) >= LIVING_FROM or major in LIVING_SINCE
+
+
+def tag_rank(tag):
+    """A date tag's place in the order: 2026-11-30 < 2026-11-30.2 < 2026-12-01."""
+    m = TAG.fullmatch(tag)
+    return (m.group(1), int(m.group(3) or 1))
+
+
+def history(tag, version) -> bool:
+    """Whether a date tag is frozen history of a line that turned living:
+    a tag up to FROZEN_UNTIL. It keeps the rule it was made under."""
+    last = FROZEN_UNTIL.get(version.split(".")[0])
+    return last is not None and tag_rank(tag) <= tag_rank(last)
+
+
+def first_stamp(line):
+    """A living line's first stamp: `vN.0`, or the stamp it turned living at."""
+    return LIVING_SINCE.get(line, f"{line}.0")
 
 
 def subject_of(tag) -> str:
@@ -112,7 +139,19 @@ def tagged_directories() -> list[str]:
         version = named[0]
         listing = subprocess.run(["git", "ls-tree", "--name-only", "-d", f"{tag}^{{tree}}"],
                                  cwd=ROOT, capture_output=True, text=True, check=True).stdout
-        if int(version[1:].split(".")[0]) >= LIVING_MAJOR:
+        if living(version) and history(tag, version):
+            # frozen history of a line that turned living: the tag froze the
+            # version's own directory, and a stamp is never made onto it
+            if commit_of(version) is not None and commit_of(version) == commit_of(tag):
+                bad.append(f"{tag}: frozen history of {version}, and the named tag {version} sits on its commit; "
+                           f"the living stamp lands on a later commit with a date tag of its own")
+                continue
+            if version not in listing.split():
+                bad.append(f"{tag}: names {version}, and its tree has no directory {version}/")
+                continue
+            if version == version.split(".")[0]:
+                continue  # the line's own directory: it lives on main, the tag's tree is the frozen statement
+        elif living(version):
             # a living line keeps one directory that lives: the stamp's tree
             # holds `vN/`, and the pair and head rules are living_lines()'s
             if "." not in version:
@@ -143,7 +182,7 @@ def tagged_directories() -> list[str]:
 
 
 def living_lines() -> list[str]:
-    """The living lines (majors from LIVING_MAJOR): the stamps are the fixed
+    """The living lines (living()): the stamps are the fixed
     things and main is not. A named stamp `vN.M` is an annotated tag whose
     subject names exactly itself. A date tag on its commit says a clean
     round verified it; no other date tag is made on a living line. The
@@ -155,7 +194,7 @@ def living_lines() -> list[str]:
                           text=True, check=True).stdout.split()
     dates = [t for t in tags if TAG.fullmatch(t)]
     majors = sorted({f"v{m[1]}" for t in tags for m in [STAMP_TAG.fullmatch(t), HEAD_TAG.fullmatch(t)]
-                     if m and int(m[1]) >= LIVING_MAJOR})
+                     if m and living(f"v{m[1]}")})
     bad = []
     for line in majors:
         if not (ROOT / line).is_dir():
@@ -165,7 +204,11 @@ def living_lines() -> list[str]:
     stamps = {}  # stamp name -> (rank, clean)
     for tag in tags:
         m = STAMP_TAG.fullmatch(tag)
-        if not m or int(m[1]) < LIVING_MAJOR:
+        if not m or not living(tag):
+            continue
+        if rank_of(tag) < rank_of(first_stamp(f"v{m[1]}")):
+            bad.append(f"{tag}: below v{m[1]}'s first stamp {first_stamp(f'v{m[1]}')}; "
+                       f"what came before it is frozen history, never restamped")
             continue
         if kind_of(tag) != "tag":
             bad.append(f"{tag}: a living stamp is an annotated tag, not a lightweight one")

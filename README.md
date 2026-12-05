@@ -16,8 +16,9 @@ check libraries); before v2.1 it is `tehas.toml` at the root:
 [standard]
 url = "https://github.com/tehas-app/tehas-standard"
 version = "v3.0"    # a stamp ("v3.0") is frozen; a bare line name
-                    # ("v3", from v3) follows the line's head, the
-                    # latest stamp that passed its round
+                    # ("v3", and "v2" with a stamp) follows the
+                    # line's head, the latest stamp that passed its
+                    # round
 ```
 
 From that line a person or an agent picking up any piece of code finds
@@ -65,14 +66,17 @@ changed.
 
 ## Lines: frozen copies, then living directories
 
-`v2/` and `v2.1/` are frozen history: each version a complete
-directory, never edited once tagged, the minor `v2.1/` a full copy.
-From `v3` a major is one directory that lives: `v3/` holds the whole
-v3 line, a minor is a change to it plus a stamp, and the stamp is the
-version, a named tag (`v3.1`). A clean round adds its date tag, so a
-date tag means verified on that date. v3's first stamp is `v3.0`. The
-bare `v3` marks the line's head, the latest stamp with a date tag; it
-only ever moves forward. Reading the standard is
+`v2.1/` is frozen history: a complete directory, never edited once
+tagged, a full copy of `v2/` as it was. `v2/` turned living at its
+stamp `v2.1` (ruled 2026-12-03): it holds v2.1's text and lives on
+main, the tag `2026-11-26` keeps the frozen `v2`, and `v2.1/` with its
+tag `2026-11-30` stays as history. From `v3` a major is one directory
+that lives: `v3/` holds the whole v3 line, a minor is a change to it
+plus a stamp, and the stamp is the version, a named tag (`v3.1`). A
+clean round adds its date tag, so a date tag means verified on that
+date. v3's first stamp is `v3.0`. The bare `v3` marks the line's head,
+the latest stamp with a date tag; it only ever moves forward. Reading
+the standard is
 reading main; following a line with a pointer pins verified stamps.
 Moving a repository between lines is planned from the diff of two
 directories, within a line from the diff of two stamps.
@@ -84,9 +88,10 @@ directories, within a line from the diff of two stamps.
 README.md           this page
 VERSIONS.md         the versions and what each holds
 CHANGELOG.md        what each tag changed
-v2/                 tehas-standard v2: coding, architecture, contracts, patterns
-v2.1/               tehas-standard v2.1: v2 plus the .tehas/ layout, the check
-                    libraries (v2.1/checks/) and the pin
+v2/                 the v2 line, living from v2.1: coding, architecture,
+                    contracts, patterns, the check libraries (v2/checks/)
+v2.1/               tehas-standard v2.1 as frozen history: v2 plus the .tehas/
+                    layout, the check libraries (v2.1/checks/) and the pin
 v3/                 tehas-standard v3: v2 and v2.1 plus R11 to R15: coding,
                     architecture, contracts, plugins, repository conventions,
                     patterns, the check libraries (v3/checks/), the architecture

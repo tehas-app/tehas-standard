@@ -82,6 +82,8 @@ and parts that pin `v2` or `v2.1` resolve as they do now. The scheme
 binds new lines and future stamps. Nothing about it is retroactive, and
 the existing rule that tagged directories never change keeps its full
 force over every directory made under the old scheme.
+One exception was ruled later the same day, in §9: `v2/` turns living
+from v2.1, forward only, and its tags stay as they are.
 
 ## 4. The tools resolve a version through its stamp
 
@@ -204,7 +206,7 @@ stamped under the old scheme and the living line begins with v4. On
 living line begins with v3, since v3 is expected to take minors, and
 v3's first stamp is `v3.0`. `v2/` and `v2.1/` stay frozen history. The
 tooling binds majors from v3, one constant per tool. The file keeps its
-name, so links to it hold.
+name, so links to it hold. §9 later turns `v2` living from `v2.1`.
 
 The owner also ruled on 2026-12-04 what the two tags of a living line
 mean. The named tag `vN.M` is the version, a frozen snapshot, and may
@@ -216,3 +218,26 @@ there; the head is the latest stamp with a date tag. For v3: the named
 tag `v3.0` first, unverified; the references release at it; then the
 clean round adds the date tag and the head `v3`. Frozen history keeps
 its date tags as they were made.
+
+## 9. v2.1 under v2, the call made
+
+Should v2.1 live under `v2/`, as a stamp of a v2 line? Two ways were
+put. Retroactive: make the `v2.1` stamp describe `v2/` as it stood on
+2026-11-30, which means editing history or deleting `v2.1/`, both of
+which the freeze forbids. Forward: carry v2.1's text into `v2/` on a new
+commit and stamp `v2.1` there, beside the history. The call, put on
+2026-12-03 and made by the owner on 2026-12-05, is the forward way:
+
+- `v2/` takes v2.1's text and its check library, its path names set
+  to the line's directory, and lives on main from there. The frozen
+  `v2` is the tree of the tag `2026-11-26`.
+- `v2.1/` and the date tags `2026-11-26` and `2026-11-30` stay exactly as
+  they are, and check.py keeps the freeze over `v2.1/`.
+- The stamp `v2.1` is a new named tag on a later commit, made by
+  `scripts/tag.py v2.1`. As in any living line, a clean round adds its
+  date tag and moves the head `v2` onto it. Nothing is ever stamped
+  onto a history commit; a stamp of v2 below `v2.1` does not exist.
+- A pointer at `"v2"` that records no stamp keeps the frozen `v2`, so no
+  pointer changes meaning; one that records a stamp follows the line.
+- The four tools hold one living set each instead of one threshold:
+  `v2` from `v2.1`, and every major from `v3`.

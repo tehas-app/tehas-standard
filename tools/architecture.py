@@ -235,11 +235,14 @@ MINORED = ("v2", "v3")  # the majors whose minors (v2.1, v3.1, ...) it knows
 RULES = {"v2": 10, "v3": 14}  # the last rule of each major: R1 to R10, R1 to R14
 ENFORCED = "v2"  # the lowest standard whose checks run; every later one runs them too
 VERSION = re.compile(r"v([1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?")
-LIVING_MAJOR = 3  # from here a major is a living line: `vN` names the line,
-                  # `vN.M` a stamp, `vN.0` the first, and a line pointer
-                  # records the stamp it resolved to (proposals/v4-living-line.md
-                  # §8, as the owner revised it on 2026-12-04: the living
-                  # line begins with v3; the tables above grow at a major)
+LIVING_FROM = 3  # majors from here are born living lines: `vN` names the
+                 # line, `vN.M` a stamp, `vN.0` the first, and a line pointer
+                 # records the stamp it resolved to (proposals/v4-living-line.md
+                 # §8, as the owner revised it on 2026-12-04: the living line
+                 # begins with v3; the tables above grow at a major)
+LIVING_SINCE = {"v2": "v2.1"}  # earlier majors ruled living on 2026-12-03, each
+                               # with its first living stamp; a bare pointer
+                               # with no stamp is the frozen major of history
 STAMP_TAG = re.compile(r"v([1-9][0-9]*)\.([0-9][0-9]*)")  # a stamp of a line: vN.M, M from 0
 
 # What each version adds (from its coding.md): the checks architecture.toml
@@ -1692,6 +1695,12 @@ def platform_kept(base, before, platform):
                               f"a declared toolchain only moves forward")
 
 
+def living(version):
+    """Whether a version belongs to a living line: a major from LIVING_FROM,
+    or one of LIVING_SINCE."""
+    return int(major(version)[1:]) >= LIVING_FROM or major(version) in LIVING_SINCE
+
+
 def rank(version):
     """A version's place in the order: v2 < v2.1 < v2.10 < v3."""
     return tuple(int(n) for n in version[1:].split("."))
@@ -1730,13 +1739,17 @@ def standard_in_doc(doc, name, history=False):
         # line resolved to, so every conformance claim names a stamp
         if "." in version:
             raise Unreadable(f"{name}: stamp is the line pointer's key; version {version} is a stamp itself")
-        if int(version[1:]) < LIVING_MAJOR:
+        if not living(version):
             raise Unreadable(f"{name}: {version} is a frozen line, it has no head to resolve and no stamp to record")
         m = STAMP_TAG.fullmatch(stamp) if isinstance(stamp, str) else None
         if not m or f"v{m.group(1)}" != version:
             raise Unreadable(f"{name}: stamp {stamp!r} is not a stamp of {version}; write \"{version}.M\", "
                              f"the stamp the line resolved to (dot_tehas.py sync writes it)")
-    elif "." not in version and int(version[1:]) >= LIVING_MAJOR and not history:
+        first = LIVING_SINCE.get(version, f"{version}.0")
+        if rank(stamp) < rank(first):
+            raise Unreadable(f"{name}: stamp {stamp} is below {version}'s first stamp {first}; "
+                             f"what came before it is frozen history")
+    elif "." not in version and int(version[1:]) >= LIVING_FROM and not history:
         # A base may hold the form from before the line had stamps: the v3
         # draft's bare `version = "v3"`. It is read as that draft, below
         # every stamp of the line; a head must record its stamp.
@@ -1758,7 +1771,7 @@ def known():
     def spelled(v):
         if v not in MINORED:
             return v
-        if int(v[1:]) >= LIVING_MAJOR:
+        if int(v[1:]) >= LIVING_FROM:
             return f"{v} with its stamp, {v}.0, {v}.1, ..."
         return f"{v}, {v}.1, {v}.2, ..."
     return ", ".join(spelled(v) for v in STANDARDS)
@@ -1777,7 +1790,7 @@ def checked_version(value, name):
         raise ConfigError(f"{name}: standard {value} is newer than this script; this script is tehas-standard "
                           f"{SCRIPT}, take the script of {value} for {value}")
     if not m or (m.group(2) and major(value) not in MINORED) or \
-            (m.group(2) == "0" and int(m.group(1)) < LIVING_MAJOR):
+            (m.group(2) == "0" and int(m.group(1)) < LIVING_FROM):
         raise Unreadable(f"{name}: {value!r} is not a standard; write one of {known()}")
     return value
 

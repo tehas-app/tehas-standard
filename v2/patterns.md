@@ -1,6 +1,6 @@
-# Architecture patterns v2
+# Architecture patterns v2.1
 
-Part of tehas-standard v2. The named, published patterns the rules of this
+Part of tehas-standard v2.1. The named, published patterns the rules of this
 version rest on: what each pattern means in the tehas system, where it
 comes from, and which rules apply it. A reader who knows a pattern by its
 name finds here how this standard uses it; a reader who does not finds
@@ -86,3 +86,8 @@ for the reader; the wording here is ours, not quoted.
 ## Changes
 
 The first version of this file.
+
+## Changes from v2
+
+None in this file: it is v2's, named v2.1. v2.1's changes are in
+[coding.md](coding.md) §8.

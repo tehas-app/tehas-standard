@@ -31,6 +31,14 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 - Later, not in v2.1: `untyped-signatures` and `untyped-fields` as the
   script's built-in standards, and `git-argv` as one definition, under the
   upgrade rule (tehas-app/tehas-standard#45).
+- v2 turns living at v2.1 (put 2026-12-03, ruled by the owner
+  2026-12-05): `v2/` took this version's text and its check library,
+  and the named tag `v2.1` on a later commit makes it the first stamp of
+  the v2 line. A clean round adds its date tag and puts the head `v2` on
+  it. `v2.1/` and the tags `2026-11-26` and `2026-11-30` stay as
+  history; a pointer at `"v2"` without a stamp keeps the frozen v2. The
+  four tools hold the living set as one constant each: `v2` from
+  `v2.1`, and every major from `v3`.
 
 ## v3.2 (draft)
 

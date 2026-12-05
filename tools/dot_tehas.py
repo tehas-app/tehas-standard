@@ -59,9 +59,15 @@ directory inside that stamp's tree (`v3/checks/...`, taken at tag `v3.2`).
 A bare `--version v3` takes the head, resolved by reading the head tag and
 the named stamp on the same commit: never a scan of the date tags. A stamp
 `--version v3.2` fetches its named tag and writes no `stamp` key: it is
-one. A frozen version (below `v3`: v1, v2, v2.1) writes no `stamp` key and resolves as
-it always did. Until the line's first clean round there is no head:
+one. A frozen version (below `v3`: v1, and v2 and v2.1 as their history
+tags hold them) writes no `stamp` key and resolves as it always did. Until the line's first clean round there is no head:
 take a stamp by name, `--version v3.0`.
+
+`v2` turned living on 2026-12-03, from its stamp `v2.1`: `version = "v2"`
+with a `stamp` follows the v2 line as above. Its history stays as it is: a
+`v2` pointer that records no stamp is the frozen `v2` of the date tag
+`2026-11-26`, and a stamp whose tree still holds the version's own frozen
+directory (`v2.1/`) is read from that directory.
 
 Both read tehas-standard at `--ref` (default `refs/tags/VERSION`; a bare
 line from `v3` defaults to its head tag) from
@@ -87,8 +93,12 @@ import tempfile
 import tomllib
 
 STANDARD_URL = "https://github.com/tehas-app/tehas-standard"
-LIVING_MAJOR = 3  # from here a major is a living line (proposals/v4-living-line.md
-                  # §8, revised by the owner 2026-12-04: the living line begins with v3)
+LIVING_FROM = 3  # majors from here are born living lines, first stamp vN.0
+                 # (proposals/v4-living-line.md §8, revised by the owner
+                 # 2026-12-04: the living line begins with v3)
+LIVING_SINCE = {"v2": "v2.1"}  # earlier majors ruled living on 2026-12-03, each
+                               # with its first living stamp; a pointer at the
+                               # bare major with no stamp is its frozen history
 DOT = ".tehas"
 POINTER, CONFIG = "tehas.toml", "architecture.toml"
 LIBRARY_DIR = f"{DOT}/checks"
@@ -149,10 +159,20 @@ class Standard:
 
 
 def living(version):
-    """Whether a version belongs to a living line: a major from LIVING_MAJOR.
-    `vN` names the line, `vN.M` one of its stamps; the line's directory is
-    `vN/` for both."""
-    return int(version[1:].split(".")[0]) >= LIVING_MAJOR
+    """Whether a version belongs to a living line: a major from LIVING_FROM,
+    or one of LIVING_SINCE. `vN` names the line, `vN.M` one of its stamps;
+    the line's directory is `vN/` for both."""
+    major = f"v{version[1:].split('.')[0]}"
+    return int(major[1:]) >= LIVING_FROM or major in LIVING_SINCE
+
+
+def first_stamp(line):
+    """A living line's first stamp: `vN.0`, or the stamp it turned living at."""
+    return LIVING_SINCE.get(line, f"{line}.0")
+
+
+def rank(version):
+    return tuple(int(n) for n in version[1:].split("."))
 
 
 def line_of(version):
@@ -529,7 +549,9 @@ def check(root, source):
     version = standard.get("version")
     if not isinstance(version, str) or not VERSION.fullmatch(version):
         raise Refused(f"the pointer names no version this tool knows: {version!r}")
-    if not living(version) or "." in version:
+    if not living(version) or "." in version or (version in LIVING_SINCE and "stamp" not in standard):
+        # a bare major that turned living, with no stamp recorded, is
+        # that major's frozen history; `sync --version` it to follow the line
         print(f"{version}: a frozen stamp; nothing to follow.")
         return 0
     stamp, _ = head_stamp(source, version)
@@ -558,12 +580,21 @@ def main(argv=None):
         if not VERSION.fullmatch(a.version):
             raise Refused(f"--version {a.version!r}: a version such as v2.1, or a line such as v4")
         directory = line_of(a.version)
+        if living(a.version) and "." in a.version and rank(a.version) < rank(first_stamp(directory)):
+            raise Refused(f"--version {a.version}: below {directory}'s first stamp {first_stamp(directory)}; "
+                          f"what came before it is frozen history")
         stamp = None
         ref = a.ref or f"refs/tags/{a.version}"
         if living(a.version) and "." not in a.version:
             stamp, head = head_stamp(a.source, a.version)
             ref = a.ref or f"refs/tags/{stamp}"
         standard = Standard(a.source, ref)
+        if stamp is None and directory != a.version and (standard.read(f"{a.version}/coding.md") is not None
+                                                         or standard.read(f"{directory}/coding.md") is None):
+            # a stamp of a line that turned living, read where the tree still
+            # holds its frozen directory (v2.1/): history, byte for byte; a
+            # tree with neither is refused naming the version's own
+            directory = a.version
         if stamp is not None and standard.commit != head:
             raise Refused(f"{a.version}: --ref {ref} is not the line's head; a line pointer follows its head "
                           f"(now {stamp}), and a draft on another ref is not pinnable")

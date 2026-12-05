@@ -1399,7 +1399,7 @@ class LivingLine(unittest.TestCase):
 
     def test_a_frozen_version_records_no_stamp(self):
         with self.assertRaises(architecture.Unreadable) as e:
-            architecture.standard_in_doc({"standard": {"url": URL, "version": "v2", "stamp": "v2.1"}}, "tehas.toml")
+            architecture.standard_in_doc({"standard": {"url": URL, "version": "v1", "stamp": "v1.1"}}, "tehas.toml")
         self.assertIn("frozen line", str(e.exception))
 
     def test_the_checks_run_at_the_recorded_stamp(self):
@@ -1427,6 +1427,50 @@ class LivingLine(unittest.TestCase):
         r.write("AGENTS.md", agents("v4.2"))
         self.assertEqual(architecture.agents_named(r.root, "v4.2", named="v4.2"), [])
         self.assertTrue(architecture.agents_named(r.root, "v4.2", named="v4"))
+
+
+class TurnedLiving(unittest.TestCase):
+    """v2 turned living at its stamp v2.1 (ruled 2026-12-03, merged 2026-12-05): `version =
+    "v2"` with a stamp follows the line, with none it is the frozen v2 of
+    history, and no stamp below v2.1 exists."""
+
+    def in_doc(self, table):
+        return architecture.standard_in_doc({"standard": dict(table)}, "tehas.toml")
+
+    def test_the_v2_line_records_a_stamp_from_v2_1(self):
+        self.assertEqual(self.in_doc({"url": URL, "version": "v2", "stamp": "v2.1"}), "v2")
+        self.assertEqual(self.in_doc({"url": URL, "version": "v2", "stamp": "v2.2"}), "v2")
+
+    def test_a_bare_v2_with_no_stamp_is_the_frozen_v2(self):
+        self.assertEqual(self.in_doc({"url": URL, "version": "v2"}), "v2")
+
+    def test_a_v2_stamp_below_v2_1_is_refused(self):
+        with self.assertRaises(architecture.Unreadable) as e:
+            self.in_doc({"url": URL, "version": "v2", "stamp": "v2.0"})
+        self.assertIn("below v2's first stamp v2.1", str(e.exception))
+
+    def test_v3_is_a_line_from_v3_0(self):
+        self.assertEqual(self.in_doc({"url": URL, "version": "v3", "stamp": "v3.0"}), "v3")
+
+    def test_the_living_set_is_v2_and_majors_from_v3(self):
+        self.assertEqual([v for v in ("v1", "v2", "v2.1", "v3", "v3.1", "v4", "v5.2") if architecture.living(v)],
+                         ["v2", "v2.1", "v3", "v3.1", "v4", "v5.2"])
+
+    def test_the_v2_line_runs_its_checks_at_the_recorded_stamp(self):
+        class Tree:
+            def __init__(self, files):
+                self.files = files
+
+            def read(self, path):
+                return self.files.get(path)
+
+            def where(self, path):
+                return path
+
+        text = f'[standard]\nurl = "{URL}"\nversion = "v2"\nstamp = "v2.1"\n'
+        level, doc = architecture.read_pointer(Tree({"tehas.toml": text}), False)
+        self.assertEqual(level, "v2.1")
+        self.assertEqual(doc["standard"]["version"], "v2")
 
 
 class Rules(unittest.TestCase):

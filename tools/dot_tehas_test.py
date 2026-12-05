@@ -749,5 +749,98 @@ class AgentsLink(unittest.TestCase):
         got = dot_tehas.agents(text, "v3.0", "v3.0", "v3")
         self.assertIn("tree/v3.0/v3, then", got)
 
+
+def turned_standard():
+    """A standard whose v2 turned living at v2.1: `v2/` and `v2.1/` with
+    their date tags as history, then the v2.1 text carried into `v2/` on a
+    later commit, stamped `v2.1` with its date tag, and the head `v2`."""
+    s = Git()
+    s.write("v2/coding.md", "# Coding standard v2\n")
+    for name in ("architecture.py", "architecture_test.py", "api_changes.py", "api_changes_test.py"):
+        s.write(f"tools/{name}", real(name))
+    s.commit()
+    sh("git", "tag", "-a", "-m", "tehas-standard v2\n\nNotes.\n", "2026-11-26", cwd=s.root)
+    s.write("v2.1/coding.md", "# Coding standard v2.1\n")
+    s.write("v2.1/checks/rust.toml", LIBRARY.format(pattern="/api/"))
+    s.commit()
+    sh("git", "tag", "-a", "-m", "tehas-standard v2.1\n\nNotes.\n", "2026-11-30", cwd=s.root)
+    s.write("v2/coding.md", "# Coding standard v2.1\n")
+    s.write("v2/checks/rust.toml", LIBRARY.format(pattern="/api/"))
+    s.commit()
+    note = "tehas-standard v2.1\n\nNotes.\n\nReferences at stamp time (2026-12-04 UTC): conformant\n"
+    for tag in ("2026-12-04", "v2.1"):
+        sh("git", "tag", "-a", "-m", note, tag, cwd=s.root)
+    sh("git", "tag", "-a", "-m", "tehas-standard v2 head at v2.1\n\nNotes.\n", "v2", cwd=s.root)
+    return s
+
+
+class TurnedLiving(unittest.TestCase):
+    """v2 turned living at v2.1 (ruled 2026-12-03): a bare `v2` with a
+    stamp follows its head, a bare `v2` with none stays the frozen v2, and
+    history (`v2.1/`, the date tags up to 2026-11-30) reads as it did."""
+
+    def test_the_line_resolves_through_its_head_and_reads_the_line_directory(self):
+        s, r = turned_standard(), repository()
+        code, out = run("migrate", "--version", "v2", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        self.assertIn("v2, resolved to v2.1", out)
+        pointer = tomllib.loads(r.read(".tehas/tehas.toml").decode())
+        self.assertEqual(pointer["standard"]["version"], "v2")
+        self.assertEqual(pointer["standard"]["stamp"], "v2.1")
+        self.assertEqual(r.read(".tehas/checks/rust.toml"), s.read("v2/checks/rust.toml"))
+        self.assertIn("tree/v2.1/v2", r.read("AGENTS.md").decode())
+
+    def test_the_stamp_reads_its_frozen_directory_where_the_tree_holds_it(self):
+        s, r = turned_standard(), repository()
+        code, out = run("migrate", "--version", "v2.1", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        pointer = tomllib.loads(r.read(".tehas/tehas.toml").decode())
+        self.assertEqual(pointer["standard"], {"url": URL, "version": "v2.1"})
+        self.assertEqual(r.read(".tehas/checks/rust.toml"), s.read("v2.1/checks/rust.toml"))
+        self.assertIn("tree/v2.1/v2.1", r.read("AGENTS.md").decode())
+
+    def test_history_is_still_taken_at_its_date_tag(self):
+        s, r = turned_standard(), repository()
+        code, out = run("migrate", "--version", "v2.1", "--root", r.root, "--from", s.root,
+                        "--ref", "refs/tags/2026-11-30", "--no-run")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(r.read(".tehas/checks/rust.toml"), s.read("v2.1/checks/rust.toml"))
+        self.assertIn("tree/2026-11-30/v2.1", r.read("AGENTS.md").decode())
+
+    def test_a_later_stamp_reads_the_line_directory(self):
+        s, r = turned_standard(), repository()
+        s.write("v2/checks/rust.toml", LIBRARY.format(pattern="/api/") + "# stamped at v2.2\n")
+        s.commit("v2.2")
+        code, out = run("migrate", "--version", "v2.2", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(r.read(".tehas/checks/rust.toml"), s.read("v2/checks/rust.toml"))
+        self.assertIn("tree/v2.2/v2", r.read("AGENTS.md").decode())
+
+    def test_a_stamp_below_the_first_living_stamp_is_refused(self):
+        s, r = turned_standard(), repository()
+        code, out = run("migrate", "--version", "v2.0", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("below v2's first stamp v2.1", out)
+
+    def test_a_bare_v2_with_no_stamp_is_history_and_a_line_pointer_follows(self):
+        s, r = turned_standard(), repository()
+        code, out = run("check", "--root", r.root, "--from", s.root)
+        self.assertEqual(code, 0, out)
+        self.assertIn("v2: a frozen stamp; nothing to follow", out)
+        code, out = run("migrate", "--version", "v2", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        r.commit()
+        code, out = run("check", "--root", r.root, "--from", s.root)
+        self.assertEqual(code, 0, out)
+        self.assertIn("v2 at v2.1: the line's head, in step", out)
+        s.write("v2/coding.md", "# Coding standard v2.2\n")
+        s.commit()
+        sh("git", "tag", "-a", "-m", "tehas-standard v2.2\n\nNotes.\n", "v2.2", cwd=s.root)
+        sh("git", "tag", "-f", "-a", "-m", "tehas-standard v2 head at v2.2\n\nNotes.\n", "v2", cwd=s.root)
+        code, out = run("check", "--root", r.root, "--from", s.root)
+        self.assertEqual(code, 1, out)
+        self.assertIn("v2 records v2.1, and the line's head is v2.2", out)
+
+
 if __name__ == "__main__":
     unittest.main()
