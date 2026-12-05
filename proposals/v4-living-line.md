@@ -244,3 +244,21 @@ commit and stamp `v2.1` there, beside the history. The call, put on
   pointer changes meaning; one that records a stamp follows the line.
 - The four tools hold one living set each instead of one threshold:
   `v2` from `v2.1`, and every major from `v3`.
+
+## 10. Stamps are dates, and a line is followed at each run
+
+The owner ruled on 2026-12-05: the stamps are dates, not version names,
+and a repository that names the line resolves its latest stamp; an
+optional stamp freezes it. This revises §8's tag meaning:
+
+- A stamp is a date tag made whenever a version is named. Its subject
+  names the version and its note the round's verdict. The head moves
+  onto every stamp. `v3.0` and `v3.1` stay as v3's first stamps; no
+  named stamp is made after them.
+- `version = "v3"` follows: the architecture test resolves the head at
+  each run and reads the latest stamp's check libraries. A follower
+  vendors no library. `stamp = "<date tag>"` freezes, as a stamp
+  pointer did before.
+- A library check may carry a binding day, so a changed pattern warns
+  before it fails a follower.
+

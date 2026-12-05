@@ -43,24 +43,25 @@ follows:
 # How this repository is kept. Each table has one owner.
 [standard]
 url = "https://github.com/tehas-app/tehas-standard"
-version = "v3"      # the line, following its head
-stamp = "v3.1"      # the stamp the head resolved to, written by dot_tehas.py
+version = "v3"      # the line: each run resolves its latest stamp
+# stamp = "2026-12-05"   # optional: freezes the repository at that stamp
 ```
 
 | `version` | Means |
 | --- | --- |
 | no file, or `"v1"` | the code as it is, with no formal definition. The architecture test is skipped and passes, saying so |
 | `"v2"` | tehas-standard v2: coding standard v2, the architecture standard and the external contracts |
-| `"v3"`, with `stamp = "v3.M"` | the v3 line at its head: `v3/coding.md` in the tree of the stamp recorded in `stamp`, and the files it names: the architecture, contract and plugin standards v3 and these conventions. `dot_tehas.py sync` moves `stamp` to the head; a recorded stamp behind the head fails the architecture test, naming the sync |
-| `"v3.0"`, `"v3.1"`, ... | one stamp, frozen: `v3/coding.md` in that stamp's tree and the files it names. No `stamp` key |
+| `"v3"` | the v3 line, followed: `v3/coding.md` at the line's latest stamp, and the files it names: the architecture, contract and plugin standards v3 and these conventions. Each run of the architecture test resolves the latest stamp and reads its check libraries (§1.3) |
+| `"v3"`, with `stamp = "<date tag>"` | the v3 line, frozen at that stamp: `v3/coding.md` in the stamp's tree and the files it names. The libraries are vendored and pinned, and the run reads nothing from the network |
+| `"v3.0"`, `"v3.1"` | the line's first two stamps, named before stamps were dates: frozen, as above. No `stamp` key |
 | anything else | refused by name: a repository can't claim a standard nothing checks |
 
 `url` names the standard; a script checks only its own, and another
 standard brings its own script. `.tehas/` holds tehas's metadata and the
 project's own items tehas reads (what a factory reads, such as
 `needs.toml` and `definition/`). The value
-of `version` names one stamp exactly, or the line with the stamp it
-resolved to: a run always names the stamp it checked against. A file that exists MUST have a `[standard]` table: an empty
+of `version` names the line, and `stamp` MAY freeze it at one stamp: a
+run always prints the stamp it checked against. A file that exists MUST have a `[standard]` table: an empty
 file, a near miss (`[Standard]`, `[standards]`, a top-level `version`) or a
 file with other tables only is refused, so a typo can't switch the checks
 off; so is a symlink. A repository that names no standard has no file.
@@ -115,8 +116,24 @@ Each architecture check is split in two: tehas-standard defines it - `id`,
 `id` in `.tehas/architecture.toml`. The script merges the two by `id`, and
 refuses a repository check that sets a key the library defines: the
 repository may narrow or widen a check's scope, never its pattern. A
-library check that no repository check names counts nothing. A
-library holds only external knowledge - a supplier's paths, its programs'
+library check that no repository check names counts nothing.
+
+A follower (`version = "v3"`, no `stamp`) vendors no library: each run
+reads the libraries from the line's latest stamp, one shallow fetch of
+the public standard into a cache in the user's cache directory. With no
+network it uses the cached resolution and says so; with no cache it
+stops. A frozen repository vendors its libraries as below, and its run
+fetches nothing.
+
+A library check MAY carry `binding = "YYYY-MM-DD"`, the day it starts to
+fail. Until that day (UTC) a count above or below the repository's
+`max` is shown as a warning and does not fail the run. A minor that
+changes a pattern that moves counts SHOULD give the changed check a
+binding day, so followers see the move before it fails them; the
+changelog entry names it. Checked by the script; a repository's own
+check MUST NOT set `binding`.
+
+A library holds only external knowledge - a supplier's paths, its programs'
 argument lists, its statuses, a language's shapes - never a repository's
 own modules, paths, helpers or words. A repository MAY keep checks of its
 own, with ids the libraries do not use.
@@ -127,7 +144,9 @@ v3's library is [checks/rust.toml](checks/rust.toml): the five of v2.1,
 v3 keeps every count. Its checks also count in the shell scripts a
 repository names in `files`.
 
-The pointer pins what the repository vendors:
+The pointer pins what the repository vendors. A follower lists its
+profiles and pins only its scripts; a frozen repository pins its
+libraries too:
 
 ```toml
 [checks]
@@ -149,7 +168,8 @@ profiles = ["rust"]
 - The script refuses a run when a pinned file is not tracked, is a
   symlink, is changed in the work tree, or differs from its hash. It
   hashes the file as git holds it, so line-ending conversion on checkout
-  does not change the hash. It fetches nothing: CI stays offline.
+  does not change the hash. For a frozen repository it fetches nothing:
+  CI stays offline. A follower's run fetches the line's latest stamp.
 - Both tables are v2.1's and later: a pointer naming an earlier version
   that holds one is refused; a pointer at `v2.1` or later that vendors
   nothing may leave both out. Every repository of the tehas system pins
@@ -160,13 +180,18 @@ profiles = ["rust"]
 
 Taking a version is one pull request, made by the standard's
 `tools/dot_tehas.py`: `migrate --version <version>` for the move to
-`.tehas/`, then `sync --version <version>` for each later stamp. A bare
-`--version v3` resolves the line through its head tag `v3` to the stamp
-it sits at and records it as `stamp`; `--version v3.1` takes that stamp
-and records no `stamp` key. Both fetch tehas-standard at the stamp (one shallow
+`.tehas/`, then `sync` when the repository changes how it follows. A
+bare `--version v3` makes a follower: the pointer says `version = "v3"`
+with no `stamp`, the vendored libraries are taken out, and the scripts
+are taken from the line's latest stamp, found through the head tag `v3`.
+`--version v3 --stamp 2026-12-05` freezes at that stamp: it writes
+`stamp` and vendors the libraries of that stamp's tree. A follower takes
+new library versions at each run without a pull request; it takes a
+newer script by `sync --version v3`, and `dot_tehas.py check` says when
+its scripts are not the latest stamp's. Both fetch tehas-standard at the stamp (one shallow
 `git fetch` of the public standard into a temporary repository, no
-token), copy the pinned files byte for byte, rewrite the version and the
-hashes in the pointer, and run the architecture script. The move takes
+token), copy the pinned files byte for byte, rewrite the version, the stamp and
+the hashes in the pointer, and run the architecture script. The move takes
 the two files with `git mv`, takes the library's definitions out of the
 checks that match them exactly, writes the pin, vendors the files and
 rewrites the known mentions of the old paths. The output is
@@ -181,12 +206,17 @@ With `--base`, the base's checks are read with the base's own libraries,
 held to the base's own pin, so a changed pattern is a changed scope and
 needs a new `why`. A library the base names that is missing, differs
 from the base's pin or cannot be read stops the run: the head's
-libraries are never read in its place.
+libraries are never read in its place. A base that follows the line is
+read with the same latest libraries as the head: for a follower the
+moved count shows at the stamp's binding day, and its pull request
+writes the new `max` and `why`.
 
-A repository takes a minor by writing it, in a pull request of its own
-(`sync` writes it, with the hashes).
-The value only goes up: a pull request that writes a lower version than
-its base has fails the `architecture` job. A minor is a small step, so that pull request is small; a major is a
+A follower takes each minor as it is stamped. A frozen repository takes
+one by writing a later stamp, in a pull request of its own (`sync`
+writes it, with the hashes). The value only goes up: a pull request that
+writes a lower version, or an earlier stamp, than its base has fails
+the `architecture` job; following the line is never lower than one of
+its stamps. A minor is a small step, so that pull request is small; a major is a
 larger one, planned from the diff of the two version directories (see
 [../VERSIONS.md](../VERSIONS.md)).
 
@@ -197,7 +227,7 @@ larger one, planned from the diff of the two version directories (see
 | `.tehas/tehas.toml` | the pointer: the standard, the toolchains, the pin (§1) |
 | `.tehas/architecture.toml` | the repository's checks: scope and counts (§1.3) |
 | `.tehas/checks/<profile>.toml` | a check library, vendored byte for byte from the tag (§1.3) |
-| `AGENTS.md` | first, the standard and its exact version ("This repository follows tehas-standard v3 (`.tehas/tehas.toml`)" and a link to `v3/` at the stamp, `tehas-standard/tree/v3.1/v3`, or `main` while the line has no stamp), so an agent reads it before anything else; then an architecture section: the rules in short and every departure the repository takes. The architecture script checks that the version named matches `[standard] version`. Style stays the repository's own |
+| `AGENTS.md` | first, the standard and its exact version ("This repository follows tehas-standard v3 (`.tehas/tehas.toml`)" and a link to `v3/` at the line's head, `tehas-standard/tree/v3/v3`, or at the frozen stamp, `tehas-standard/tree/2026-12-05/v3`), so an agent reads it before anything else; then an architecture section: the rules in short and every departure the repository takes. The architecture script checks that the version named matches `[standard] version`. Style stays the repository's own |
 | `docs/architecture.md` | the repository's architecture description (§2.1): the knowledge map (each piece of knowledge, its owner, where else it is known, with counts); the ports with their adapters and fakes; the departures with their reasons; the table of grades, appended, never rewritten |
 | `docs/adr/` | decision records, one per decision, `NNNN-<slug>.md`, in the MADR 4.0 template |
 | `docs/architecture-review.md` | the review questions (§5), copied from this standard's tag |
