@@ -66,11 +66,10 @@ changed.
 
 ## Lines: frozen copies, then living directories
 
-`v2.1/` is frozen history: a complete directory, never edited once
-tagged, a full copy of `v2/` as it was. `v2/` turned living at its
-stamp `v2.1` (ruled 2026-12-03): it holds v2.1's text and lives on
-main, the tag `2026-11-26` keeps the frozen `v2`, and `v2.1/` with its
-tag `2026-11-30` stays as history. From `v3` a major is one directory
+`v2/` turned living at its stamp `v2.1` (ruled 2026-12-03): it holds
+v2.1's text and lives on main. The tag `2026-11-26` keeps the frozen
+`v2`, and the tag `2026-11-30` keeps the frozen `v2.1/` directory, which
+is no longer on main. From `v3` a major is one directory
 that lives: `v3/` holds the whole v3 line, a minor is a change to it
 plus a stamp, and the stamp is the version, a named tag (`v3.1`). A
 clean round adds its date tag, so a date tag means verified on that
@@ -90,8 +89,6 @@ VERSIONS.md         the versions and what each holds
 CHANGELOG.md        what each tag changed
 v2/                 the v2 line, living from v2.1: coding, architecture,
                     contracts, patterns, the check libraries (v2/checks/)
-v2.1/               tehas-standard v2.1 as frozen history: v2 plus the .tehas/
-                    layout, the check libraries (v2.1/checks/) and the pin
 v3/                 tehas-standard v3: v2 and v2.1 plus R11 to R15: coding,
                     architecture, contracts, plugins, repository conventions,
                     patterns, the check libraries (v3/checks/), the architecture

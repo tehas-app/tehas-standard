@@ -233,6 +233,9 @@ commit and stamp `v2.1` there, beside the history. The call, put on
   `v2` is the tree of the tag `2026-11-26`.
 - `v2.1/` and the date tags `2026-11-26` and `2026-11-30` stay exactly as
   they are, and check.py keeps the freeze over `v2.1/`.
+- Later, on 2026-12-05, the owner removed `v2.1/` from main. The tag
+  `2026-11-30` keeps it byte for byte, and check.py reads the frozen
+  `v2.1` from that tag's tree, as it reads the frozen `v2`.
 - The stamp `v2.1` is a new named tag on a later commit, made by
   `scripts/tag.py v2.1`. As in any living line, a clean round adds its
   date tag and moves the head `v2` onto it. Nothing is ever stamped

@@ -149,8 +149,10 @@ def tagged_directories() -> list[str]:
             if version not in listing.split():
                 bad.append(f"{tag}: names {version}, and its tree has no directory {version}/")
                 continue
-            if version == version.split(".")[0]:
-                continue  # the line's own directory: it lives on main, the tag's tree is the frozen statement
+            # the tag's tree is the frozen statement: the line's own
+            # directory lives on main, and a history minor's directory
+            # (v2.1/) left main when its line turned living
+            continue
         elif living(version):
             # a living line keeps one directory that lives: the stamp's tree
             # holds `vN/`, and the pair and head rules are living_lines()'s
