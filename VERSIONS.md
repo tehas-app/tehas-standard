@@ -168,14 +168,23 @@ fixed things and main is not: each stamp's tree holds the line's
 directory, no named stamp `vN.M` exists, the head sits at the
 line's latest stamp, and the line's directory on main is complete and
 always valid; nothing ties main to a stamp.
+It also reads each living stamp's note against the table of "The
+versions": the row names the stamp, and the first sentence that names it
+says "not verified" exactly when the note says NOT VERIFIED. Until the
+pull request that records a new stamp lands, it names that stamp, so
+that pull request is the next to land after a stamp.
 
 The standard is universal: nothing in it belongs to one program. Which
 repositories stand as evidence that a version holds is each owner's own
 choice. For tehas they are its three implementations - the factory, the
 industry and the obeya - the standard's references, and `scripts/tag.py`
-runs the rounds: `tag.py verify --repo DIR ...` prints each reference's
-verdict without stamping, and `tag.py <version> --repo DIR ...` stamps
-the version and records the round's verdict in the stamp's note.
+runs the rounds: `tag.py verify --repo ROLE=DIR ...` prints each
+reference's verdict without stamping, and `tag.py <version> --repo
+ROLE=DIR ...` stamps the version and records the round's verdict in the
+stamp's note. The roles are `factory`, `industry` and `obeya`, each
+given once and each a repository of its own. A round is clean only when
+all three are given and each holds; a round with a role missing is NOT
+VERIFIED. The note has one line for each role, by its role name.
 
 A reference is always a specific version of an implementation: its
 latest stable release (a `vN.M.P` tag, prereleases aside) whose pointer
@@ -202,7 +211,7 @@ verdict.
 
 The stamping round checks this repository first: a clean tree, the
 version's row here, its entry in the changelog, `scripts/check.py` and
-the tools' tests. Then it runs the round - each `--repo`'s reference for
+the tools' and scripts' tests. Then it runs the round - each role's reference for
 the version, its release tree taken into a temporary worktree and run by
 that version's canonical architecture script (at HEAD while the version
 is a draft) - and the verdict joins the tag's note after the changelog
@@ -269,7 +278,7 @@ conventions.
 | `v1` | the code as it was, no definition | none | none | none | none | the default for a repository with no pointer |
 | `v2` | the tag `2026-11-26`'s `v2/coding.md`: R1 to R10, the architecture test, review and grading; main's [v2/](v2/coding.md) is the line, living from `v2.1` | [v2/architecture.md](v2/architecture.md): A1 to A6 | none: plugins are off in every release that follows v2 | [v2/contracts.md](v2/contracts.md): C1 to C9 | [v2/patterns.md](v2/patterns.md) | tag `2026-11-26`; conformant: the three references hold (round `2026-12-03`) |
 | `v2.1` | [v2.1/coding.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/coding.md): v2's rules; the `.tehas/` layout, the check libraries ([v2.1/checks/](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/checks/rust.toml)) and their pin | [v2.1/architecture.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/architecture.md): A1 to A6 | none | [v2.1/contracts.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/contracts.md): C1 to C9 | [v2.1/patterns.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/patterns.md) | tag `2026-11-30` (history; `v2.1/` is no longer on main, the tag's tree holds it); adds no rule or required check, so a part at v2 keeps every count; stamped, not verified: no released reference declares it yet. The first stamp of the living v2 line is `2026-12-05.4` (a56b38e), verified: the three references hold at v2; the head `v2` sits there |
-| `v3` (the line; stamps `v3.0` and up) | [v3/coding.md](v3/coding.md): v2's rules and v2.1's, plus R11 to R15; the `.tehas/` layout, the check libraries ([v3/checks/](v3/checks/rust.toml)) and their pin | [v3/architecture.md](v3/architecture.md): A1 to A8 | [v3/plugins.md](v3/plugins.md): manifest `"plugin": 2` | [v3/contracts.md](v3/contracts.md): C1 to C10 and the catalogue | [v3/patterns.md](v3/patterns.md): v2's plus plugins and front ends | `v3.0` stamped `2026-12-05` and `v3.1` `2026-12-05.2` (first named 2026-12-04, those tags removed), not verified: no released reference declares v3 yet. `v3.2` stamped `2026-12-05.3`, not verified: C2 and A2 allow one source in either direction; a part writes `version = "v3"` and follows the line, or freezes with `stamp`. The head `v3` sits at `2026-12-05.3`. `v3.3` (draft): A8, one task for each program; C10, one command line |
+| `v3` (the line; stamps `v3.0` and up) | [v3/coding.md](v3/coding.md): v2's rules and v2.1's, plus R11 to R15; the `.tehas/` layout, the check libraries ([v3/checks/](v3/checks/rust.toml)) and their pin | [v3/architecture.md](v3/architecture.md): A1 to A8 | [v3/plugins.md](v3/plugins.md): manifest `"plugin": 2` | [v3/contracts.md](v3/contracts.md): C1 to C10 and the catalogue | [v3/patterns.md](v3/patterns.md): v2's plus plugins and front ends | `v3.0` stamped `2026-12-05` and `v3.1` `2026-12-05.2` (first named 2026-12-04, those tags removed), not verified: no released reference declares v3 yet. `v3.2` stamped `2026-12-05.3`, not verified: C2 and A2 allow one source in either direction; a part writes `version = "v3"` and follows the line, or freezes with `stamp`. The head `v3` sits at `2026-12-05.3`. `v3.3` (draft): A8, one task for each program; C10, one command line; plugin terms for both installations and a host checklist |
 
 **Which host meets which version.** A plugin host names the tehas-standard
 version whose plugin standard it meets, and the manifest number that goes

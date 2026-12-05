@@ -257,6 +257,47 @@ def living_lines() -> list[str]:
     return bad
 
 
+def stamp_rows() -> list[str]:
+    """VERSIONS.md's table agrees with the stamps of the living lines. For
+    each stamp (a date tag naming a version of a living line), the row of
+    its version, or else of its line, in the table of "The versions", names the date tag, and the first
+    sentence there that names it says "not verified" exactly when the
+    tag's note records NOT VERIFIED. The row on main is written by the
+    pull request after the stamp (VERSIONS.md "Tags"), so until it lands
+    this check names the stamp it misses."""
+    text = (ROOT / "VERSIONS.md").read_text(encoding="utf-8")
+    if "\n## The versions\n" not in text:
+        return ["VERSIONS.md: no section \"The versions\" holding the version table"]
+    rows = {}
+    for row in text.split("\n## The versions\n", 1)[1].split("\n## ", 1)[0].splitlines():
+        m = re.match(r"\| `(v[1-9][0-9]*(?:\.[0-9]+)?)`", row)
+        if m:
+            rows.setdefault(m[1], row)
+    bad = []
+    tags = subprocess.run(["git", "tag", "--list"], cwd=ROOT, capture_output=True,
+                          text=True, check=True).stdout.split()
+    for tag in tags:
+        if not TAG.fullmatch(tag) or kind_of(tag) != "tag":
+            continue
+        named = [x.group(0) for x in re.finditer(rf"\b{VERSION_DIR.pattern}\b", subject_of(tag))]
+        if len(named) != 1 or "." not in named[0] or not living(named[0]) or history(tag, named[0]):
+            continue
+        version = named[0]
+        row = rows.get(version) or rows.get(version.split(".")[0])
+        if row is None:
+            bad.append(f"VERSIONS.md: no row for {version}, stamped {tag}")
+            continue
+        said = [s for s in re.split(r"(?<=[.;])\s+", row) if f"`{tag}`" in s]
+        if not said:
+            bad.append(f"VERSIONS.md: the row for {version} does not name its stamp `{tag}`")
+            continue
+        unverified = "NOT VERIFIED" in contents_of(tag)
+        if unverified != ("not verified" in said[0].lower()):
+            bad.append(f"VERSIONS.md: the row says {tag} is {'not verified' if 'not verified' in said[0].lower() else 'verified'}, "
+                       f"and its note says {'NOT VERIFIED' if unverified else 'conformant'}")
+    return bad
+
+
 def architecture_hash() -> list[str]:
     script = ROOT / "tools" / "architecture.py"
     published = ROOT / "tools" / "architecture.py.sha256"
@@ -283,7 +324,7 @@ def oracle_hashes() -> list[str]:
 
 
 def main() -> int:
-    bad = links() + tagged_directories() + living_lines() + architecture_hash() + oracle_hashes()
+    bad = links() + tagged_directories() + living_lines() + stamp_rows() + architecture_hash() + oracle_hashes()
     for line in bad:
         print(line)
     print("ok" if not bad else f"{len(bad)} failure(s)")
