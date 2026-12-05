@@ -14,8 +14,15 @@ What it reads, at each of the two commits (contracts C2 and C3):
   `internal=<flag>,...` are not, so a feature that ships shows as added;
 - every other list `api/<name>.txt` (`events.txt`, `features.txt`, ...),
   one entry per line, except the frozen `<name>-<x.y.z>.txt` records;
-- every `api/*.schema.json`: each property's path, type, enum, const and
-  whether it is required.
+- every `api/*.schema.json`: each property's path, type, enum, const,
+  `$ref`, whether it is required, and the keywords that bound its values
+  (`format`, `pattern`, `minLength`, `maxLength`, `minimum`, `maximum`,
+  `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `minItems`,
+  `maxItems`, `uniqueItems`, `minProperties`, `maxProperties`). A change
+  to a bound says whether it narrowed or widened what the schema accepts,
+  when that can be told: a new lower bound above the old narrows, a
+  removed `pattern` widens, a changed `pattern` is only changed. Under C3
+  a narrowing or a widening is a change to the contract.
 
 Lines that are empty or start `#` are comments. A name is compared as
 written, so a reworded comment is no change.
@@ -141,7 +148,7 @@ def load(tree: Tree) -> Api:
             except json.JSONDecodeError as err:
                 raise Failure(f"{tree.api}/{name} at {tree.ref or 'the working tree'}"
                               f": not JSON ({err})") from err
-            api.schemas[name] = flatten(doc)
+            api.schemas[name] = doc
     return api
 
 
@@ -181,13 +188,84 @@ def commands(text: str) -> dict[str, Command]:
     return out
 
 
+LOWER = ("minLength", "minimum", "exclusiveMinimum", "minItems", "minProperties")
+UPPER = ("maxLength", "maximum", "exclusiveMaximum", "maxItems", "maxProperties")
+SHAPE = ("format", "pattern", "multipleOf", "uniqueItems")  # direction only when added or removed
+BOUNDS = SHAPE + LOWER + UPPER
+
+
+def direction(key: str, old: object, new: object) -> str:
+    """"narrowed", "widened" or "" for a change to a bound."""
+    if key == "uniqueItems":
+        old, new = (old or None), (new or None)  # false is no bound
+    if old is None:
+        return "narrowed"
+    if new is None:
+        return "widened"
+    numbers = all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (old, new))
+    if key in LOWER and numbers:
+        return "narrowed" if new > old else "widened"
+    if key in UPPER and numbers:
+        return "narrowed" if new < old else "widened"
+    return ""
+
+
+COMPOSITIONS = ("allOf", "anyOf", "oneOf")
+NESTED = ("properties", "$defs")
+
+
+def same(a: object, b: object) -> bool:
+    return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+
+
+def aligned(base: object, head: object) -> object:
+    """`head` with each composition's branches put in `base`'s order where
+    they can be paired, so reordering branches is no change. A head branch
+    identical to a base branch takes that branch's index; the branches
+    left over fill the indexes left over in their own order, and are
+    compared there; extra head branches follow. The walk goes on into
+    paired properties, items, `$defs` and branches."""
+    if not (isinstance(base, dict) and isinstance(head, dict)):
+        return head
+    out = dict(head)
+    for key in NESTED:
+        if isinstance(base.get(key), dict) and isinstance(head.get(key), dict):
+            out[key] = {name: aligned(base[key].get(name), sub) for name, sub in head[key].items()}
+    if isinstance(base.get("items"), dict) and isinstance(head.get("items"), dict):
+        out["items"] = aligned(base["items"], head["items"])
+    for key in COMPOSITIONS:
+        was, now = base.get(key), head.get(key)
+        if not (isinstance(was, list) and isinstance(now, list)):
+            continue
+        slots: list[object] = [None] * len(was)
+        taken, left = set(), []
+        for branch in now:
+            match = next((i for i, b in enumerate(was) if i not in taken and same(b, branch)), None)
+            if match is None:
+                left.append(branch)
+            else:
+                taken.add(match)
+                slots[match] = branch
+        free = [i for i in range(len(was)) if i not in taken]
+        for i, branch in zip(free, left):
+            slots[i] = aligned(was[i], branch)
+        extra = left[len(free):]
+        # a branch with no partner stays a gap (None), so the branches after
+        # it keep their indexes and its own paths read as removed
+        out[key] = slots + extra
+    return out
+
+
 def flatten(doc: object, path: str = "", required: bool = False,
             out: dict[str, dict] | None = None) -> dict[str, dict]:
     """Each property of a JSON Schema by its path: `a.b`, `a[]` for items.
 
-    The root is `.`. Composition (`allOf`, `anyOf`, `oneOf`) and `$defs`
-    are walked under the same path; a `$ref` is kept as written, not
-    followed, so a change in the referenced file shows there.
+    The root is `.`. Each branch of a composition has a path of its own,
+    `oneOf[1].source`, so a change in one branch is never hidden by
+    another; `$defs` entries are walked as `$defs.<name>`. A `$ref` is
+    kept as written, not followed, so a change in the referenced file
+    shows there. Before the walk, branches are paired (aligned()), so a
+    reorder is no change.
     """
     out = {} if out is None else out
     if not isinstance(doc, dict):
@@ -195,7 +273,7 @@ def flatten(doc: object, path: str = "", required: bool = False,
     here = out.setdefault(path or ".", {})
     if path:
         here["required"] = here.get("required", False) or required
-    for key in ("type", "const", "$ref", "format"):
+    for key in ("type", "const", "$ref") + BOUNDS:
         if key in doc:
             here[key] = doc[key]
     if "enum" in doc and isinstance(doc["enum"], list):
@@ -210,8 +288,8 @@ def flatten(doc: object, path: str = "", required: bool = False,
     if isinstance(items, dict):
         flatten(items, f"{path}[]" if path else "[]", False, out)
     for key in ("allOf", "anyOf", "oneOf"):
-        for sub in doc.get(key, []) if isinstance(doc.get(key), list) else []:
-            flatten(sub, path, False, out)
+        for i, sub in enumerate(doc.get(key, []) if isinstance(doc.get(key), list) else []):
+            flatten(sub, f"{path}.{key}[{i}]" if path else f"{key}[{i}]", False, out)
     defs = doc.get("$defs")
     if isinstance(defs, dict):
         for name, sub in defs.items():
@@ -250,7 +328,8 @@ def diff(base: Api, head: Api) -> list[Change]:
         elif name not in base.schemas:
             out.append(Change(name, "added", name, "the schema"))
         else:
-            out += diff_schema(name, base.schemas[name], head.schemas[name])
+            was, now = base.schemas[name], head.schemas[name]
+            out += diff_schema(name, flatten(was), flatten(aligned(was, now)))
     return out
 
 
@@ -304,12 +383,25 @@ def diff_schema(where: str, base: dict[str, dict], head: dict[str, dict]
             out.append(Change(where, "added", path, describe(head[path])))
             continue
         was, now = base[path], head[path]
-        for key in ("type", "const", "$ref", "format"):
+        for key in ("type", "const", "$ref"):
             if was.get(key) != now.get(key):
                 out.append(Change(where, "changed", path,
                                   f"{key}: {show(was.get(key))} -> {show(now.get(key))}"))
+        for key in BOUNDS:
+            if was.get(key) != now.get(key):
+                way = direction(key, was.get(key), now.get(key))
+                if way or key != "uniqueItems":
+                    out.append(Change(where, "changed", path,
+                                      f"{key}: {show(was.get(key))} -> {show(now.get(key))}"
+                                      + (f", {way}" if way else "")))
         old, new = set(was.get("enum", [])), set(now.get("enum", []))
-        if "enum" in was or "enum" in new:
+        if "enum" not in was and "enum" in now:
+            out.append(Change(where, "changed", path,
+                              f"enum: none -> {', '.join(sorted(new))}, narrowed"))
+        elif "enum" in was and "enum" not in now:
+            out.append(Change(where, "changed", path,
+                              f"enum: {', '.join(sorted(old))} -> none, widened"))
+        elif "enum" in was:
             for value in sorted(new - old):
                 out.append(Change(where, "added", path, f"enum value {value}"))
             for value in sorted(old - new):

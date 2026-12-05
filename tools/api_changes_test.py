@@ -234,6 +234,102 @@ class Schemas(Base):
         self.assertEqual({(c["what"], c["detail"]) for c in self.changes()}, {
             ("added", 'enum value "parked"'), ("removed", 'enum value "running"')})
 
+    def test_bounds_narrowed_and_widened(self):
+        # bodyshop's case: any non-empty string became ^unix:///
+        def change(d):
+            d["properties"]["note"].update({"pattern": "^unix:///", "minLength": 9})
+            d["properties"]["running"].update({"maxItems": 4})
+        self.edit(change)
+        self.assertEqual({(c["what"], c["name"], c["detail"]) for c in self.changes()}, {
+            ("changed", "note", 'pattern: none -> "^unix:///", narrowed'),
+            ("changed", "note", "minLength: none -> 9, narrowed"),
+            ("changed", "running", "maxItems: none -> 4, narrowed")})
+
+    def test_bounds_moving_both_ways(self):
+        files = base_files()
+        bounded = json.loads(json.dumps(STATUS_1))
+        bounded["properties"]["note"].update({"minLength": 2, "maxLength": 10, "pattern": "^a", "format": "uri"})
+        files["status.schema.json"] = bounded
+        self.tmp.cleanup()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Repo(pathlib.Path(self.tmp.name))
+        self.repo.commit(files, "v1.0.0")
+        head = json.loads(json.dumps(bounded))
+        head["properties"]["note"].update({"minLength": 1, "maxLength": 5, "pattern": "^b"})
+        del head["properties"]["note"]["format"]
+        self.repo.commit(dict(files, **{"status.schema.json": head}), "head")
+        self.assertEqual({c["detail"] for c in self.changes()}, {
+            "minLength: 2 -> 1, widened", "maxLength: 10 -> 5, narrowed",
+            'pattern: "^a" -> "^b"', 'format: "uri" -> none, widened'})
+
+    def test_an_enum_added_narrows(self):
+        self.edit(lambda d: d["properties"]["note"].update({"enum": ["a", "b"]}))
+        [c] = self.changes()
+        self.assertEqual((c["what"], c["detail"]), ("changed", 'enum: none -> "a", "b", narrowed'))
+
+    def test_a_bound_change_is_marked_in_a_minor(self):
+        self.edit(lambda d: d["properties"]["note"].update({"minLength": 1}))
+        [c] = self.changes("--kind", "minor")
+        self.assertIn("only additions", c.get("marked", ""))
+
+    def test_an_enum_value_removed_at_any_depth(self):
+        # bodyshop's log line: "settings" left an enum in one branch of a
+        # oneOf, inside $defs; the branch after it must not hide it
+        def line(values):
+            return {"$defs": {"line": {"oneOf": [
+                {"properties": {"source": {"enum": values}}},
+                {"properties": {"source": {"const": "host"}}}]}},
+                "items": {"anyOf": [{"properties": {"source": {"enum": values}}}, {"type": "null"}]},
+                "allOf": [{"properties": {"source": {"enum": values}}}, {"properties": {"source": {"type": "string"}}}]}
+        def change(f):
+            f["log.schema.json"] = line(["agent", "core"])
+        files = base_files()
+        files["log.schema.json"] = line(["agent", "core", "settings"])
+        self.tmp.cleanup()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Repo(pathlib.Path(self.tmp.name))
+        self.repo.commit(files, "v1.0.0")
+        self.head(change)
+        self.assertEqual({(c["what"], c["name"], c["detail"]) for c in self.changes()}, {
+            ("removed", "$defs.line.oneOf[0].source", 'enum value "settings"'),
+            ("removed", "[].anyOf[0].source", 'enum value "settings"'),
+            ("removed", "allOf[0].source", 'enum value "settings"')})
+
+    def reset_base(self, schema):
+        files = base_files()
+        files["log.schema.json"] = schema
+        self.tmp.cleanup()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Repo(pathlib.Path(self.tmp.name))
+        self.repo.commit(files, "v1.0.0")
+
+    def test_swapped_branches_are_no_change(self):
+        a = {"properties": {"source": {"enum": ["agent", "core"]}}}
+        b = {"properties": {"source": {"const": "host"}}, "required": ["source"]}
+        self.reset_base({"oneOf": [a, b], "items": {"anyOf": [a, b]}})
+        self.head(lambda f: f.update({"log.schema.json": {"oneOf": [b, a], "items": {"anyOf": [b, a]}}}))
+        self.assertEqual(self.changes(), [])
+        rc, _, _ = self.run_tool("--strict", "--kind", "minor")
+        self.assertEqual(rc, 0)
+
+    def test_a_changed_branch_is_compared_after_pairing(self):
+        a = {"properties": {"source": {"enum": ["agent", "core", "settings"]}}}
+        b = {"properties": {"source": {"const": "host"}}}
+        a2 = {"properties": {"source": {"enum": ["agent", "core"]}}}
+        self.reset_base({"oneOf": [a, b]})
+        self.head(lambda f: f.update({"log.schema.json": {"oneOf": [b, a2]}}))
+        self.assertEqual({(c["what"], c["name"], c["detail"]) for c in self.changes()}, {
+            ("removed", "oneOf[0].source", 'enum value "settings"')})
+
+    def test_a_removed_branch_keeps_the_others_in_place(self):
+        a = {"properties": {"source": {"enum": ["agent"]}}}
+        b = {"properties": {"source": {"const": "host"}}}
+        c = {"properties": {"kind": {"type": "string"}}}
+        self.reset_base({"oneOf": [a, b, c]})
+        self.head(lambda f: f.update({"log.schema.json": {"oneOf": [c, a]}}))
+        self.assertEqual({(x["what"], x["name"]) for x in self.changes()}, {
+            ("removed", "oneOf[1]"), ("removed", "oneOf[1].source")})
+
     def test_required(self):
         def change(d):
             d["required"] = ["api", "note"]
@@ -253,7 +349,8 @@ class Schemas(Base):
 
     def test_composition_walked(self):
         self.edit(lambda d: d.update({"allOf": [{"properties": {"extra": {"type": "integer"}}}]}))
-        self.assertEqual(self.names(), {("status.schema.json", "added", "extra")})
+        self.assertEqual(self.names(), {("status.schema.json", "added", "allOf[0]"),
+                                        ("status.schema.json", "added", "allOf[0].extra")})
 
     def test_schema_file_added_and_removed(self):
         def change(f):
