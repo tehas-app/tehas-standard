@@ -1,14 +1,15 @@
-# Coding standard v2
+# Coding standard v2.1
 
-Part of tehas-standard v2. A repository follows it when its
-`tehas.toml` says `[standard] version = "v2"` (see §4). It names:
+Part of tehas-standard v2.1. A repository follows it when its
+`.tehas/tehas.toml` says `[standard] version = "v2.1"` (see §4). It names:
 
-| With coding standard v2 | Valid version |
+| With coding standard v2.1 | Valid version |
 | --- | --- |
 | Architecture standard | [v2/architecture.md](architecture.md) |
-| Plugin standard | none: v2 has no plugin standard |
+| Plugin standard | none: v2.1 has no plugin standard |
 | External contracts | [v2/contracts.md](contracts.md) |
 | Architecture patterns | [v2/patterns.md](patterns.md): the published patterns the rules rest on |
+| Check libraries | [v2/checks/rust.toml](checks/rust.toml) (§4.2) |
 
 ## Conformance language
 
@@ -72,7 +73,7 @@ field names and query strings, a file's layout, a set of state words, a
 route list: each is written in one module. A change to one piece of
 knowledge touches its owner and nothing else.
 *Checked:* the outside names (a host name, a path prefix, a label word)
-are listed in `architecture.toml` and may appear only in their owner.
+are listed in `.tehas/architecture.toml` and may appear only in their owner.
 
 *Patterns* ([patterns.md](patterns.md) §1): information hiding, information leakage.
 
@@ -158,28 +159,45 @@ rewrite.
 
 ## 4. The pointer and the files a repository keeps
 
-`tehas.toml`, at the repository root, names the standard in its
-`[standard]` table, by its full URL and the version:
+### 4.1 `.tehas/`: tehas's own metadata
+
+tehas's own metadata lives in `.tehas/` at the repository root. The root
+keeps only what the language and its ecosystem expect.
+
+| File | What it holds | Owner |
+| --- | --- | --- |
+| `.tehas/tehas.toml` | the pointer: the standard, the toolchains, the pin (§4.3) | the repository; the script owns `[standard]`, `[platform]`, `[checks]` and `[sha256]` |
+| `.tehas/architecture.toml` | the repository's checks: scope and counts (§5) | the repository |
+| `.tehas/checks/<profile>.toml` | a check library, vendored byte for byte from the tag the repository follows (§4.2) | tehas-standard |
+
+The script reads each file in `.tehas/` when it is there, and else at the
+root (`tehas.toml`, `architecture.toml`), so a repository moves its files
+in one pull request of its own. A repository never keeps both copies of one
+file; the script refuses that, also when `--config` names either path.
+With `--base`, the pull request that moves the files is compared with the
+base's root files. A later version drops the
+root fallback.
+
+The pointer names the standard in its `[standard]` table, by its full URL
+and the version:
 
 ```toml
 [standard]
 url = "https://github.com/tehas-app/tehas-standard"
-version = "v2"
+version = "v2.1"
 ```
 
-`"v1"` (or no file) is the code as it is, with the
-architecture test skipped; `"v2"` is this standard, with the test enforced on
-every pull request. Any other value is refused by name. `url` must be tehas-standard's: another standard brings its own script.
-The script owns the `[standard]` table (and, for now, `[platform]`): an unknown key in it is refused, other tables are
-left to their owners. A file with no `[standard]` table, or a symlink, is refused, so a typo
-can't switch the checks off. With `--base` the script refuses a head that
-names a lower standard than its base, or none where the base names one. Before v2 the pointer was the one line of
+`"v1"` (or no pointer) is the code as it is, with the architecture test
+skipped. `"v2"` and `"v2.1"` are enforced on every pull request. Any other
+value is refused by name. `url` must be tehas-standard's: another standard
+brings its own script. The script owns the `[standard]` table: an unknown
+key in it is refused. A pointer with no `[standard]` table, or a symlink,
+is refused, so a typo can't switch the checks off. With `--base` the script
+refuses a head that names a lower standard than its base, or none where the
+base names one. Before v2 the pointer was the one line of
 `.tehas/coding-standard`; it is read only for `v1`, and a repository never
-keeps both files.
-An adopted value only goes up: a repository never writes a lower version
-than it has adopted.
-A minor of v2 is a new directory, `v2.1/`; this file does not change. A repository takes it by writing `v2.1` once its script knows it:
-the v2 script knows only `v1` and `v2`, the v3 script knows the minors.
+keeps it beside the pointer. An adopted value only goes up: a repository
+never writes a lower version than it has adopted.
 
 The `[platform]` table names the toolchains the repository builds with, at
 the majors this version allows: `rust = "1.x"` and `typescript = "7.x"`. A
@@ -188,21 +206,99 @@ always has (`rust-toolchain.toml`, its versions file, CI). An unknown key or
 another major is refused. With `--base`, a base that is not a commit in the
 repository is refused, never read as a base with no standard.
 
+### 4.2 The check libraries: definitions here, scope and counts there
+
+Each architecture check is split in two:
+
+| Part | Owner | Where it lives in a repository |
+| --- | --- | --- |
+| `id`, `rule`, `what`, and what is counted: `pattern` or `standard`, `mode`, `comment`, `start`, `end` | tehas-standard, one library per language profile: [checks/rust.toml](checks/rust.toml) | `.tehas/checks/<profile>.toml`, byte-identical to the file at the tag |
+| `files`, `allowed`, `only`, `never`, `max`, `why` | the repository | `.tehas/architecture.toml`, a `[[check]]` of the same `id` |
+
+The script merges the two by `id`. A repository check that sets a key the
+library defines is refused: the repository may narrow or widen a check's
+scope, never its pattern. A library check that no repository check names
+counts nothing. A repository MAY keep checks of its own, with ids the
+libraries do not use.
+
+A library holds only external knowledge: a supplier's paths, its programs'
+argument lists, its statuses, a language's shapes. It never names a
+repository's own modules, paths, helpers or words; those checks stay in the
+repository. Tests and the rules for tests stay in each repository too.
+
+v2.1's library is [checks/rust.toml](checks/rust.toml). Its checks also
+count in the shell scripts a repository names in `files`.
+
+### 4.3 The pin
+
+The pointer pins what the repository vendors from the standard:
+
+```toml
+[checks]
+profiles = ["rust"]
+
+[sha256]
+".tehas/checks/rust.toml" = "<sha256 of the file at the tag>"
+"scripts/architecture.py" = "<sha256 of tools/architecture.py at the tag>"
+```
+
+- `[checks] profiles` names the libraries the repository uses, and only
+  those: the script refuses a profile that no check uses.
+- `[sha256]` maps each vendored file to its sha256: every library named
+  (the script refuses one with no hash), and every script the repository
+  copies from the standard's `tools/` and runs, in CI or in its own verify
+  script. A repository vendors only what it runs. Its own scripts are not
+  listed. That each script it runs is listed is checked in review.
+- The script refuses a run when a pinned file is not tracked, is a
+  symlink, is changed in the work tree, or differs from its hash. It
+  hashes the file as git holds it, so line-ending conversion on checkout
+  does not change the hash. It fetches nothing: CI stays offline.
+- Both tables are v2.1's: a pointer below `v2.1` that holds one is refused.
+  A pointer at `v2.1` that vendors nothing may leave both out.
+- Every repository of the tehas system pins the same version at a time, so
+  the same code is counted the same way everywhere.
+
+### 4.4 Taking a version
+
+Taking a version is one pull request, made by the standard's
+`tools/dot_tehas.py sync --version <tag>` in the repository. It fetches
+tehas-standard at that tag (one shallow `git fetch` of the public
+standard into a temporary repository, with no token), copies the pinned
+files byte for byte, rewrites the version and the hashes in the pointer,
+and runs the architecture script.
+
+**The upgrade rule.** A version that changes a library's pattern says in
+its changelog entry which checks' counts move. The repository that takes
+it re-measures, and sets each moved `max` to the measured count with a
+`why` naming the version; that the `why` names it is checked in review.
+With `--base`, the base's checks are read with the base's own libraries,
+held to the base's own pin, so a changed pattern is a changed scope and
+needs a new `why`. A library the base names that is missing, differs from
+the base's pin or cannot be read stops the run: the head's libraries are
+never read in its place.
+
+A repository moves to `.tehas/` with `tools/dot_tehas.py migrate`. It
+moves the two files with `git mv`, takes the library's definitions out of
+the checks that match them exactly, writes the pin, vendors the files and
+rewrites the known mentions of the old paths. The output is deterministic,
+so the pull request can be made again on a newer tip instead of resolving
+conflicts by hand.
+
+### 4.5 What a repository keeps
+
 `AGENTS.md` names the standard and its exact version in its first section,
 so an agent reads it before anything else:
 
 ```
-This repository follows tehas-standard v2 (`tehas.toml`):
-https://github.com/tehas-app/tehas-standard/tree/v2/v2
+This repository follows tehas-standard v2.1 (`.tehas/tehas.toml`):
+https://github.com/tehas-app/tehas-standard/tree/v2.1/v2
 ```
 
-(Until tehas-standard is tagged, the link points at `main`.)
-
-A repository at `v2` keeps `AGENTS.md`'s architecture section,
+A repository at `v2.1` keeps `AGENTS.md`'s architecture section,
 `docs/architecture.md` (the knowledge map, ports, departures, grades),
-`docs/architecture-review.md`, `docs/architecture-rubric.md`,
-`architecture.toml` and `scripts/architecture.py`, and runs
-the `architecture` job on every pull request.
+`docs/architecture-review.md`, `docs/architecture-rubric.md`, the files of
+§4.1 and `scripts/architecture.py`, and runs the `architecture` job on
+every pull request.
 
 ## 5. The architecture test
 
@@ -265,3 +361,16 @@ the grade. Each band names its evidence: a count, a file and line, a test.
 **Release gates.** A part's first release and a major are not tagged below
 conformant unless the owner says so and the departure is written. A minor
 may be tagged at any grade, but no band may fall below the last grade's.
+
+## 8. Changes from v2
+
+- §4.1: tehas's own metadata moves to `.tehas/`: `.tehas/tehas.toml` and
+  `.tehas/architecture.toml`, each read at the root while a repository has
+  not moved it.
+- §4.2: the check libraries. tehas-standard defines the checks it shares,
+  in [checks/rust.toml](checks/rust.toml); each repository keeps their
+  scope and counts.
+- §4.3 and §4.4: the pin (`[checks]`, `[sha256]`), vendoring only what a
+  repository runs, and the upgrade rule.
+- No rule, check or requirement is added: a repository at v2 that moves to
+  v2.1 keeps every count.

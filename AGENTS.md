@@ -1,19 +1,21 @@
 # Changing tehas-standard
 
 This repository holds the standards of the tehas system, in lines:
-frozen copies for `v1`, `v2` and `v2.1`, one living directory per
-major from `v3`. Read README.md and VERSIONS.md first.
+frozen copies for `v1` and `v2.1`, the frozen `v2` of its first tag,
+and one living directory per line: `v2` from its stamp `v2.1`, and
+every major from `v3`. Read README.md and VERSIONS.md first.
 
-- **Frozen history is never edited.** `v2/` and `v2.1/` are fixed as
-  their tags hold them. Nothing new is written there: a correction
-  lands in a living line.
+- **Frozen history is never edited.** `v2.1/` is fixed as its tag
+  holds it, and the frozen `v2` is the tree of the tag `2026-11-26`.
+  Nothing new is written to `v2.1/`: a correction lands in a living
+  line.
 - **A new major is a new directory.** Copy the latest line's directory
   whole to `vN/`, change it there, add its row to VERSIONS.md and its
   entry to CHANGELOG.md.
-- **A living line is edited on purpose.** From `v3` a major is one
-  directory that lives: a minor is a change to `vN/` plus a stamp,
-  never a copied directory. The change lands through a pull request
-  like anything else, and the stamp makes it a version. main's line
+- **A living line is edited on purpose.** `v2/` from v2.1 and, from
+  `v3`, each major is one directory that lives: a minor is a change to
+  `vN/` plus a stamp, never a copied directory. The change lands
+  through a pull request like anything else, and the stamp makes it a version. main's line
   is the standard's current text and technically always valid; the
   stamps are what the references check and what followers pin.
 - **Tags: the name and the date.** In a living line the stamp is the

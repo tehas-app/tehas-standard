@@ -1,6 +1,6 @@
-# Architecture standard v2
+# Architecture standard v2.1
 
-Part of tehas-standard v2. The coding standard's rules hold inside one
+Part of tehas-standard v2.1. The coding standard's rules hold inside one
 repository. These six rules carry the same ideas across repositories:
 across the factory, the industry, and the annexes.
 
@@ -42,7 +42,7 @@ what happened in our terms (`cycle.started`, `change.offered`,
 An event has two sides: the `after` side notifies (nothing waits), the
 `before` side of a few points is a gate (the act waits for an answer). A
 listener names a point as `hook:<when>:<event>`; a gate holds when no
-answer comes. In v2 every event is a notify; the gate side is v3's.
+answer comes. In v2.1 every event is a notify; the gate side is v3's.
 
 *Patterns* ([patterns.md](patterns.md) §2): ubiquitous language.
 
@@ -88,7 +88,7 @@ requirement.
 
 - **Small cores.** The factory and the industry keep their core features;
   additions come as annexes, each through a documented external API.
-  v2 has no plugin standard; plugins come with v3.
+  v2.1 has no plugin standard; plugins come with v3.
 - **The factory runs alone.** It never needs an industry, and its APIs
   never name one. An industry adds what many factories share.
 - **An annex** (a plant and its plugin, ours) reaches factories only
@@ -103,4 +103,9 @@ The concrete map of one deployment of the tehas system (which part owns
 which knowledge today, which private part reads which seam) is kept by its
 owner, not here. Each program keeps the manual of its own implementation
 and names the tehas-standard version it follows in
-`tehas.toml`.
+`.tehas/tehas.toml`.
+
+## Changes from v2
+
+None in this file: it is v2's, named v2.1. v2.1's changes are in
+[coding.md](coding.md) §8.

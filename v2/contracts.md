@@ -1,8 +1,8 @@
-# External contracts v2
+# External contracts v2.1
 
-Part of tehas-standard v2. The rules every external API of the tehas system
+Part of tehas-standard v2.1. The rules every external API of the tehas system
 follows, and the catalogue of those APIs: between the factory, the
-industry and an annex. v2 has no plugin standard, so it has no plugin host API.
+industry and an annex. v2.1 has no plugin standard, so it has no plugin host API.
 
 **External** means used by another program or by a person outside the
 repository that owns it: a command and its exit statuses, a `--json`
@@ -157,5 +157,10 @@ is tagged into tehas-standard only when it has:
 - its guarantees, as a numbered list a reader can rely on;
 - its contracts as rows of §2, each meeting C1 to C9;
 - what a host keeps in its own spec, named;
-- a conformance checklist for the thing that extends (an adapter). v2 has no plugin standard; it comes with v3;
+- a conformance checklist for the thing that extends (an adapter). v2.1 has no plugin standard; it comes with v3;
 - the decisions it rests on, cited.
+
+## Changes from v2
+
+None in this file: it is v2's, named v2.1. v2.1's changes are in
+[coding.md](coding.md) §8.
