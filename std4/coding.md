@@ -86,6 +86,14 @@ reads.
 | a page | Code a program serves to a browser from its own origin |
 | a plugin | An addition to a host, written by anyone, pinned by commit, run with the grants a person or the vetted list gave it ([std4/plugins.md](plugins.md)) |
 | `src/`, `dist/` | In a plugin: the source people read, and the deployable code the host vets and runs |
+| a part | One program of the system with a repository of its own, released on its own: the factory, the industry, the obeya, a plugin, an annex |
+| structure | How a part's code is built and how the parts meet: its modules, seams, contracts, checks and tests. The standard defines structure, and only structure |
+| function | What a part does: its features and their behaviour. The standard does not define it |
+| order | When a part is released and in what sequence its changes ship. The standard does not define it |
+| a version of the standard | Which text of the standard a repository follows: `v2`, `v3.2`, `std4`, `std4.1`. From std4 a major is named `stdN`. It says nothing of a part's function or order |
+| a part's version | A part's release number, such as `v2.2.0`, by Semantic Versioning of its external API ([std4/contracts.md](contracts.md) C3, C4). It tracks function and order, never the standard ([std4/repository.md](repository.md) §7) |
+| a line | A major of the standard that lives: one directory (`std4/`) whose text changes through pull requests |
+| a stamp | A date tag (`2026-12-06`, `.2` and up the same day) naming one version of a line. It never moves. The line's head tag (`std4`) sits on its latest stamp |
 
 MUST marks a rule a conformant repository meets. SHOULD marks the default,
 departed from with a reason written in the repository's
