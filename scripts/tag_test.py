@@ -117,3 +117,27 @@ class Arguments(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Names(unittest.TestCase):
+    """From std4 a major is named stdN; std2 and std3 are v2 and v3."""
+
+    def test_std4_is_a_living_line_after_v3(self):
+        self.assertTrue(tag.living("std4.0"))
+        self.assertEqual(tag.line_of("std4.2"), "std4")
+        self.assertLess(tag.rank_of("v3.9"), tag.rank_of("std4"))
+        self.assertLess(tag.rank_of("std4.2"), tag.rank_of("std4.10"))
+
+    def test_std3_is_read_as_v3(self):
+        self.assertEqual(tag.same_name("std3"), "v3")
+        self.assertEqual(tag.same_name("std3.1"), "v3.1")
+        self.assertEqual(tag.same_name("std4"), "std4")
+
+    def test_a_subject_names_exactly_its_version(self):
+        self.assertTrue(tag.names("tehas-standard std4.0", "std4.0"))
+        self.assertFalse(tag.names("tehas-standard std4.0", "std4"))
+        self.assertTrue(tag.HEAD_AT.fullmatch("tehas-standard std4 head at 2026-12-06"))
+
+    def test_v4_is_refused_naming_std4(self):
+        with mock.patch.object(tag, "git", return_value=""):
+            self.assertEqual(tag.preflight("v4.0"), ["v4.0: from std4 a major is named stdN; stamp std4.0"])

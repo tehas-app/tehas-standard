@@ -1,6 +1,6 @@
-# Architecture standard v4
+# Architecture standard std4
 
-Part of tehas-standard v4. The coding standard's rules hold inside one
+Part of tehas-standard std4. The coding standard's rules hold inside one
 repository. These eight rules carry the same ideas across repositories:
 across the factory, the industry, the annexes and the plugins.
 
@@ -32,9 +32,9 @@ ask its owner; neither keeps a copy.
 Read by the others at a pinned release, never re-declared. Types in
 another language are generated from it. Inside the owner the schema and
 its types have one source and the other is generated and drift-tested,
-in either direction ([v4/contracts.md](contracts.md) C2). The rules for contracts, and the
+in either direction ([std4/contracts.md](contracts.md) C2). The rules for contracts, and the
 catalogue of the system's external APIs, are in
-[v4/contracts.md](contracts.md).
+[std4/contracts.md](contracts.md).
 
 *Patterns* ([patterns.md](patterns.md) §3): schema first; single source of truth.
 
@@ -44,16 +44,16 @@ what happened in our terms (`cycle.started`, `change.offered`,
 An event has two sides: the `after` side notifies (nothing waits), the
 `before` side of a few points is a gate (the act waits for an answer). A
 listener names a point as `hook:<when>:<event>`; a gate holds when no
-answer comes. Event APIs are described in AsyncAPI 3.0 ([v4/contracts.md](contracts.md) C2).
+answer comes. Event APIs are described in AsyncAPI 3.0 ([std4/contracts.md](contracts.md) C2).
 
 *Patterns* ([patterns.md](patterns.md) §2, §7): ubiquitous language; event notification and hooks.
 
 **A4. A contract changes by parallel change, never on a flag day.** The
 new term ships beside the old in a minor release, readers move, the old
-term goes in the next major ([v4/contracts.md](contracts.md) C4). No release
+term goes in the next major ([std4/contracts.md](contracts.md) C4). No release
 of one part may require a simultaneous release of another. This binds the
 public APIs; a private one MAY change in any release, with its readers
-pinned to the versions they fit ([v4/contracts.md](contracts.md), Public and private).
+pinned to the versions they fit ([std4/contracts.md](contracts.md), Public and private).
 
 *Patterns* ([patterns.md](patterns.md) §5): parallel change.
 
@@ -67,7 +67,7 @@ release that breaks a seam is not tagged.
 **A6. A checklist each extension standard meets before it is tagged.**
 Plugins, adapters and events each have their terms, guarantees, contracts,
 host-side split and conformance checklist written before they enter a
-tehas-standard tag ([v4/contracts.md](contracts.md) §4).
+tehas-standard tag ([std4/contracts.md](contracts.md) §4).
 
 *Patterns* ([patterns.md](patterns.md) §7): microkernel.
 
@@ -77,7 +77,7 @@ plant and every other part offer their features through external APIs
 (commands and their `--json` objects, HTTP routes, events, MCP), and no
 feature is reachable through a page alone. A part's screens reach people
 as views it declares, an A2UI surface or a plugin view
-([v4/plugins.md](plugins.md) §9), which the industry draws in its one
+([std4/plugins.md](plugins.md) §9), which the industry draws in its one
 shell: the industry keeps the shell and the renderer, the part keeps its
 views beside its API.
 
@@ -87,9 +87,9 @@ static site of documentation.
 
 A page a part served before it moved to v3 MAY stay until that part's
 next major release. It takes no new features, and the seam it rests on
-(the host bridge) is frozen ([v4/contracts.md](contracts.md) §2).
+(the host bridge) is frozen ([std4/contracts.md](contracts.md) §2).
 
-*Checked:* in review ([v4/repository.md](repository.md) §5).
+*Checked:* in review ([std4/repository.md](repository.md) §5).
 
 *Patterns* ([patterns.md](patterns.md) §9): micro frontends in one
 application shell; islands architecture.
@@ -104,7 +104,7 @@ an independent part, in one of two ways:
 - its released program, run through its external API (its commands and
   their `--json` objects, its routes), at the versions the caller states
   it fits; a caller refuses to run with another (fail closed,
-  [v4/contracts.md](contracts.md) C7);
+  [std4/contracts.md](contracts.md) C7);
 - a library its owner publishes for that use, as an external API of the
   owner under C1 to C3, at a pinned release.
 
@@ -115,7 +115,7 @@ repository, no reading of another program's files, state or cache
 command stays for the program's current major as a pointer that names
 the new program, and goes in its next major (A4).
 
-*Checked:* in review ([v4/repository.md](repository.md) §5); a
+*Checked:* in review ([std4/repository.md](repository.md) §5); a
 dependency on another repository is read in the build manifest
 (`Cargo.toml`, `package.json`), where a path or an unpinned git
 reference shows.
@@ -139,7 +139,7 @@ requirement.
 ## Normative references
 
 - BCP 14: [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174), the key words.
-- [v4/contracts.md](contracts.md) and [v4/patterns.md](patterns.md) of this tag.
+- [std4/contracts.md](contracts.md) and [std4/patterns.md](patterns.md) of this tag.
 - Informative: ISO/IEC/IEEE 42010:2022, *Software, systems and enterprise: architecture description*, for its terms (§ Terms).
 
 ## What follows from them
@@ -157,7 +157,7 @@ requirement.
   through the industry and the factory API, and shows only as a plugin,
   whose views the industry draws (A7).
 - **A plugin** reaches its host only through the plugin host API
-  ([v4/plugins.md](plugins.md)).
+  ([std4/plugins.md](plugins.md)).
 - **Suppliers sit behind ports.** The code host, the ticket tracker, the
   model server: each is a port with an adapter (R2), so a second supplier
   touches only adapter code.

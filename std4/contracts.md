@@ -1,6 +1,6 @@
-# External contracts v4
+# External contracts std4
 
-Part of tehas-standard v4. The rules every external API of the tehas system
+Part of tehas-standard std4. The rules every external API of the tehas system
 follows, and the catalogue of those APIs: between the factory, the
 industry, an annex and a plugin.
 
@@ -78,7 +78,7 @@ Inside the owner, a schema and the owner's types have one source, and
 the other is generated from it and drift-tested, in either direction:
 types generated from the schema, or the schema generated from the types
 that own the knowledge. A WIT world is always the source of its bindings
-([v4/plugins.md](plugins.md)). Where the schema is generated:
+([std4/plugins.md](plugins.md)). Where the schema is generated:
 
 - **It is as strict as the parser.** It states every constraint the
   owner's parser enforces that JSON Schema 2020-12 can state, dependent
@@ -266,7 +266,7 @@ person who knows one knows the rest:
 help forms print the same text with status 0, `--version` prints one
 line and `-v` does not, an unknown command exits 2 with one line on stderr before the
 usage, and with `NO_COLOR` set or a pipe for stdout no escape sequence
-is written. The rest in review ([v4/repository.md](repository.md) §5).
+is written. The rest in review ([std4/repository.md](repository.md) §5).
 
 *Patterns* ([patterns.md](patterns.md) §7): the Unix philosophy;
 command line conventions.
@@ -369,7 +369,7 @@ needs it, and stripped out once it is simply how the program works:
 own tests run it with a non-boolean flag (status 78), an unknown flag
 (one warning, status 0), a building feature turned on in a release build
 (status 78) and each seam with its flag off and on. The rest in review
-([v4/repository.md](repository.md) §5).
+([std4/repository.md](repository.md) §5).
 
 *Patterns* ([patterns.md](patterns.md) §5): feature toggles; branch by
 abstraction; ratchet.
@@ -394,10 +394,10 @@ industry API, the model gateway and an annex's wire.
 | **The industry API** | the industry | its operator, annexes, the factories' pages, end-to-end tests | its commands and `--json` objects, its routes, its settings, the events it raises from its polls | the industry's `docs/contract.md`, `docs/mcp.md` | the industry's `api/*.schema.json`, `api/surface-<v>.txt` |
 | **The model gateway** | the industry | factories, annex plants | a model call in a supported shape (`openai-completions`, `anthropic-messages`) with the caller's budget; an endpoint's address from the industry's settings | the industry's gateway document | the shapes are the suppliers' published APIs; budgets in the industry's settings schema |
 | **An annex's wire** | the annex | its plugin, the industry that runs its plant | the types between the plant and its plugin, and the plant's routes the industry fronts | the annex's `docs/contract.md` | the annex's `api/` |
-| **The plugin host API** | the plugin host (the factory today) | plugins | the manifest, the grants, the host functions, `ctx`, a run's outputs, a gate's answer, the view's frame contract | [v4/plugins.md](plugins.md); the host's plugin spec | the host's `api/` WIT world `tehas:plugin`, `plugin-manifest`, `plugin-context`, `gate-answer`, `plugin-review` schemas. Specified, not built (2026-11-25) |
-| **The vetted list** | the plugins' list | hosts | entries (repo, commit, release tag, package digest, grants, state), its serial, expiry and signature | [v4/plugins.md](plugins.md) §11 | the list's own schema (not yet written) |
+| **The plugin host API** | the plugin host (the factory today) | plugins | the manifest, the grants, the host functions, `ctx`, a run's outputs, a gate's answer, the view's frame contract | [std4/plugins.md](plugins.md); the host's plugin spec | the host's `api/` WIT world `tehas:plugin`, `plugin-manifest`, `plugin-context`, `gate-answer`, `plugin-review` schemas. Specified, not built (2026-11-25) |
+| **The vetted list** | the plugins' list | hosts | entries (repo, commit, release tag, package digest, grants, state), its serial, expiry and signature | [std4/plugins.md](plugins.md) §11 | the list's own schema (not yet written) |
 | **The kit** | the factory | pages of every part, plugin views | the kit's files and exports at `kit <n>`, its `.d.ts` | tehas `host/docs/frontend.md` | `solid.d.ts` (and `kit.d.ts` once the kit ships it), the kit's `MANIFEST` |
-| **The UI layer's view contract** | the industry (A7) | parts, annex plants and plugins that declare views; plugin builders | the views a part declares (A2UI surfaces, plugin views), its list of views, and how the industry's shell draws and frames them | this standard's [v4/plugins.md](plugins.md) §9 for plugin views; the rest not yet written (see Open) | the A2UI schemas at the version the industry names; the view list's schema (not yet written) |
+| **The UI layer's view contract** | the industry (A7) | parts, annex plants and plugins that declare views; plugin builders | the views a part declares (A2UI surfaces, plugin views), its list of views, and how the industry's shell draws and frames them | this standard's [std4/plugins.md](plugins.md) §9 for plugin views; the rest not yet written (see Open) | the A2UI schemas at the version the industry names; the view list's schema (not yet written) |
 | **A plugin surface request** | the host | plugin builders | an issue form asking the host for a surface a plugin lacks | the host's `plugin-surface` issue template (not yet added) | none |
 
 Rules for each seam:
@@ -479,4 +479,4 @@ is tagged into tehas-standard only when it has:
   2.x. A mapping to the CloudEvents 1.0.2 attributes (`id`, `source`,
   `type`, `specversion`, `time`, `data`) MAY be added in a minor as an
   optional binding. Making CloudEvents the envelope is a major, a question
-  for v4.
+  for a later major.

@@ -1,31 +1,34 @@
-# Coding standard v4
+# Coding standard std4
 
-Part of tehas-standard v4. A repository follows it when its
+Part of tehas-standard std4. A repository follows it when its
 `.tehas/tehas.toml` (or, before it moves, `tehas.toml` at the root) says
-`[standard] version` names the v4 line: `"v4"`, which follows the
+`[standard] version` names the std4 line: `"std4"`, which follows the
 line's latest stamp, or freezes at one stamp with `stamp` (see
-[v4/repository.md](repository.md) §1).
+[std4/repository.md](repository.md) §1).
 
 v3 is v2 plus rules for code that runs in a browser or in a plugin
 (R11 to R16), with the plugin rules written for the plugin standard of
-this version ([v4/plugins.md](plugins.md), manifest `"plugin": 2`). v4 is
-v3 with stronger proof: property tests for every model (R13), the Rust
-proofs before a release candidate as well as a final, and decisions with
-weight made in proved Rust ([v4/repository.md](repository.md) §7; §8
-below). It names:
+this version ([std4/plugins.md](plugins.md), manifest `"plugin": 2`).
 
-| With coding standard v4 | Valid version |
+std4 is v3 with stronger proof: property tests for every model (R13),
+the Rust proofs before a release candidate as well as a final, and
+decisions with weight made in proved Rust
+([std4/repository.md](repository.md) §7; §8 below). It is the first
+major named `stdN`, never `vN`, so a version of the standard is not read
+as a product's release. It names:
+
+| With coding standard std4 | Valid version |
 | --- | --- |
-| Architecture standard | [v4/architecture.md](architecture.md) |
-| External contracts | [v4/contracts.md](contracts.md) |
-| Plugin standard | [v4/plugins.md](plugins.md), manifest `"plugin": 2` |
-| Repository conventions | [v4/repository.md](repository.md) |
-| Architecture patterns | [v4/patterns.md](patterns.md): the published patterns the rules rest on |
-| Check libraries | [v4/checks/rust.toml](checks/rust.toml) (repository conventions §1.3) |
-| The architecture script | [v4/architecture-script.md](architecture-script.md) |
+| Architecture standard | [std4/architecture.md](architecture.md) |
+| External contracts | [std4/contracts.md](contracts.md) |
+| Plugin standard | [std4/plugins.md](plugins.md), manifest `"plugin": 2` |
+| Repository conventions | [std4/repository.md](repository.md) |
+| Architecture patterns | [std4/patterns.md](patterns.md): the published patterns the rules rest on |
+| Check libraries | [std4/checks/rust.toml](checks/rust.toml) (repository conventions §1.3) |
+| The architecture script | [std4/architecture-script.md](architecture-script.md) |
 
-So a reader who finds `v4` in a repository knows every rule its code
-follows from the directory `v4/` alone.
+So a reader who finds `std4` in a repository knows every rule its code
+follows from the directory `std4/` alone.
 
 ## Conformance language
 
@@ -43,7 +46,7 @@ requirement.
 ## Normative references
 
 - BCP 14: [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174), the key words.
-- The other parts of this tag: [v4/architecture.md](architecture.md), [v4/contracts.md](contracts.md), [v4/plugins.md](plugins.md), [v4/repository.md](repository.md), [v4/patterns.md](patterns.md).
+- The other parts of this tag: [std4/architecture.md](architecture.md), [std4/contracts.md](contracts.md), [std4/plugins.md](plugins.md), [std4/repository.md](repository.md), [std4/patterns.md](patterns.md).
 - The host's front-end standard for the kit (tehas `host/docs/frontend.md`) at the host release a repository pins.
 - [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) 1.x, its release tags `v1.*`, the web platform guides front-end work is reviewed against (R16).
 
@@ -75,13 +78,13 @@ reads.
 | deep, shallow | Deep: the interface is small against what it hides. Shallow: the interface is nearly as large as the body |
 | a seam | Where two modules or two programs meet |
 | a port | An interface named in our terms for what a program needs from outside |
-| an adapter | The one implementation of a port for one outside system. It alone knows that system's shapes. It may be delivered as an adapter plugin, `kind: "adapter"` ([v4/plugins.md](plugins.md) §2a) |
+| an adapter | The one implementation of a port for one outside system. It alone knows that system's shapes. It may be delivered as an adapter plugin, `kind: "adapter"` ([std4/plugins.md](plugins.md) §2a) |
 | a fake | An implementation of a port for tests, written against the port, never against the outside system's wire |
 | the core | The pure decisions: no network, clock or files |
 | the shell | The code that reads, calls the core, and writes |
 | a contract | What a release promises outside the repository: a CLI, a file format, an HTTP route, a schema, a public item |
 | a page | Code a program serves to a browser from its own origin |
-| a plugin | An addition to a host, written by anyone, pinned by commit, run with the grants a person or the vetted list gave it ([v4/plugins.md](plugins.md)) |
+| a plugin | An addition to a host, written by anyone, pinned by commit, run with the grants a person or the vetted list gave it ([std4/plugins.md](plugins.md)) |
 | `src/`, `dist/` | In a plugin: the source people read, and the deployable code the host vets and runs |
 
 MUST marks a rule a conformant repository meets. SHOULD marks the default,
@@ -184,13 +187,13 @@ rewrite.
 
 R11 to R16 bind the code a repository ships to a browser or runs as a
 plugin. A repository with neither (a Rust service with no pages) is at
-`v4` as soon as it meets R1 to R10 and the v4 repository conventions.
+`std4` as soon as it meets R1 to R10 and the std4 repository conventions.
 
 **Where the checks look.** A page is checked where it is served from,
 since a page's files load as they are written. A plugin is checked in
 `src/`, since `dist/` is what the builder's tools made from it; `dist/`,
 shipped in the release package, is the host's to vet, under
-[v4/plugins.md](plugins.md) §3a and §7.
+[std4/plugins.md](plugins.md) §3a and §7.
 
 ### R11. The host's kit, nothing else
 
@@ -259,7 +262,7 @@ allowed for a third-party plugin and refused for our own.
 **Strict, and when.** New code is strict from its first commit. A
 repository with code already is checked at once, and its strict error
 count is a ratchet (`ts-strict`, and its twins for other languages) that
-only falls. It writes `v4` when the count is 0.
+only falls. It writes `std4` when the count is 0.
 
 *Checked:* the `types` job; `ts-strict`; `ts-escape` (and `rs-escape`,
 `py-escape`, `sh-escape` where the language is there), max 0 in new code
@@ -289,10 +292,10 @@ MUST. R3 holds for JavaScript too.
   which checks every case in the bound. A pull request runs a small
   number of cases from a fixed seed; the release gate of a release
   candidate or a final runs the larger number the repository writes
-  beside the test ([v4/repository.md](repository.md) §7). A failure
+  beside the test ([std4/repository.md](repository.md) §7). A failure
   prints its seed and its shrunk input.
 - A model or pure driver module that existed before the repository took
-  v4 and has no property test yet is a departure in
+  std4 and has no property test yet is a departure in
   `docs/architecture.md`, naming the modules it covers first. A new one
   has its property test from its first commit.
 
@@ -301,7 +304,7 @@ MUST. R3 holds for JavaScript too.
 `*.model.js` and in the files `.tehas/architecture.toml` names as a
 plugin's core; CI runs the tests, and the release gate runs the
 property tests at their larger number; review asks for the property
-test and checks the departure ([v4/repository.md](repository.md) §5).
+test and checks the departure ([std4/repository.md](repository.md) §5).
 
 *Patterns* ([patterns.md](patterns.md) §2, §6): functional core, imperative shell; property-based testing.
 
@@ -334,7 +337,7 @@ a tracked `dist/` and runs the host's checks on it.
 
 `dist/` is never committed: the release workflow builds it from the
 tagged commit and ships it as the release package, and the audit
-rebuilds that package from source ([v4/plugins.md](plugins.md) §3a). The
+rebuilds that package from source ([std4/plugins.md](plugins.md) §3a). The
 host itself never builds.
 
 *Patterns* ([patterns.md](patterns.md) §7, §8): microkernel; capabilities and least authority.
@@ -372,7 +375,7 @@ scenarios in the oracle, before the pull request opens.
 
 *Checked:* where a repository keeps the oracle, an `oracle` CI job that runs the scenarios on the prototype and
 on the built pages, and fails on a difference or a scenario that is not
-run on both without its reason; in review ([v4/repository.md](repository.md)
+run on both without its reason; in review ([std4/repository.md](repository.md)
 §5). A pull request that changes a page's files and nothing under
 `prototype/` answers the R15 review question.
 
@@ -411,23 +414,23 @@ A repository that departs writes why in `docs/architecture.md`, as for
 any SHOULD.
 
 *Checked:* `AGENTS.md` names Modern Web Guidance 1.x; in review
-([v4/repository.md](repository.md) §5): a pull request that changes a
+([std4/repository.md](repository.md) §5): a pull request that changes a
 page's or a view's files answers the R16 review question.
 
 *Patterns* ([patterns.md](patterns.md) §1, §9): information leakage;
 Baseline.
 
-## 5. Where v4 is enforced
+## 5. Where std4 is enforced
 
 | Place | What it holds |
 | --- | --- |
-| The repository's architecture test | R1 to R14's mechanical checks (R15 is checked by its CI job and review, R16 in review), from `.tehas/architecture.toml` merged with the vendored check libraries by id ([v4/repository.md](repository.md) §1.3), by the canonical `scripts/architecture.py` |
+| The repository's architecture test | R1 to R14's mechanical checks (R15 is checked by its CI job and review, R16 in review), from `.tehas/architecture.toml` merged with the vendored check libraries by id ([std4/repository.md](repository.md) §1.3), by the canonical `scripts/architecture.py` |
 | The repository's CI | the `architecture`, `types` and, for plugins, `plugin` jobs; for pages and plugin views that keep the oracle, `oracle` (R15) |
 | The host, at vetting | the plugin standard's `dist/` rules (§7 there): it refuses unsafe code, never code for its style |
 | The vetted list | a plugin of ours is listed `vetted` only at `v3` or later with its architecture test green at the vetted commit |
-| The starter | `tehas plugin new`, which scaffolds and checks `src/` and `dist/`, from a template repository at `v4`: `.tehas/tehas.toml` with the pin, `.tehas/architecture.toml`, the script at its stamp's hash, one view island on the kit, a pure model with a test, a `prototype/` with its oracle and one scenario (R15, recommended), the `types` and `plugin` jobs, `src/`, and the release workflow that builds, packs and attests the release package (plugin standard §3a) |
-| Review | the review questions of [v4/repository.md](repository.md) §5, R11 to R16 and the proofs question included |
-| The release gate | the Rust proofs and the property tests at their larger number, before a release candidate or a final ([v4/repository.md](repository.md) §7) |
+| The starter | `tehas plugin new`, which scaffolds and checks `src/` and `dist/`, from a template repository at `std4`: `.tehas/tehas.toml` with the pin, `.tehas/architecture.toml`, the script at its stamp's hash, one view island on the kit, a pure model with a test, a `prototype/` with its oracle and one scenario (R15, recommended), the `types` and `plugin` jobs, `src/`, and the release workflow that builds, packs and attests the release package (plugin standard §3a) |
+| Review | the review questions of [std4/repository.md](repository.md) §5, R11 to R16 and the proofs question included |
+| The release gate | the Rust proofs and the property tests at their larger number, before a release candidate or a final ([std4/repository.md](repository.md) §7) |
 
 ## 6. Isolation is the frame, not the component
 
@@ -448,15 +451,15 @@ it does not ship a component into that page.
 | No plugin rule | R14 and the plugin standard (`"plugin": 2`) |
 | No method for interfaces | R15: the prototype is the oracle, its scenarios run on the prototype and the build |
 | No source for the web platform | R16: existing code first, native features always, front-end work reviewed against Modern Web Guidance 1.x |
-| `.tehas/coding-standard`: `v1` or `v2`, one line | `.tehas/tehas.toml`, `[standard] version`: adds the line `"v3"`, followed at each run or frozen with `stamp`; one owner per table ([v4/repository.md](repository.md) §1.1) |
-| `tehas.toml` and `architecture.toml` at the root, every check defined in the repository | the metadata under `.tehas/`, the check libraries ([v4/checks/rust.toml](checks/rust.toml)) and the pin ([v4/repository.md](repository.md) §1.3); taking a version by `tools/dot_tehas.py` (§1.4) |
+| `.tehas/coding-standard`: `v1` or `v2`, one line | `.tehas/tehas.toml`, `[standard] version`: adds the line `"v3"`, followed at each run or frozen with `stamp`; one owner per table ([std4/repository.md](repository.md) §1.1) |
+| `tehas.toml` and `architecture.toml` at the root, every check defined in the repository | the metadata under `.tehas/`, the check libraries ([std4/checks/rust.toml](checks/rust.toml)) and the pin ([std4/repository.md](repository.md) §1.3); taking a version by `tools/dot_tehas.py` (§1.4) |
 
 ## 8. Changes from v3
 
-| v3 | v4 |
+| v3 | std4 |
 | --- | --- |
 | R13: each model and pure driver module has tests | R13: and property tests, pinned, with a small number of cases on each pull request and a larger number in the release gate; an older module without one is a departure |
-| The Rust proofs before a final; a release candidate MAY skip them | The proofs, and the property tests at their larger number, before a release candidate and a final; an alpha or a beta MAY skip them ([v4/repository.md](repository.md) §7) |
+| The Rust proofs before a final; a release candidate MAY skip them | The proofs, and the property tests at their larger number, before a release candidate and a final; an alpha or a beta MAY skip them ([std4/repository.md](repository.md) §7) |
 | The proofs rule names Rust code | It names Rust built into a WebAssembly module too |
-| No rule for where a weighty decision lives | A permission, a record's state transition, money-like arithmetic or a limit SHOULD be decided in Rust with proofs, in the serving program or a plugin's WebAssembly module; review asks on every pull request ([v4/repository.md](repository.md) §5, §7) |
+| No rule for where a weighty decision lives | A permission, a record's state transition, money-like arithmetic or a limit SHOULD be decided in Rust with proofs, in the serving program or a plugin's WebAssembly module; review asks on every pull request ([std4/repository.md](repository.md) §5, §7) |
 | The proofs run in one job | The release gate MAY split them across runners; the tag waits for every one |

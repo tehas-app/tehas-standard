@@ -10,8 +10,9 @@ every major from `v3`. Read README.md and VERSIONS.md first.
   tree of `2026-11-30`; `v2.1/` is no longer on main. A correction
   lands in a living line.
 - **A new major is a new directory.** Copy the latest line's directory
-  whole to `vN/`, change it there, add its row to VERSIONS.md and its
-  entry to CHANGELOG.md.
+  whole to `stdN/` (from std4 a major is named `stdN`, never `vN`),
+  change it there, add its row to VERSIONS.md and its entry to
+  CHANGELOG.md.
 - **A living line is edited on purpose.** `v2/` from v2.1 and, from
   `v3`, each major is one directory that lives: a minor is a change to
   `vN/` plus a stamp, never a copied directory. The change lands
@@ -55,4 +56,5 @@ every major from `v3`. Read README.md and VERSIONS.md first.
   the note, never from the stamp alone.
 - **Minors add, majors remove:** a minor adds rules or refines wording
   and never takes anything out; a removal or a breaking change opens a
-  new major (v4), which need not resemble v3.
+  new major (std5; from std4 a major is named `stdN`, never `vN`),
+  which need not resemble the one before.

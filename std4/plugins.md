@@ -1,6 +1,6 @@
-# Plugin standard v4
+# Plugin standard std4
 
-Part of tehas-standard v4. The rules every plugin and every plugin host
+Part of tehas-standard std4. The rules every plugin and every plugin host
 meet. A manifest that follows this standard says `"plugin": 2`; a host
 refuses a manifest number it does not know. tehas's own plugin
 specification (2.0.0, "the operator") is the first host's implementation
@@ -29,7 +29,7 @@ requirement.
 - ECMAScript 2023, for drivers and views.
 - [JSON Schema 2020-12](https://json-schema.org/draft/2020-12), for the manifest and every object a run exchanges.
 - [SLSA v1.1](https://slsa.dev/spec/v1.1/), Build track, for the provenance of what a host trusts (§11).
-- [v4/coding.md](coding.md) and [v4/contracts.md](contracts.md) of this tag.
+- [std4/coding.md](coding.md) and [std4/contracts.md](contracts.md) of this tag.
 
 ## 1. Terms
 

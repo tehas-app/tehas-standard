@@ -1,4 +1,4 @@
-# The canonical architecture script, v4
+# The canonical architecture script, std4
 
 `scripts/architecture.py` is one file, the same in every repository that
 follows tehas-standard v2 or later. It knows no language and no repository:
@@ -21,15 +21,21 @@ publishes (`tools/architecture.py.sha256`), so a local edit can't pass as
 the canonical script. A change to the script is a pull request in
 tehas-standard and a minor or a major, by the size of the step. Repositories take it by copying the new tag's file.
 
-## What v4 changes
+## What std4 changes
 
-v4 adds no mechanical check: its rules are run by the release gate and
+std4 adds no mechanical check: its rules are run by the release gate and
 the tagging tool (the proofs, the property tests at their larger
-number) and asked in review. The v4 script knows the line `v4` and its
-stamps as the v3 script knows `v3`, holds a repository at `v4` to every
-check it holds one at `v3` to, and refuses `v5` by name. Until the
-canonical script is tagged at v4, a repository cannot write `v4`: the
-v3 script refuses it by name.
+number) and asked in review. The std4 script knows the line `std4` and its
+stamps as the v3 script knows `v3`, holds a repository at `std4` to every
+check it holds one at `v3` to, and refuses `std5` by name.
+
+From std4 a major is named `stdN`, so a version of the standard is never
+read as a release of a product (`v2.2.0`). The majors before it keep
+their names, `v1`, `v2` and `v3`, in their directories, tags and
+history. A pointer MAY write `std2` or `std3` for `v2` or `v3`: the
+script reads them as the same lines, and `AGENTS.md` may name either
+spelling. A pointer that writes `v4` or later is refused, naming the
+`stdN` to write.
 
 ## What v3 changes
 
@@ -121,7 +127,7 @@ skips every check when the value found is not `ENFORCED`. A repository at
   first, each run naming its stamp;
 - `v3` frozen at a stamp is enforced with the checks `v3/coding.md`
   names in that stamp's tree;
-- `v4`, which the script does not know, is refused by name;
+- `v4`, which the v3 script does not know, is refused by name;
 - at `v3` a check with `rule = "R11"` (and `R12` to `R14`) is accepted, `R15`
   is refused by name, and at `v2` `R11` is refused;
 - `v3` with a required check missing fails and names the check;

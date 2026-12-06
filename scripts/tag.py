@@ -81,14 +81,14 @@ import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STANDARD_URL = "https://github.com/tehas-app/tehas-standard"
-VERSION = re.compile(r"v[1-9][0-9]*(\.[0-9]+)?")
+VERSION = re.compile(r"(?:v|std)[1-9][0-9]*(\.[0-9]+)?")  # vN before std4, stdN from it
 DATE_TAG = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(?:\.([2-9]|[1-9][0-9]+))?")
 APP_TAG = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)$")  # stable releases: prereleases aside
 POINTERS = (".tehas/tehas.toml", "tehas.toml")
 LIVING_FROM = 3  # majors from here are born living lines, first stamp vN.0 (proposals/v4-living-line.md §8, revised by the owner 2026-12-04: from v3)
 LIVING_SINCE = {"v2": "v2.1"}  # earlier majors ruled living: the line's first living stamp
 FROZEN_UNTIL = {"v2": "2026-11-30"}  # and the last date tag of its frozen history, which stays as it is
-HEAD_AT = re.compile(r"tehas-standard (v[1-9][0-9]*) head at ([0-9]{4}-[0-9]{2}-[0-9]{2}(?:\.(?:[2-9]|[1-9][0-9]+))?)")
+HEAD_AT = re.compile(r"tehas-standard ((?:v|std)[1-9][0-9]*) head at ([0-9]{4}-[0-9]{2}-[0-9]{2}(?:\.(?:[2-9]|[1-9][0-9]+))?)")
 REFERENCES = ("factory", "industry", "obeya")  # the roles a clean round needs, each its own repository (VERSIONS.md "Tags")
 LEGACY_STAMPS = {"v3.0", "v3.1"}  # named stamps made before stamps became date tags (owner 2026-12-05); no new one
 
@@ -96,7 +96,7 @@ LEGACY_STAMPS = {"v3.0", "v3.1"}  # named stamps made before stamps became date 
 def living(version) -> bool:
     """Whether the version belongs to a living line: a major from
     LIVING_FROM, or one of LIVING_SINCE (`v2`: its stamps from `v2.1`)."""
-    return int(version[1:].split(".")[0]) >= LIVING_FROM or line_of(version) in LIVING_SINCE
+    return rank_of(version)[0] >= LIVING_FROM or line_of(version) in LIVING_SINCE
 
 
 def first_stamp(line) -> str:
@@ -114,13 +114,20 @@ def history(tag, line) -> bool:
 
 
 def line_of(version) -> str:
-    """The line's directory and head tag: `v4` for `v4` and `v4.2`."""
+    """The line's directory and head tag: `std4` for `std4` and `std4.2`."""
     return version.split(".")[0]
 
 
 def rank_of(version):
-    """A version's place in the order: v4 < v4.2 < v4.10."""
-    return tuple(int(n) for n in version[1:].split("."))
+    """A version's place in the order: v3 < std4 < std4.2 < std4.10."""
+    return tuple(int(n) for n in version.removeprefix("std").removeprefix("v").split("."))
+
+
+def same_name(version) -> str:
+    """`std2` and `std3` are `v2` and `v3`, the same lines spelled as the
+    majors from std4 are; anything else as it is."""
+    m = re.fullmatch(r"std([23])(\..*)?", version)
+    return f"v{version[3:]}" if m else version
 
 
 def git(*args, cwd=ROOT, capture=True):
@@ -150,7 +157,7 @@ def declared(repo: pathlib.Path, tag: str):
     doc = tomllib.loads(found[0][1])
     standard = doc.get("standard") or {}
     version = standard.get("version", "")
-    return version if standard.get("url") == STANDARD_URL and VERSION.fullmatch(version) else None
+    return same_name(version) if standard.get("url") == STANDARD_URL and VERSION.fullmatch(version) else None
 
 
 def reference_key(version) -> str:
@@ -306,7 +313,7 @@ def round_lines(repos, only=None, source=None):
             if want:
                 for_version.append(f"{role}: no release declares {want}")
             continue
-        for version, tag in sorted(refs.items(), key=lambda kv: [-int(x) for x in kv[0][1:].split(".")]):
+        for version, tag in sorted(refs.items(), key=lambda kv: [-x for x in rank_of(kv[0])]):
             if want and version != want:
                 continue
             ok, note = conformant(repo, tag, version, source if only else None)
@@ -339,7 +346,9 @@ def preflight(version) -> list[str]:
     if git("status", "--porcelain").strip():
         bad.append("the working tree is not clean; commit the version first")
     if not VERSION.fullmatch(version):
-        return [f"{version}: not a version such as v3.1"]
+        return [f"{version}: not a version such as v3.1 or std4.0"]
+    if re.fullmatch(r"v([4-9]|[1-9][0-9]+)(\..*)?", version):
+        return [f"{version}: from std4 a major is named stdN; stamp std{version[1:]}"]
     directory = line_of(version) if living(version) else version
     if living(version) and "." not in version:
         bad.append(f"{version}: a living line is stamped as vN.M, its first stamp is {first_stamp(version)}")
