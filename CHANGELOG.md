@@ -40,7 +40,10 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
-## std4.1 (draft)
+## std4.1
+
+Stamped as `2026-12-06.2` at d8c934e, not verified: no released
+reference declares std4 yet. The head `std4` sits there.
 
 - Repository §7 says plainly that the standard's version and a part's
   are not related: a part at `v2.2.0` may follow std4, and a part's
