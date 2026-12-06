@@ -27,9 +27,14 @@ The numbers are not semantic versions. (A part's own releases are: its
 external API follows Semantic Versioning, and it records its surface for
 each minor release, [v3/contracts.md](v3/contracts.md) C3.)
 
-- **A major** (`v4`) is the breaking move: it removes a rule, a check or
+- **A major** (`std5`) is the breaking move: it removes a rule, a check or
   a guarantee, changes what a rule requires, or reworks so much that the
-  line may look nothing like the one before (v4 need not resemble v3).
+  line may look nothing like the one before (std5 need not resemble std4).
+  From std4 a major is named `stdN`, never `vN`, so a version of the
+  standard is never read as a product's release (`v2.2.0`). The majors
+  before it keep their names, `v1`, `v2` and `v3`; a pointer may write
+  `std2` or `std3` for the same lines, and the tools read them as `v2`
+  and `v3`.
   Breaking changes always go to a major, never onto a minor.
 - **A minor** (`v3.1`) adds and refines only: a new rule, a sharpened
   check, a wording that says what was always meant. Nothing leaves a
@@ -55,8 +60,8 @@ held to B; it stops being held to B when it writes `v3`. It never gets rid of B 
 
 **Even an undo is an upgrade.** A rule found to be a mistake, or bad, is
 taken out by a new major, and the changelog says why. The new version
-may hold exactly what an earlier one held: if `v4` undoes `v3`, it
-holds A, B, C and D again, like `v2`, and it is still `v4`, with a
+may hold exactly what an earlier one held: if `std4` undoes `v3`, it
+holds A, B, C and D again, like `v2`, and it is still `std4`, with a
 directory of its own. Repositories move up to it; none moves back to
 `v2`.
 
@@ -97,7 +102,7 @@ directory is the standard's current text and technically always valid;
 editing it is how the next version is written. A minor is a change to
 the line's directory plus a stamp, and the change lands through a pull
 request like anything else, so the review shows the change, not a
-copy. A major is clearly separate: `v4/` is made once, complete,
+copy. A major is clearly separate: `std4/` is made once, complete,
 planned from the diff of the line before, and then lives its own way.
 
 - **A stamp is a date.** A stamp is the date tag `scripts/tag.py`
@@ -123,7 +128,7 @@ planned from the diff of the line before, and then lives its own way.
   with the line, so a pointer leads through the stamp's tree to
   `v3/coding.md` and that file to everything else.
 - **Moving between lines is a diff of two directories.** A repository
-  moving from `v3` to `v4` reads `diff -r v3 v4`, and each file's
+  moving from `v3` to `std4` reads `diff -r v3 std4`, and each file's
   "Changes from" section, and plans its refactoring from that. Within
   a line the plan is the diff between stamps, `git diff
   2026-12-05.5 2026-12-05.6 -- v3/`. Both stay readable for as long as any repository is at the
@@ -250,7 +255,7 @@ conventions.
   it: each run resolves the latest stamp and prints it, so a run always
   names the stamp it checked against. `stamp = "<date tag>"` beside it
   freezes the part at that stamp. Nothing rolls across a major: a line pointer names its line,
-  and v3 to v4 stays the deliberate pointer edit.
+  and v3 to std4 stays the deliberate pointer edit.
 - Where a standard's major asks for a change the part's own contract allows
   only in its next major (removing a public name), the part moves when its
   contract allows, and its `docs/architecture.md` records the departure
@@ -280,7 +285,7 @@ conventions.
 | `v2` | the tag `2026-11-26`'s `v2/coding.md`: R1 to R10, the architecture test, review and grading; main's [v2/](v2/coding.md) is the line, living from `v2.1` | [v2/architecture.md](v2/architecture.md): A1 to A6 | none: plugins are off in every release that follows v2 | [v2/contracts.md](v2/contracts.md): C1 to C9 | [v2/patterns.md](v2/patterns.md) | tag `2026-11-26`; conformant: the three references hold (round `2026-12-03`) |
 | `v2.1` | [v2.1/coding.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/coding.md): v2's rules; the `.tehas/` layout, the check libraries ([v2.1/checks/](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/checks/rust.toml)) and their pin | [v2.1/architecture.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/architecture.md): A1 to A6 | none | [v2.1/contracts.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/contracts.md): C1 to C9 | [v2.1/patterns.md](https://github.com/tehas-app/tehas-standard/blob/2026-11-30/v2.1/patterns.md) | tag `2026-11-30` (history; `v2.1/` is no longer on main, the tag's tree holds it); adds no rule or required check, so a part at v2 keeps every count; stamped, not verified: no released reference declares it yet. The first stamp of the living v2 line is `2026-12-05.4` (a56b38e), verified: the three references hold at v2; the head `v2` sits there |
 | `v3` (the line; stamps `v3.0` and up) | [v3/coding.md](v3/coding.md): v2's rules and v2.1's, plus R11 to R16; the `.tehas/` layout, the check libraries ([v3/checks/](v3/checks/rust.toml)) and their pin | [v3/architecture.md](v3/architecture.md): A1 to A8 | [v3/plugins.md](v3/plugins.md): manifest `"plugin": 2` | [v3/contracts.md](v3/contracts.md): C1 to C11 and the catalogue | [v3/patterns.md](v3/patterns.md): v2's plus plugins and front ends | `v3.0` stamped `2026-12-05` and `v3.1` `2026-12-05.2` (first named 2026-12-04, those tags removed), not verified: no released reference declares v3 yet. `v3.2` stamped `2026-12-05.3`, not verified: C2 and A2 allow one source in either direction; a part writes `version = "v3"` and follows the line, or freezes with `stamp`. `v3.3` stamped `2026-12-05.5`, not verified: no released reference declares v3 yet; A8, one task for each program; C10, one command line; plugin terms for both installations and a host checklist; R16, front ends: existing code first, native features always, Modern Web Guidance 1.x. `v3.4` stamped `2026-12-05.6`, not verified: no released reference declares v3 yet; C11, a flag for every feature. The head `v3` sits at `2026-12-05.6`. `v3.5` (draft): C11's items 2 and 3 are SHOULD until `tehas-flags` publishes its packages. |
-| `v4` (the line; draft) | [v4/coding.md](v4/coding.md): v3's rules, with R13's property tests | [v4/architecture.md](v4/architecture.md): A1 to A8 | [v4/plugins.md](v4/plugins.md): manifest `"plugin": 2` | [v4/contracts.md](v4/contracts.md): C1 to C11 and the catalogue | [v4/patterns.md](v4/patterns.md): v3's plus property-based testing | draft, not stamped: the Rust proofs and the property tests at their larger number before a release candidate as well as a final; decisions with weight made in proved Rust, asked in review. A repository cannot write `v4` until the canonical script is tagged at v4 |
+| `std4` (the line; stamps `std4.0` and up) | [std4/coding.md](std4/coding.md): v3's rules, with R13's property tests | [std4/architecture.md](std4/architecture.md): A1 to A8 | [std4/plugins.md](std4/plugins.md): manifest `"plugin": 2` | [std4/contracts.md](std4/contracts.md): C1 to C11 and the catalogue | [std4/patterns.md](std4/patterns.md): v3's plus property-based testing | draft, not stamped: the Rust proofs and the property tests at their larger number before a release candidate as well as a final; decisions with weight made in proved Rust, asked in review. The first major named `stdN`; its script refuses `v4` naming `std4` |
 
 **Which host meets which version.** A plugin host names the tehas-standard
 version whose plugin standard it meets, and the manifest number that goes

@@ -1,6 +1,6 @@
-# Architecture patterns v4
+# Architecture patterns std4
 
-Part of tehas-standard v4. The named, published patterns the rules of this
+Part of tehas-standard std4. The named, published patterns the rules of this
 version rest on: what each pattern means in the tehas system, where it
 comes from, and which rules apply it. A reader who knows a pattern by its
 name finds here how this standard uses it; a reader who does not finds
@@ -128,6 +128,6 @@ Baseline rests R16.
 
 ## Changes from v3
 
-v4 adds property-based testing to §6 (R13) and extends the proofs of
+std4 adds property-based testing to §6 (R13) and extends the proofs of
 the core by bounded model checking to release candidates and to the
 decisions with weight that a page or a plugin needs.

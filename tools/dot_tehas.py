@@ -128,10 +128,11 @@ COUNTED = ("pattern", "standard", "mode", "comment", "start", "end")
 DEFINED = ("rule", "what") + COUNTED
 MENTIONS = ("AGENTS.md", "docs/architecture.md", "docs/architecture-review.md",
             "docs/architecture-rubric.md", "scripts/verify.sh", "scripts/check-generic.sh")
-VERSION = re.compile(r"v[1-9][0-9]*(\.[0-9][0-9]*)?")  # a living line's first stamp is vN.0
+VERSION = re.compile(r"(?:v|std)[1-9][0-9]*(\.[0-9][0-9]*)?")  # a living line's first stamp is vN.0
+STD_FROM = 4  # majors from here are named stdN, never vN; std2 and std3 are v2 and v3
 STAMP_TAG = re.compile(r"v([1-9][0-9]*)\.([0-9][0-9]*)")  # a named stamp, made before stamps were dates
 DATE_TAG = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(?:\.([2-9]|[1-9][0-9]+))?")  # a stamp: its date
-HEAD_AT = re.compile(r"tehas-standard (v[1-9][0-9]*) head at (\S+)")
+HEAD_AT = re.compile(r"tehas-standard ((?:v|std)[1-9][0-9]*) head at (\S+)")
 KEY = re.compile(r"^\s*([A-Za-z0-9_-]+)\s*=")
 HEADER = re.compile(r"^\s*\[")
 TABLE = re.compile(r"^\s*(\[\[?)\s*([A-Za-z0-9_.-]+)\s*(\]\]?)\s*(#.*)?$")
@@ -184,9 +185,8 @@ class Standard:
 def living(version):
     """Whether a version belongs to a living line: a major from LIVING_FROM,
     or one of LIVING_SINCE. `vN` names the line, `vN.M` one of its stamps;
-    the line's directory is `vN/` for both."""
-    major = f"v{version[1:].split('.')[0]}"
-    return int(major[1:]) >= LIVING_FROM or major in LIVING_SINCE
+    the line's directory is `vN/` for both (`stdN/` from std4)."""
+    return rank(version)[0] >= LIVING_FROM or line_name(version) in LIVING_SINCE
 
 
 def first_stamp(line):
@@ -195,13 +195,32 @@ def first_stamp(line):
 
 
 def rank(version):
-    return tuple(int(n) for n in version[1:].split("."))
+    return tuple(int(n) for n in version.removeprefix("std").removeprefix("v").split("."))
+
+
+def line_name(version):
+    """The major a version belongs to: `v3` for `v3.2`, `std4` for `std4.1`."""
+    return version.split(".")[0]
+
+
+def named(version):
+    """A version as the standard keeps it: `std2` and `std3` are `v2` and
+    `v3`, the same lines; from std4 a major is `stdN`, and `v4` or later
+    is refused naming the `stdN` to write."""
+    m = re.fullmatch(r"(v|std)([1-9][0-9]*)(\..*)?", version or "")
+    if m and m.group(1) == "v" and int(m.group(2)) >= STD_FROM:
+        raise Refused(f"{version}: from std{STD_FROM} a major is named stdN; write std{version[1:]}")
+    if m and m.group(1) == "std" and int(m.group(2)) < STD_FROM:
+        if int(m.group(2)) not in (2, 3):
+            raise Refused(f"{version}: not a version of tehas-standard")
+        return "v" + version[3:]
+    return version
 
 
 def line_of(version):
-    """The line's directory: `v4` for `v4` and `v4.2`; the version itself
-    for a frozen one (`v2.1`)."""
-    return f"v{version[1:].split('.')[0]}" if living(version) else version
+    """The line's directory: `std4` for `std4` and `std4.2`, `v3` for
+    `v3.1`; the version itself for a frozen one (`v2.1`)."""
+    return line_name(version) if living(version) else version
 
 
 def tags_at(source):
@@ -466,10 +485,10 @@ def agents(text, version, tag, directory):
     For a frozen version the tag is its tag and the directory is the version;
     for a line it is the stamp the pointer resolved to and the line's
     directory, so a link never names a ref that does not exist."""
-    text = re.sub(r"tehas-standard v[0-9]+(\.[0-9]+)?", f"tehas-standard {version}", text, count=1)
+    text = re.sub(r"tehas-standard (?:v|std)[0-9]+(\.[0-9]+)?", f"tehas-standard {version}", text, count=1)
     # the directory is a version's name, so punctuation after the link
     # (a comma, a full stop, a closing parenthesis) stays (issue 77)
-    return re.sub(r"(tehas-standard/tree/)[^/\s]+/v[0-9]+(?:\.[0-9]+)?", rf"\g<1>{tag}/{directory}", text, count=1)
+    return re.sub(r"(tehas-standard/tree/)[^/\s]+/(?:v|std)[0-9]+(?:\.[0-9]+)?", rf"\g<1>{tag}/{directory}", text, count=1)
 
 
 def tracked(root):
@@ -621,6 +640,7 @@ def check(root, source):
     version = standard.get("version")
     if not isinstance(version, str) or not VERSION.fullmatch(version):
         raise Refused(f"the pointer names no version this tool knows: {version!r}")
+    version = named(version)
     pinned = standard.get("stamp")
     if not living(version) or "." in version or (version in LIVING_SINCE and pinned is None):
         print(f"{version}: a frozen stamp; nothing to follow.")
@@ -652,7 +672,7 @@ def check(root, source):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("command", choices=("migrate", "sync", "check"))
-    ap.add_argument("--version", help="the standard's version or line, such as v2.1 or v4")
+    ap.add_argument("--version", help="the standard's version or line, such as v2.1 or std4")
     ap.add_argument("--root", default=".")
     ap.add_argument("--from", dest="source", default=STANDARD_URL, help="where tehas-standard is fetched from")
     ap.add_argument("--stamp", help="freeze a line at this stamp, its date tag such as 2026-12-05")
@@ -665,7 +685,8 @@ def main(argv=None):
         if not a.version:
             raise Refused("--version: needed to migrate or sync")
         if not VERSION.fullmatch(a.version):
-            raise Refused(f"--version {a.version!r}: a version such as v2.1, or a line such as v4")
+            raise Refused(f"--version {a.version!r}: a version such as v2.1, or a line such as std4")
+        a.version = named(a.version)
         directory = line_of(a.version)
         if living(a.version) and "." in a.version and rank(a.version) < rank(first_stamp(directory)):
             raise Refused(f"--version {a.version}: below {directory}'s first stamp {first_stamp(directory)}; "

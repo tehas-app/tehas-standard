@@ -40,9 +40,9 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
-## v4 (draft)
+## std4 (draft)
 
-A new major, copied whole from `v3/` and changed in `v4/`. It takes
+A new major, copied whole from `v3/` and changed in `std4/`. It takes
 away v3's leave for a release candidate to skip the proofs, so it is a
 major; a repository moves to it when it chooses (owner, 2026-12-06).
 
@@ -64,8 +64,13 @@ major; a repository moves to it when it chooses (owner, 2026-12-06).
   enumerate every input within a stated bound. An older module without
   one is a departure naming the modules covered first.
 - Patterns §6 adds property-based testing.
-- The canonical architecture script does not know `v4` yet; a later
-  pull request teaches it the line and its stamps.
+- From std4 a major is named `stdN`, never `vN`, so a version of the
+  standard is never read as a product's release (owner, 2026-12-06). The
+  draft's `v4/` is `std4/`; `v1` to `v3` keep their names, and a pointer
+  may write `std2` or `std3` for them. The architecture script, now
+  tehas-standard std4, `dot_tehas.py`, `tag.py` and `check.py` know the
+  line `std4` and its stamps, read `std2` and `std3` as `v2` and `v3`,
+  and refuse `v4` and later naming the `stdN` to write.
 
 ## v3.5 (draft)
 

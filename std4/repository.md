@@ -1,6 +1,6 @@
-# Repository conventions v4
+# Repository conventions std4
 
-Part of tehas-standard v4. What every repository that follows v4 keeps, so
+Part of tehas-standard std4. What every repository that follows std4 keeps, so
 an agent or a person picking up any repository finds the same things in
 the same places.
 
@@ -43,17 +43,18 @@ follows:
 # How this repository is kept. Each table has one owner.
 [standard]
 url = "https://github.com/tehas-app/tehas-standard"
-version = "v4"      # the line: each run resolves its latest stamp
+version = "std4"      # the line: each run resolves its latest stamp
 # stamp = "2026-12-05"   # optional: freezes the repository at that stamp
 ```
 
 | `version` | Means |
 | --- | --- |
 | no file, or `"v1"` | the code as it is, with no formal definition. The architecture test is skipped and passes, saying so |
-| `"v2"` | tehas-standard v2: coding standard v2, the architecture standard and the external contracts |
-| `"v3"`, with or without `stamp` | the v3 line, as [../v3/repository.md](../v3/repository.md) §1 defines it |
-| `"v4"` | the v4 line, followed: `v4/coding.md` at the line's latest stamp, and the files it names: the architecture, contract and plugin standards v4 and these conventions. Each run of the architecture test resolves the latest stamp and reads its check libraries (§1.3) |
-| `"v4"`, with `stamp = "<date tag>"` | the v4 line, frozen at that stamp: `v4/coding.md` in the stamp's tree and the files it names. The libraries are vendored and pinned, and the run reads nothing from the network |
+| `"v2"` or `"std2"` | tehas-standard v2: coding standard v2, the architecture standard and the external contracts |
+| `"v3"` or `"std3"`, with or without `stamp` | the v3 line, as [../v3/repository.md](../v3/repository.md) §1 defines it; `std3` is the same line spelled as the majors from std4 are |
+| `"std4"` | the std4 line, followed: `std4/coding.md` at the line's latest stamp, and the files it names: the architecture, contract and plugin standards std4 and these conventions. Each run of the architecture test resolves the latest stamp and reads its check libraries (§1.3) |
+| `"std4"`, with `stamp = "<date tag>"` | the std4 line, frozen at that stamp: `std4/coding.md` in the stamp's tree and the files it names. The libraries are vendored and pinned, and the run reads nothing from the network |
+| `"v4"` and later | refused: from std4 a major is named `stdN` (`"std4"`), so a standard's version is never read as a product's release |
 | anything else | refused by name: a repository can't claim a standard nothing checks |
 
 `url` names the standard; a script checks only its own, and another
@@ -110,7 +111,7 @@ the same commit that writes the pointer, and never keeps both.
 Each architecture check is split in two: tehas-standard defines it - `id`,
 `rule`, `what`, and what is counted (`pattern` or `standard`, `mode`,
 `comment`, `start`, `end`) - in one library per language profile,
-[v4/checks/rust.toml](checks/rust.toml), vendored byte for byte as
+[std4/checks/rust.toml](checks/rust.toml), vendored byte for byte as
 `.tehas/checks/<profile>.toml`; the repository keeps the scope and counts
 (`files`, `allowed`, `only`, `never`, `max`, `why`) in a check of the same
 `id` in `.tehas/architecture.toml`. The script merges the two by `id`, and
@@ -118,7 +119,7 @@ refuses a repository check that sets a key the library defines: the
 repository may narrow or widen a check's scope, never its pattern. A
 library check that no repository check names counts nothing.
 
-A follower (`version = "v4"`, no `stamp`) vendors no library: each run
+A follower (`version = "std4"`, no `stamp`) vendors no library: each run
 reads the libraries from the line's latest stamp, one shallow fetch of
 the public standard into a cache in the user's cache directory. With no
 network it uses the cached resolution and says so; with no cache it
@@ -138,10 +139,10 @@ argument lists, its statuses, a language's shapes - never a repository's
 own modules, paths, helpers or words. A repository MAY keep checks of its
 own, with ids the libraries do not use.
 
-v4's library is [checks/rust.toml](checks/rust.toml), v3's unchanged: the five of v2.1,
+std4's library is [checks/rust.toml](checks/rust.toml), v3's unchanged: the five of v2.1,
 `github-rest`, `gh-argv`, `raw-statuses`, `docker-argv` and
 `systemd-calls`, with the same definitions, so a part at v2.1 that takes
-v3 or v4 keeps every count. Its checks also count in the shell scripts a
+v3 or std4 keeps every count. Its checks also count in the shell scripts a
 repository names in `files`.
 
 The pointer pins what the repository vendors. A follower lists its
@@ -181,13 +182,13 @@ profiles = ["rust"]
 Taking a version is one pull request, made by the standard's
 `tools/dot_tehas.py`: `migrate --version <version>` for the move to
 `.tehas/`, then `sync` when the repository changes how it follows. A
-bare `--version v4` makes a follower: the pointer says `version = "v4"`
+bare `--version std4` makes a follower: the pointer says `version = "std4"`
 with no `stamp`, the vendored libraries are taken out, and the scripts
-are taken from the line's latest stamp, found through the head tag `v4`.
-`--version v4 --stamp <date tag>` freezes at that stamp: it writes
+are taken from the line's latest stamp, found through the head tag `std4`.
+`--version std4 --stamp <date tag>` freezes at that stamp: it writes
 `stamp` and vendors the libraries of that stamp's tree. A follower takes
 new library versions at each run without a pull request; it takes a
-newer script by `sync --version v4`, and `dot_tehas.py check` says when
+newer script by `sync --version std4`, and `dot_tehas.py check` says when
 its scripts are not the latest stamp's. Both fetch tehas-standard at the stamp (one shallow
 `git fetch` of the public standard into a temporary repository, no
 token), copy the pinned files byte for byte, rewrite the version, the stamp and
@@ -227,15 +228,15 @@ larger one, planned from the diff of the two version directories (see
 | `.tehas/tehas.toml` | the pointer: the standard, the toolchains, the pin (§1) |
 | `.tehas/architecture.toml` | the repository's checks: scope and counts (§1.3) |
 | `.tehas/checks/<profile>.toml` | a check library, vendored byte for byte from the tag (§1.3) |
-| `.tehas/features.toml` | the feature record: every feature with its state and default, the removed flags, the ratchet of features without a seam ([v4/contracts.md](contracts.md) C11) |
-| `AGENTS.md` | first, the standard and its exact version ("This repository follows tehas-standard v4 (`.tehas/tehas.toml`)" and a link to `v4/` at the line's head, `tehas-standard/tree/v4/v4`, or at the frozen stamp, `tehas-standard/tree/<date tag>/v4`), so an agent reads it before anything else; then an architecture section: the rules in short and every departure the repository takes. The architecture script checks that the version named matches `[standard] version`. Style stays the repository's own |
+| `.tehas/features.toml` | the feature record: every feature with its state and default, the removed flags, the ratchet of features without a seam ([std4/contracts.md](contracts.md) C11) |
+| `AGENTS.md` | first, the standard and its exact version ("This repository follows tehas-standard std4 (`.tehas/tehas.toml`)" and a link to `std4/` at the line's head, `tehas-standard/tree/std4/std4`, or at the frozen stamp, `tehas-standard/tree/<date tag>/std4`), so an agent reads it before anything else; then an architecture section: the rules in short and every departure the repository takes. The architecture script checks that the version named matches `[standard] version`. Style stays the repository's own |
 | `docs/architecture.md` | the repository's architecture description (§2.1): the knowledge map (each piece of knowledge, its owner, where else it is known, with counts); the ports with their adapters and fakes; the departures with their reasons; the table of grades, appended, never rewritten |
 | `docs/adr/` | decision records, one per decision, `NNNN-<slug>.md`, in the MADR 4.0 template |
 | `docs/architecture-review.md` | the review questions (§5), copied from this standard's tag |
 | `docs/architecture-rubric.md` | the grading rubric (§6), copied from this standard's tag |
-| `scripts/architecture.py` | the canonical script, byte for byte as this standard's tag ships it ([v4/architecture-script.md](architecture-script.md)) |
-| `docs/contract.md` | for a repository with an external API: what is public, internal and building, the exit statuses, "Changed in <major>" ([v4/contracts.md](contracts.md) C1) |
-| `api/` | the schemas, samples, `openapi.yaml`, `asyncapi.yaml` and surface list of its external API ([v4/contracts.md](contracts.md) C2, C3) |
+| `scripts/architecture.py` | the canonical script, byte for byte as this standard's tag ships it ([std4/architecture-script.md](architecture-script.md)) |
+| `docs/contract.md` | for a repository with an external API: what is public, internal and building, the exit statuses, "Changed in <major>" ([std4/contracts.md](contracts.md) C1) |
+| `api/` | the schemas, samples, `openapi.yaml`, `asyncapi.yaml` and surface list of its external API ([std4/contracts.md](contracts.md) C2, C3) |
 | `prototype/` | recommended for a repository with pages, or a plugin with a view: `index.html` and `oracle/` (coding standard R15) |
 | `docs/plans/`, `docs/specs/` | plans and specs, dated (`YYYY-MM-DD-<slug>.md`), each with a status line |
 
@@ -248,7 +249,7 @@ places:
 | arc42 section | What it holds here |
 | --- | --- |
 | 1 Introduction and goals | what the part is for, its stakeholders and the quality goals |
-| 3 Context and scope | the part's external APIs and the parts on their other side ([v4/contracts.md](contracts.md) §2) |
+| 3 Context and scope | the part's external APIs and the parts on their other side ([std4/contracts.md](contracts.md) §2) |
 | 5 Building block view | the knowledge map, the ports with their adapters and fakes |
 | 8 Crosscutting concepts | the departures, with their reasons |
 | 9 Architecture decisions | a list of `docs/adr/`, linked |
@@ -277,7 +278,7 @@ network:
 | --- | --- |
 | `architecture` | `scripts/architecture.py` with `--base` on a pull request |
 | `types` | the pinned checker for each language present (coding standard R12) |
-| `plugin` | for a plugin: builds `dist/` fresh, fails on a tracked `dist/`, runs the host's `dist/` checks and the tests in the engine, and packs the release package and checks its index ([v4/plugins.md](plugins.md) §3a) |
+| `plugin` | for a plugin: builds `dist/` fresh, fails on a tracked `dist/`, runs the host's `dist/` checks and the tests in the engine, and packs the release package and checks its index ([std4/plugins.md](plugins.md) §3a) |
 | `oracle` | for a repository with pages, or a plugin with a view, that keeps the oracle (recommended): the scenarios of `prototype/oracle/` on the prototype and on the built pages (coding standard R15) |
 | the surface check | for a repository with an external API: the surface list is what the generator writes, nothing listed is gone, nothing retired is back |
 

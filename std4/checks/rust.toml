@@ -1,4 +1,4 @@
-# tehas-standard v4: the check library for the rust profile.
+# tehas-standard std4: the check library for the rust profile.
 #
 # Each check's definition: its id, its rule, what it holds and what it
 # counts. A repository vendors this file byte for byte as

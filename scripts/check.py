@@ -36,13 +36,13 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 TAG = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})(\.([2-9]|[1-9][0-9]+))?")  # a version tag: its tag date
-VERSION_DIR = re.compile(r"v[1-9][0-9]*(\.[0-9]+)?")
+VERSION_DIR = re.compile(r"(?:v|std)[1-9][0-9]*(\.[0-9]+)?")  # vN before std4, stdN from it
 LIVING_FROM = 3  # majors from here are born living lines, first stamp vN.0 (proposals/v4-living-line.md §8, revised by the owner 2026-12-04: from v3)
 LIVING_SINCE = {"v2": "v2.1"}  # earlier majors ruled living: the line's first living stamp
 FROZEN_UNTIL = {"v2": "2026-11-30"}  # and the last date tag of its frozen history, which stays as it is
 STAMP_TAG = re.compile(r"v([1-9][0-9]*)\.([0-9][0-9]*)")  # a living line's named stamp
-HEAD_TAG = re.compile(r"v([1-9][0-9]*)")  # a living line's head: not a version, the moving marker
-HEAD_AT = re.compile(r"tehas-standard (v[1-9][0-9]*) head at ([0-9]{4}-[0-9]{2}-[0-9]{2}(?:\.(?:[2-9]|[1-9][0-9]+))?)")
+HEAD_TAG = re.compile(r"(?:v|std)([1-9][0-9]*)")  # a living line's head: not a version, the moving marker
+HEAD_AT = re.compile(r"tehas-standard ((?:v|std)[1-9][0-9]*) head at ([0-9]{4}-[0-9]{2}-[0-9]{2}(?:\.(?:[2-9]|[1-9][0-9]+))?)")
 LEGACY_STAMPS = set()  # v3.0 and v3.1, once named tags, were replaced by their date tags and removed (owner 2026-12-05)
 
 
@@ -50,7 +50,7 @@ def living(version) -> bool:
     """Whether the version belongs to a living line: a major from
     LIVING_FROM, or one of LIVING_SINCE (`v2`: its stamps from `v2.1`)."""
     major = version.split(".")[0]
-    return int(major[1:]) >= LIVING_FROM or major in LIVING_SINCE
+    return rank_of(major)[0] >= LIVING_FROM or major in LIVING_SINCE
 
 
 def tag_rank(tag):
@@ -99,7 +99,7 @@ def names(subject, version) -> bool:
 
 
 def rank_of(version):
-    return tuple(int(n) for n in version[1:].split("."))
+    return tuple(int(n) for n in version.removeprefix("std").removeprefix("v").split("."))
 
 
 def links() -> list[str]:
