@@ -40,7 +40,7 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
-## std4 (draft)
+## std4.0 (draft)
 
 A new major, copied whole from `v3/` and changed in `std4/`. It takes
 away v3's leave for a release candidate to skip the proofs, so it is a
