@@ -20,7 +20,8 @@
    exists: v3.0 and v3.1 were replaced by their date tags on 2026-12-05. Main holds a complete `vN/` directory.
 5. `tools/architecture.py.sha256` is the sha256 of `tools/architecture.py`,
    the hash a repository checks its copy against.
-6. `tools/oracle.sha256` lists exactly the files under `tools/oracle/kit/`,
+6. A line closed to additions (CLOSED) is unchanged since its last stamp.
+7. `tools/oracle.sha256` lists exactly the files under `tools/oracle/kit/`,
    each with its sha256, sorted: the list a repository checks its copy of
    the oracle kit against.
 
@@ -43,6 +44,7 @@ FROZEN_UNTIL = {"v2": "2026-11-30"}  # and the last date tag of its frozen histo
 STAMP_TAG = re.compile(r"v([1-9][0-9]*)\.([0-9][0-9]*)")  # a living line's named stamp
 HEAD_TAG = re.compile(r"(?:v|std)([1-9][0-9]*)")  # a living line's head: not a version, the moving marker
 HEAD_AT = re.compile(r"tehas-standard ((?:v|std)[1-9][0-9]*) head at ([0-9]{4}-[0-9]{2}-[0-9]{2}(?:\.(?:[2-9]|[1-9][0-9]+))?)")
+CLOSED = {"v3": "2026-12-06.3"}  # a line closed to additions: its directory stays as at its last stamp (owner 2026-12-06)
 LEGACY_STAMPS = set()  # v3.0 and v3.1, once named tags, were replaced by their date tags and removed (owner 2026-12-05)
 
 
@@ -323,8 +325,22 @@ def oracle_hashes() -> list[str]:
     return []
 
 
+def closed_lines() -> list[str]:
+    """A line closed to additions (CLOSED) keeps its directory on main as
+    it was at its last stamp: a rule or a fix goes to the line after it."""
+    bad = []
+    for line, tag in CLOSED.items():
+        if subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}"], cwd=ROOT,
+                          capture_output=True).returncode != 0:
+            bad.append(f"{line}: closed at the stamp {tag}, and there is no such tag")
+            continue
+        if subprocess.run(["git", "diff", "--quiet", tag, "--", f"{line}/"], cwd=ROOT).returncode != 0:
+            bad.append(f"{line}/: changed since {tag}; the line {line} is closed, and an addition goes to the next line")
+    return bad
+
+
 def main() -> int:
-    bad = links() + tagged_directories() + living_lines() + stamp_rows() + architecture_hash() + oracle_hashes()
+    bad = links() + tagged_directories() + living_lines() + stamp_rows() + closed_lines() + architecture_hash() + oracle_hashes()
     for line in bad:
         print(line)
     print("ok" if not bad else f"{len(bad)} failure(s)")

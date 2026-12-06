@@ -90,6 +90,7 @@ LIVING_SINCE = {"v2": "v2.1"}  # earlier majors ruled living: the line's first l
 FROZEN_UNTIL = {"v2": "2026-11-30"}  # and the last date tag of its frozen history, which stays as it is
 HEAD_AT = re.compile(r"tehas-standard ((?:v|std)[1-9][0-9]*) head at ([0-9]{4}-[0-9]{2}-[0-9]{2}(?:\.(?:[2-9]|[1-9][0-9]+))?)")
 REFERENCES = ("factory", "industry", "obeya")  # the roles a clean round needs, each its own repository (VERSIONS.md "Tags")
+CLOSED = {"v3": ("v3.5", "std4")}  # a line closed to additions: its last version, and the line that takes them (owner 2026-12-06)
 LEGACY_STAMPS = {"v3.0", "v3.1"}  # named stamps made before stamps became date tags (owner 2026-12-05); no new one
 
 
@@ -349,6 +350,9 @@ def preflight(version) -> list[str]:
         return [f"{version}: not a version such as v3.1 or std4.0"]
     if re.fullmatch(r"v([4-9]|[1-9][0-9]+)(\..*)?", version):
         return [f"{version}: from std4 a major is named stdN; stamp std{version[1:]}"]
+    if line_of(version) in CLOSED and rank_of(version) > rank_of(CLOSED[line_of(version)][0]):
+        last, next_line = CLOSED[line_of(version)]
+        return [f"{version}: the line {line_of(version)} is closed at {last}; an addition goes to {next_line}"]
     directory = line_of(version) if living(version) else version
     if living(version) and "." not in version:
         bad.append(f"{version}: a living line is stamped as vN.M, its first stamp is {first_stamp(version)}")

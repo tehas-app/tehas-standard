@@ -91,7 +91,12 @@ major; a repository moves to it when it chooses (owner, 2026-12-06).
   line `std4` and its stamps, read `std2` and `std3` as `v2` and `v3`,
   and refuse `v4` and later naming the `stdN` to write.
 
-## v3.5 (draft)
+## v3.5
+
+Stamped as `2026-12-06.3` at 9b54cfb, not verified: no released
+reference declares v3 yet. The head `v3` sits there. v3.5 is v3's last
+version: the line is closed to additions, and std4 holds all of it from
+std4.0 (owner, 2026-12-06).
 
 - C11's items 2 and 3, the registry generated with `tehas-flags` and
   the flags read through its library, are SHOULD until `tehas-flags`
