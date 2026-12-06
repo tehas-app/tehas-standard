@@ -8,7 +8,10 @@ written and run.
 
 The standard has versions of its own: `v1`, `v2`, `v3`, and from the
 fourth major `std4`, `std5`, and so on. A product has releases of its
-own, such as `v2.2.0`. The two are not related:
+own, such as `v2.2.0`. The standard defines structure: how the code
+is built and how the parts meet. It does not define function, what a
+product does, or order, when and in what sequence it is released. A
+product's version tracks those. The two are not related:
 
 - tehas 2.2 may follow std4, and so may tehas 2.3 or 3.0.
 - A new standard makes no product release, and a product release needs

@@ -1,7 +1,8 @@
 # Versions
 
 A version of tehas-standard is the standard's own and says nothing
-about any product's: tehas 2.2 may follow std4, and a new standard
+about any product's. The standard defines structure, not function or
+order: tehas 2.2 may follow std4, and a new standard
 makes no product release. From std4 a major is named `stdN` so the two
 are never mixed up (README.md).
 
