@@ -40,6 +40,33 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
+## v4 (draft)
+
+A new major, copied whole from `v3/` and changed in `v4/`. It takes
+away v3's leave for a release candidate to skip the proofs, so it is a
+major; a repository moves to it when it chooses (owner, 2026-12-06).
+
+- Proofs before a release candidate or a final (repository §7): a part
+  with Rust code runs every Kani proof, and every property test at its
+  larger number, in the release gate of an `-rc.N` as well as a final.
+  An alpha or a beta may skip them. Rust built into a WebAssembly
+  module is Rust code under the rule. The gate may split the proofs
+  across runners; the tag waits for all of them on that commit.
+- Decisions with weight are made in proved Rust (repository §7): a
+  permission, a record's state transition, money-like arithmetic or a
+  limit SHOULD be decided in Rust with proofs, in the serving program or
+  a plugin's WebAssembly module, not in a page's or a view's
+  JavaScript. Review asks on every pull request (§5) and weighs the cost
+  of the WebAssembly boundary against what the proof buys.
+- Property tests (R13): each model and pure driver module has property
+  tests with a pinned library, a small run on each pull request and a
+  larger one in the release gate; where the inputs are few, a test may
+  enumerate every input within a stated bound. An older module without
+  one is a departure naming the modules covered first.
+- Patterns §6 adds property-based testing.
+- The canonical architecture script does not know `v4` yet; a later
+  pull request teaches it the line and its stamps.
+
 ## v3.5 (draft)
 
 - C11's items 2 and 3, the registry generated with `tehas-flags` and
