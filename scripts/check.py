@@ -270,7 +270,7 @@ def stamp_rows() -> list[str]:
         return ["VERSIONS.md: no section \"The versions\" holding the version table"]
     rows = {}
     for row in text.split("\n## The versions\n", 1)[1].split("\n## ", 1)[0].splitlines():
-        m = re.match(r"\| `(v[1-9][0-9]*(?:\.[0-9]+)?)`", row)
+        m = re.match(r"\| `((?:v|std)[1-9][0-9]*(?:\.[0-9]+)?)`", row)
         if m:
             rows.setdefault(m[1], row)
     bad = []

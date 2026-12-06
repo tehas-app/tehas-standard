@@ -92,7 +92,7 @@ v3/                 tehas-standard v3: v2 and v2.1 plus R11 to R16: coding,
                     architecture, contracts, plugins, repository conventions,
                     patterns, the check libraries (v3/checks/), the architecture
                     script's spec
-std4/               tehas-standard std4, a draft: v3 plus proofs before a
+std4/               tehas-standard std4, stamped std4.0 2026-12-06: v3 plus proofs before a
                     release candidate, property tests (R13) and decisions
                     with weight in proved Rust
 scripts/check.py    the repository's own check: links, frozen directories
