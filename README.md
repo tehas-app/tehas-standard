@@ -4,6 +4,26 @@ The standards of the tehas system, current and past: how code is built in
 any repository of the system, how the parts meet, and how a plugin is
 written and run.
 
+## The standard's version is not a product's version
+
+The standard has versions of its own: `v1`, `v2`, `v3`, and from the
+fourth major `std4`, `std5`, and so on. A product has releases of its
+own, such as `v2.2.0`. The standard defines structure: how the code
+is built and how the parts meet. It does not define function, what a
+product does, or order, when and in what sequence it is released. A
+product's version tracks those. The two are not related:
+
+- tehas 2.2 may follow std4, and so may tehas 2.3 or 3.0.
+- A new standard makes no product release, and a product release needs
+  no new standard.
+- A repository names the standard in `.tehas/tehas.toml` and its own
+  version in its release tags. Neither number says anything about the
+  other.
+
+From std4 the standard's majors are named `stdN` so the two are never
+mixed up. `v1`, `v2` and `v3` keep their names; a pointer may write
+`std2` or `std3` for them.
+
 ## The one pointer
 
 Each repository says which standard it follows, by its full URL, and which
@@ -15,8 +35,8 @@ check libraries); before v2.1 it is `tehas.toml` at the root:
 # .tehas/tehas.toml
 [standard]
 url = "https://github.com/tehas-app/tehas-standard"
-version = "v3"      # the line: each run resolves its latest stamp
-# stamp = "2026-12-05"   # optional: freezes the repository at that stamp
+version = "std4"    # the standard's line, not the product's version
+# stamp = "2026-12-06"   # optional: freezes the repository at that stamp
 ```
 
 From that line a person or an agent picking up any piece of code finds

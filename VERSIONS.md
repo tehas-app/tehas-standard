@@ -1,7 +1,13 @@
 # Versions
 
+A version of tehas-standard is the standard's own and says nothing
+about any product's. The standard defines structure, not function or
+order: tehas 2.2 may follow std4, and a new standard
+makes no product release. From std4 a major is named `stdN` so the two
+are never mixed up (README.md).
+
 tehas-standard is versioned as a whole, in lines. A version has a
-number, `v2.1`, `v3`, `v3.2`: a major is a line, a minor is a step
+number, `v2.1`, `v3`, `v3.2`, `std4`, `std4.1`: a major is a line, a minor is a step
 within one. One version holds the coding standard of that version and
 the architecture, contract and plugin standards, the patterns they rest
 on and the repository conventions valid with it; the standards are not

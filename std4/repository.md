@@ -359,9 +359,15 @@ may be tagged at any grade, but no band may fall below the last grade's.
 
 ## 7. Releases of a part
 
-- A part's version is its own. It names the tehas-standard version it
+- A part's version is its own: the standard defines the part's
+  structure, not its function or the order of its releases. It names the tehas-standard version it
   follows in `.tehas/tehas.toml`, not in its version number, and the
-  two never imply each other ([../VERSIONS.md](../VERSIONS.md)).
+  two never imply each other ([../VERSIONS.md](../VERSIONS.md)): a
+  part at `v2.2.0` may follow std4, and a part at `v3.0.0` may still
+  follow std4. A part's number moves by its own external API
+  ([contracts.md](contracts.md) C4), never by the standard it follows.
+  The standard's majors are named `stdN` from std4 so its
+  versions are never read as a part's.
 - A part may move to a new standard version in any of its releases, in a
   pull request of its own with the checks that enforce it, and its release
   notes say so.
