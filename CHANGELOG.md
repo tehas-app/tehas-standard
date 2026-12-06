@@ -40,6 +40,18 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
+## v3.5 (draft)
+
+- C11's items 2 and 3, the registry generated with `tehas-flags` and
+  the flags read through its library, are SHOULD until `tehas-flags`
+  publishes its packages in crates.io, npm and PyPI (owner,
+  2026-12-05). v3.4 made them MUST while the library had no release, so
+  no repository could meet them. A part MAY pin a tag of the
+  `tehas-flags` repository meanwhile. A part that uses code of its own
+  instead keeps every other item, passes the library's shared cases and
+  lists the departure in `docs/architecture.md`. contracts § Open says
+  a minor makes them MUST again once the packages are published.
+
 ## v3.4
 
 Stamped as `2026-12-05.6` at 3659e5f, not verified: no released
