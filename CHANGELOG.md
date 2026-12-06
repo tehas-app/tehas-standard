@@ -46,6 +46,10 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   are not related: a part at `v2.2.0` may follow std4, and a part's
   number moves by its own external API (C4), never by the standard it
   follows. Wording only; no rule changes.
+- coding §2 defines the terms these rest on: a part, structure,
+  function, order, a version of the standard, a part's version, a line
+  and a stamp. The standard defines structure only. Definitions only;
+  no rule changes.
 
 ## std4.0
 
