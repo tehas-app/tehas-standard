@@ -40,7 +40,12 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
-## std4.0 (draft)
+## std4.0
+
+Stamped as `2026-12-06` at ff9c92a, not verified: no released
+reference declares std4 yet. The head `std4` sits there. A repository
+follows it with `version = "std4"`, or freezes at it with
+`version = "std4"`, `stamp = "2026-12-06"`.
 
 A new major, copied whole from `v3/` and changed in `std4/`. It takes
 away v3's leave for a release candidate to skip the proofs, so it is a
