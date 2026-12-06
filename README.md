@@ -91,7 +91,7 @@ is no longer on main. From `v3` a major is one directory
 that lives: `v3/` holds the whole v3 line, a minor is a change to it
 plus a stamp, and the stamp is a date tag (`2026-12-05`) whose note
 names the version and says whether the references held (v3.0 is
-`2026-12-05`, v3.1 `2026-12-05.2`, v3.2 `2026-12-05.3`, v3.3 `2026-12-05.5`, v3.4 `2026-12-05.6`). The bare `v3` marks the
+`2026-12-05`, v3.1 `2026-12-05.2`, v3.2 `2026-12-05.3`, v3.3 `2026-12-05.5`, v3.4 `2026-12-05.6`, v3.5 `2026-12-06.3`, the last: v3 is closed, and std4 takes what comes next). The bare `v3` marks the
 line's head, the latest stamp; it only ever moves forward. Reading the
 standard is reading main; a repository that writes `version = "v3"`
 follows the line, resolving its latest stamp at each run, and one that

@@ -141,3 +141,11 @@ class Names(unittest.TestCase):
     def test_v4_is_refused_naming_std4(self):
         with mock.patch.object(tag, "git", return_value=""):
             self.assertEqual(tag.preflight("v4.0"), ["v4.0: from std4 a major is named stdN; stamp std4.0"])
+
+
+class Closed(unittest.TestCase):
+    """v3 is closed at v3.5; an addition goes to std4 (owner 2026-12-06)."""
+
+    def test_a_new_version_of_a_closed_line_is_refused(self):
+        with mock.patch.object(tag, "git", return_value=""):
+            self.assertEqual(tag.preflight("v3.6"), ["v3.6: the line v3 is closed at v3.5; an addition goes to std4"])
