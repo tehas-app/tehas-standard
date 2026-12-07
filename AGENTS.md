@@ -16,8 +16,9 @@ every major from `v3`. Read README.md and VERSIONS.md first.
 - **v3 is closed at v3.5.** `v3/` takes no addition and no fix: it
   stays as at its last stamp, `2026-12-06.3`, and `scripts/check.py`
   fails if it changes. A rule or a fix goes to `std4/`, which holds all
-  of v3.5; parts move to std4 from their 2.2 releases (owner,
-  2026-12-06).
+  of v3.5. The references (the factory, the industry, the obeya) move
+  to std4 now, in the factory's and the industry's 2.1 and the obeya's
+  2.0, during the alphas (owner, 2026-12-07).
 - **A living line is edited on purpose.** `v2/` from v2.1 and, from
   `v3`, each major is one directory that lives: a minor is a change to
   `vN/` plus a stamp, never a copied directory. The change lands
