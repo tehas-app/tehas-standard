@@ -231,14 +231,14 @@ larger one, planned from the diff of the two version directories (see
 | `.tehas/features.toml` | the feature record: every feature with its state and default, the removed flags, the ratchet of features without a seam ([std4/contracts.md](contracts.md) C11) |
 | `AGENTS.md` | first, the standard and its exact version ("This repository follows tehas-standard std4 (`.tehas/tehas.toml`)" and a link to `std4/` at the line's head, `tehas-standard/tree/std4/std4`, or at the frozen stamp, `tehas-standard/tree/<date tag>/std4`), so an agent reads it before anything else; then an architecture section: the rules in short and every departure the repository takes. The architecture script checks that the version named matches `[standard] version`. Style stays the repository's own |
 | `docs/architecture.md` | the repository's architecture description (§2.1): the knowledge map (each piece of knowledge, its owner, where else it is known, with counts); the ports with their adapters and fakes; the departures with their reasons; the table of grades, appended, never rewritten |
-| `docs/adr/` | decision records, one per decision, `NNNN-<slug>.md`, in the MADR 4.0 template |
+| `docs/adr/` | decision records, one per decision, `NNNN-<slug>.md`, in the MADR 4.0 template, each with its status (§2.3) |
 | `docs/architecture-review.md` | the review questions (§5), copied from this standard's tag |
 | `docs/architecture-rubric.md` | the grading rubric (§6), copied from this standard's tag |
 | `scripts/architecture.py` | the canonical script, byte for byte as this standard's tag ships it ([std4/architecture-script.md](architecture-script.md)) |
 | `docs/contract.md` | for a repository with an external API: what is public, internal and building, the exit statuses, "Changed in <major>" ([std4/contracts.md](contracts.md) C1) |
 | `api/` | the schemas, samples, `openapi.yaml`, `asyncapi.yaml` and surface list of its external API ([std4/contracts.md](contracts.md) C2, C3) |
 | `prototype/` | recommended for a repository with pages, or a plugin with a view: `index.html` and `oracle/` (coding standard R15) |
-| `docs/plans/`, `docs/specs/` | plans and specs, dated (`YYYY-MM-DD-<slug>.md`), each with a status line |
+| `docs/plans/`, `docs/specs/` | plans and specs, dated (`YYYY-MM-DD-<slug>.md`), each with a status line (§2.3) |
 
 ### 2.1 The architecture description
 
@@ -268,6 +268,48 @@ A repository's `docs/` is sorted by what a reader needs, after Diátaxis:
 description, the ADRs) and, where the part has new users, **tutorials**. A
 page is one of the four and says which in its first lines. The standard's
 own files are reference.
+
+The first lines name the kind as one line, `Kind: reference`,
+`Kind: how-to`, `Kind: explanation` or `Kind: tutorial`. A page under
+`docs/adr/` or `docs/plans/` and a dated page under `docs/specs/` names
+it too: a decision record is explanation, a plan or a spec is
+reference.
+
+*Checked:* in review (§5).
+
+### 2.3 Dated records
+
+A decision record, a plan and a dated spec are dated records. Others,
+in this repository and outside it, cite one by its path and a commit,
+so its path and its status line are what they read.
+
+- A dated record MUST NOT be renamed, moved or deleted once it is on
+  the default branch. A record that is replaced stays at its path, its
+  status names the record that replaces it, and the new record links
+  back to it.
+- A plan or a spec MUST carry one status line in its first lines,
+  `Status: <word>`, with one of these words:
+
+  | Word | Meaning |
+  | --- | --- |
+  | `draft` | written, not agreed |
+  | `accepted` | agreed, not built |
+  | `building` | being built; some of it merged |
+  | `built` | merged and released, at the release the line names |
+  | `superseded by <path>` | replaced by the record at that path |
+  | `withdrawn` | dropped, not built |
+
+  A line MAY add a date and a short note after the word:
+  `Status: built in v2.2.0 (2026-12-07)`.
+- A decision record keeps MADR 4.0's status, one of `proposed`,
+  `rejected`, `accepted`, `deprecated` or `superseded by <path>`.
+- The status line changes in the pull request that changes what it
+  says: the one that starts building a spec, the one that releases it,
+  the one that replaces it.
+
+*Checked:* in review (§5). The rename rule is mechanical where git
+shows it: a pull request that renames or deletes a file under
+`docs/adr/`, `docs/plans/` or `docs/specs/` is a "no" to the question.
 
 ## 3. CI jobs
 
@@ -325,6 +367,7 @@ answers what is mechanical; a review never re-checks it by hand.
 | A7 | Does a part other than the industry now serve a new page, or add a feature that only a page reaches? |
 | A8 | Does a program now take a command for a second task, copy or vendor another program's code, depend on another repository by path or unpinned reference, or read another program's files? |
 | C10 | Does a command now print its help, version, wrong usage, errors, prompts or files other than the common way, or use an exit status outside the table? |
+| §2.2, §2.3 | Does a new or changed page under `docs/` lack its `Kind:` line? Does the change rename, move or delete a dated record, or leave a plan's, spec's or decision record's status line saying what is no longer so? |
 | C11 | Does a feature now turn on or off other than by its flag in the record, is a flag read outside the shell or tested at more than one place, does a building feature pass its `retire-by` without a reason, or does a retired flag's branch stay in the code? |
 
 ## 6. Grading
