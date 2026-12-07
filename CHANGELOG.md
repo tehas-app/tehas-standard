@@ -40,7 +40,10 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
-## std4.2 (draft)
+## std4.2
+
+Stamped as `2026-12-07` at fe6caa7, not verified: no released
+reference declares std4 yet. The head `std4` sits there.
 
 - Repository §2.2: a page under `docs/` names its kind in one line,
   `Kind: reference`, `how-to`, `explanation` or `tutorial`; decision
