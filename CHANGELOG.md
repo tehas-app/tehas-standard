@@ -40,6 +40,22 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
+## std4.2 (draft)
+
+- Repository §2.2: a page under `docs/` names its kind in one line,
+  `Kind: reference`, `how-to`, `explanation` or `tutorial`; decision
+  records, plans and dated specs too. The rule had no *Checked:* line;
+  it is now asked in review.
+- Repository §2.3, dated records: a decision record, plan or dated spec
+  is never renamed, moved or deleted once on the default branch; a
+  replaced one stays and names its successor. A plan or spec carries
+  `Status:` with `draft`, `accepted`, `building`, `built`,
+  `superseded by <path>` or `withdrawn`; a decision record keeps MADR's
+  status. Others cite these records by path and commit, so both must
+  hold. Asked in review (§5).
+- Counts that move in this version: none; the architecture script does
+  not change.
+
 ## std4.1
 
 Stamped as `2026-12-06.2` at d8c934e, not verified: no released
