@@ -148,7 +148,9 @@ v3.2 was stamped `2026-12-05.3`, v3.3 `2026-12-05.5`, v3.4
 `2026-12-05.6`, and v3.5 `2026-12-06.3` with the head `v3` on it. A
 part writes `version = "v3"` and follows the line. v3 is closed at
 v3.5 (owner, 2026-12-06): `v3/` stays as at that stamp, and what comes
-next goes to std4, which parts move to from their 2.2 releases.
+next goes to std4. The references (the factory, the industry, the
+obeya) move to std4 now, in the factory's and the industry's 2.1 and the
+obeya's 2.0, during the alphas (owner, 2026-12-07).
 
 [CHANGELOG.md](CHANGELOG.md) says what each tag changed.
 
