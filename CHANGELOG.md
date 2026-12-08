@@ -42,11 +42,12 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 
 ## std4.4 (draft)
 
-- The plugin standard takes embedded annex plugins (plugins §1, §5, §9,
-  §11, §12, §13, §13a; tehas-app/tehas-standard#109). An annex may carry
-  plugins in its top level `plugin/` folder, the same folder in its
-  repository and its package, installed, updated and removed only with
-  the annex. Annexes can have everything: an embedded annex plugin is
+- The plugin standard takes embedded annex plugins (plugins §1, §2a, §2b,
+  §4, §5, §6, §9, §11, §12, §13, §13a, §14; tehas-app/tehas-standard#109).
+  An annex may carry plugins in its top level `plugin/` folder, the same
+  folder in its repository and its package, installed, updated and
+  removed only with the annex. Annexes can have everything: an embedded
+  annex plugin is
   blessed and holds every grant, `hook:before`, `phase:` and `answer:`
   included, with no admin grant, and may be an adapter or a cycle plugin
   with no named blessing (owner, 2026-12-08).
@@ -58,9 +59,21 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   again, or changes its release key. A plugin installed on its own or
   sideloaded never takes the standing (owner, 2026-12-08).
 - The vouched set and the annex claim: one signed answer per host keyed
-  by annex name, each plugin matched on repository id, commit and dist
-  digest together, and `requires.annex` in a manifest as a claim that
-  gives no standing; `annex` is reserved as an annex name.
+  by annex name, each plugin matched on repository id, commit and
+  package digest together, and `requires.annex` in a manifest as a claim
+  that gives no standing; `annex` is reserved as an annex name, under an
+  annex name grammar of its own. The digest field is `package_sha256`,
+  renamed from `dist_sha256` in this draft: the package digest (§3a) of
+  the plugin's whole folder in the annex package, its manifest, `dist/`
+  and skill files included, recomputed by the host from the delivered
+  package. The manifest schema (plugins §4) takes `requires.annex`, and
+  `repo_id` and `commit` in an embedded plugin's manifest only.
+- An embedded adapter plugin takes its origins and route table from its
+  own manifest, which the vouched digest covers; an embedded cycle
+  plugin is on with its annex, with no admin step, never for a role that
+  reviews (plugins §2a, §2b, §6). Guarantee 1 holds for every embedded
+  plugin, and guarantee 5 except for an embedded cycle plugin and an
+  adapter called by the core.
 - "Our own plugins" includes embedded annex plugins with no vetted list
   entry of their own.
 - A prototype belongs to the UI plugin, not to the annex. Our own UI
@@ -69,7 +82,8 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   one) as the specification of their feature work, and a sync check runs
   the same scenarios on the prototype and on the built plugin, failing a
   gate on a difference: MUST for our own, SHOULD for a third-party plugin
-  (owner, 2026-12-08).
+  (owner, 2026-12-08). The version that makes it a MUST is stamped only
+  once a first UI plugin's sync check runs green.
 - Counts that move in this version: none; the architecture script does
   not change.
 
