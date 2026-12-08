@@ -57,6 +57,10 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   the annex is turned off or removed, has a new release, which is vouched
   again, or changes its release key. A plugin installed on its own or
   sideloaded never takes the standing (owner, 2026-12-08).
+- The vouched set and the annex claim: one signed answer per host keyed
+  by annex name, each plugin matched on repository id, commit and dist
+  digest together, and `requires.annex` in a manifest as a claim that
+  gives no standing; `annex` is reserved as an annex name.
 - "Our own plugins" includes embedded annex plugins with no vetted list
   entry of their own.
 - A prototype belongs to the UI plugin, not to the annex. Our own UI

@@ -832,7 +832,8 @@ first.
   grant it asks, `hook:before`, `phase:` and `answer:` included, with no
   admin grant (§5). It MAY be an adapter plugin (§2a) or a cycle plugin
   (§2b) with no named blessing. It has no version of its own: it is the
-  annex release's, and a manifest that names another version is refused.
+  annex release's. Its manifest names that version in `requires.annex`
+  (below), and a host refuses a version unequal to the annex release.
 - **Who vouches for an embedded annex plugin.** The trust rests on the
   vouching party, never on the annex's own claim. The vouching party (tehas:
   the industry) checks the annex package against the annex's release key
@@ -844,6 +845,54 @@ first.
   on its own, from a release (§3a), from the vetted list or sideloaded
   (§3b), never takes this standing, whatever its manifest says, an annex
   named in it included: it is treated as any other plugin.
+- **The vouched set.** The vouching party serves one signed answer per
+  host, covering every annex the host lists, under the same signature
+  discipline as its other signed answers. The host reads it only from
+  the vouching party, never from an annex. It is a map keyed by annex
+  name:
+
+  ```
+  { "<annex>": Vouched, ... }
+
+  Vouched {
+    annex:      string   the annex name, by the annex name grammar;
+                         equal to its map key, else the whole answer is refused
+    tag:        string   the annex release tag the vouching party pinned
+    key_sha256: string   sha256 of the annex release public key the
+                         release was verified with
+    plugins: [ {
+      name:        string   the plugin name inside the package
+      repo_id:     string   immutable id of the plugin's repository
+      commit:      string   the commit the plugin was built from (40 hex)
+      dist_sha256: string   sha256 of the plugin dist bytes the package carried
+    } ]
+  }
+  ```
+
+  The vouching party vouches only for what the signed annex release
+  states and looks nothing up on its own: `repo_id` and `commit` are read
+  from each plugin manifest inside the signed package, covered by the
+  release signature. An embedded plugin is built from the annex
+  repository's `plugin/` folder, so within one entry every plugin
+  carries the annex repository's immutable id and the release commit. A
+  package in which a plugin manifest names another repository, or two
+  plugins name different commits, is refused whole: nothing of it is
+  kept. The fields stay per plugin, so the host's entry form for a
+  blessed plugin is unchanged.
+- **How the host uses the vouched set.** A host gives the embedded
+  standing only to a plugin delivered on the package path whose
+  repository immutable id, commit and dist digest all match one vouched
+  entry, and never on a name or a digest alone. The standing ends when
+  the vouching party stops vouching for the annex (below).
+- **The annex claim in a manifest.** An embedded plugin names its annex
+  and the annex release version in its manifest as
+  `requires.annex = { "<annex>": "<version>" }`, with exactly one key. It
+  is a claim only: the host derives no standing from it. The vouching
+  party refuses a manifest whose key is not the package's annex or whose
+  version is not the release version; the host refuses a version unequal
+  to the annex release. It stays apart from the part requirements under
+  `requires`, which state the API version a plugin talks to. The word
+  `annex` is therefore reserved and is never an annex name.
 - **The standing follows the annex.** An embedded annex plugin has no
   vetted list entry and no expiry of its own; an expired or unsigned
   vetted list changes nothing for it. Its standing ends when the annex is
@@ -970,7 +1019,12 @@ naming the annex, gets none of it and is treated as any other plugin; a
 plugin that did not come on the delivery path, or is not in the vouched
 set, is not blessed; and the standing ends when the annex is turned off
 or removed, when a new release of it has not been vouched yet, and when
-its release key changes.
+its release key changes. They also show: a vouched set whose entry names
+an annex unequal to its key is refused whole; a plugin whose repository
+id, commit or dist digest differs from its vouched entry, any one of
+the three, gets no standing; and a manifest whose `requires.annex` names
+the annex and its release, with no matching vouched entry, gives
+nothing.
 
 *Patterns* ([patterns.md](patterns.md) §8): vet the artifact you run, defence in depth.
 
