@@ -40,7 +40,10 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
-## std4.3 (draft)
+## std4.3
+
+Stamped as `2026-12-08` at 18dc802, not verified: no released
+reference declares std4 yet. The head `std4` sits there.
 
 - R12 names the languages of the tehas system and the work of each:
   Rust for programs and their command lines, native or WebAssembly;
