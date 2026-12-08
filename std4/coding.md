@@ -252,14 +252,23 @@ otherwise):
 
 ### R12. Typed sources
 
+**The languages.** The tehas system is written in four languages, each
+for its own work: Rust for programs, built for a native target or for
+WebAssembly; TypeScript and JavaScript for the functions of a page and
+for backend glue (plugins, a harness's extensions, a page's build and
+browser tests); Python for the command lines of tools and for scripts;
+Shell for scripts that hold no logic a test needs. A program of ours is
+Rust, and so are its command lines; a tool's command line may be
+Python. Our own code uses no other language (below).
+
 MUST. Every module a person writes is type-checked by the one pinned
 checker for its language, in strict mode, in a CI job named `types`.
 
 | Language | Where | Checker | Escape hatch counted |
 | --- | --- | --- | --- |
-| JavaScript and TypeScript | pages: `.js`/`.mjs` with JSDoc, no compile step; plugins: `.ts`, `.tsx`, `.js`, `.jsx` in `src/` | TypeScript's native `tsc` 7.x (`[platform] typescript = "7.x"`), pinned exactly by the repository, `--strict` (`--checkJs` for `.js`), against the host's generated types (`tehas.d.ts`) and the kit's (`solid.d.ts`, and `kit.d.ts` once the kit ships it); a plugin that types `.tsx` adds `@solidjs/web` at the kit's version as a type-only dev dependency | `@ts-ignore`, `@ts-nocheck`, `any`, `{*}` |
-| Rust | programs; the source of a plugin's WebAssembly module in `src/`, or of an adapter plugin built as one component | `cargo clippy -- -D warnings`, on Rust 1.x (`[platform] rust = "1.x"`) | `#[allow(` |
-| Python | tools and scripts (not a tehas plugin language) | `mypy --strict` on Python 3.11 or later | `# type: ignore`, `Any` |
+| JavaScript and TypeScript | pages: `.js`/`.mjs` with JSDoc, no compile step; plugins: `.ts`, `.tsx`, `.js`, `.jsx` in `src/`; other backend glue: `.ts`, `.js` | TypeScript's native `tsc` 7.x (`[platform] typescript = "7.x"`), pinned exactly by the repository, `--strict` (`--checkJs` for `.js`), against the host's generated types (`tehas.d.ts`) and the kit's (`solid.d.ts`, and `kit.d.ts` once the kit ships it); a plugin that types `.tsx` adds `@solidjs/web` at the kit's version as a type-only dev dependency | `@ts-ignore`, `@ts-nocheck`, `any`, `{*}` |
+| Rust | programs and their command lines, native; the source of a plugin's WebAssembly module in `src/`, or of an adapter plugin built as one component | `cargo clippy -- -D warnings`, on Rust 1.x (`[platform] rust = "1.x"`) | `#[allow(` |
+| Python | the command lines of tools, and scripts (not a tehas plugin language) | `mypy --strict` on Python 3.11 or later | `# type: ignore`, `Any` |
 | Shell | scripts that hold no logic a test needs | `shellcheck` | `# shellcheck disable` |
 
 Another language enters the table by a minor version of this standard,

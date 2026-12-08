@@ -40,6 +40,18 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
+## std4.3 (draft)
+
+- R12 names the languages of the tehas system and the work of each:
+  Rust for programs and their command lines, native or WebAssembly;
+  TypeScript and JavaScript for a page's functions and for backend glue;
+  Python for tools' command lines and scripts; Shell for scripts with no
+  logic a test needs. The table's "Where" column says the same. It
+  writes down what the table already allowed and how the repositories
+  are built (owner, 2026-12-08); no rule is taken away.
+- Counts that move in this version: none; the architecture script does
+  not change.
+
 ## std4.2
 
 Stamped as `2026-12-07` at fe6caa7, not verified: no released
