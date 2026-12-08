@@ -42,11 +42,14 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 
 ## std4.4 (draft)
 
-- The plugin standard takes embedded annex plugins (plugins §1, §2a, §2b,
-  §3a, §4, §5, §6, §9, §11, §12, §13, §13a, §14; tehas-app/tehas-standard#109).
-  An annex may carry plugins in its top level `plugin/` folder, the same
-  folder in its repository and its package, installed, updated and
-  removed only with the annex. Annexes can have everything: an embedded
+- The plugin standard takes embedded annex plugins (plugins §1, §2, §2a,
+  §2b, §3a, §4, §5, §6, §9, §11, §12, §13, §13a, §14;
+  tehas-app/tehas-standard#109).
+  An annex may carry one or more plugins in its top level `plugin/`
+  folder, each in its own root `plugin/<name>/`, a release package root
+  in the annex package, the same root in its repository and its package,
+  installed, updated and removed only with the annex. Annexes can have
+  everything: an embedded
   annex plugin is
   blessed and holds every grant, `hook:before`, `phase:` and `answer:`
   included, with no admin grant, and may be an adapter or a cycle plugin
@@ -64,7 +67,7 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   that gives no standing; `annex` is reserved as an annex name, under an
   annex name grammar of its own. The digest field is `package_sha256`,
   renamed from `dist_sha256` in this draft: the package digest (§3a) of
-  the plugin's whole folder in the annex package, its manifest, `dist/`
+  the plugin's whole root in the annex package, its manifest, `dist/`
   and skill files included, recomputed by the host from the delivered
   package. The manifest schema (plugins §4) takes `requires.annex`, and
   `repo_id` and `commit` in an embedded plugin's manifest only.
@@ -80,12 +83,20 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   repository is open source before the first annex release whose
   package carries a plugin is vouched for. An embedded UI plugin gets no
   view credential in this version.
+- The clash rule also refuses two embedded plugins of one answer kind
+  that would turn on together, and a new release that adds a kind
+  another plugin holds, at its vouch. A manifest outside an annex
+  package that names `requires.annex`, `repo_id` or `commit` is refused
+  at the read. An embedded adapter plugin's origins bind the upstream
+  too, handed to it by the host from the vouched manifest, and its
+  GraphQL documents come from its root in the vouched package.
 - "Our own plugins" includes embedded annex plugins with no vetted list
   entry of their own.
 - A prototype belongs to the UI plugin, not to the annex. Our own UI
   plugins keep their prototype and oracle scenarios with the plugin
-  (`plugin/prototype/` and `plugin/prototype/oracle/` for an embedded
-  one) as the specification of their feature work, and a sync check runs
+  (`plugin/<name>/prototype/` and `plugin/<name>/prototype/oracle/`
+  for an embedded one) as the specification of their feature work, and a
+  sync check runs
   the same scenarios on the prototype and on the built plugin, failing a
   gate on a difference: MUST for our own, SHOULD for a third-party plugin
   (owner, 2026-12-08). The version that makes it a MUST is stamped only

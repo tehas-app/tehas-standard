@@ -46,7 +46,7 @@ requirement.
 | a module | An ES module (a file of `dist/`) or a WebAssembly module (`dist/wasm/<name>.wasm`). Never a name for a plugin |
 | our own plugins | Plugins on the host's signed vetted list, annexes' plugins included, and embedded annex plugins, which need no entry of their own on the list (§11) |
 | a blessed plugin | One of our own that the owner blesses, or an embedded annex plugin, blessed with its annex: trusted like the host's own code, the truth of its answers included (§11) |
-| an embedded annex plugin | A plugin whose items all sit under the top level `plugin/` folder of an annex, the same folder in its repository and in its annex package; installed, updated and removed only with the annex, never on its own (§11) |
+| an embedded annex plugin | A plugin whose items all sit in its own root `plugin/<name>/` under the top level `plugin/` folder of an annex, the same root in its repository and in its annex package; an annex carries one or more; installed, updated and removed only with the annex, never on its own (§11) |
 | a vouching party | The program that checks an annex package against the annex's release key and vouches to a host for the embedded annex plugins it delivers (tehas: the industry) (§11) |
 | a UI plugin | A plugin with a view (§9), embedded in an annex or not |
 | a third-party plugin | Any other plugin |
@@ -166,7 +166,10 @@ the core's own code, delivered apart.
   host refuses a request that is not in the routes of the port call in
   flight.
   - For GraphQL the adapter sends an operation's name and its variables,
-    never a document; the host sends the vetted document. A mutation is
+    never a document; the host sends the vetted document (an embedded
+    adapter plugin's documents come from its root in the vouched
+    package, covered by its package digest, §11, each checked against
+    its route's hash). A mutation is
     only in a write method's routes.
   - The target the port call names (a repository, say) is filled in by the
     host, never by the adapter.
@@ -254,7 +257,7 @@ nowhere else.
   keep the host's setting for a cycle plugin whatever the product's file
   asks. The host's spec names these switches (§12).
 - **Fetched before, never during.** The host puts `dist/agent/` from the
-  pinned release package (an embedded one: from its folder in the
+  pinned release package (an embedded one: from its root in the
   vouched annex package, §11) in the cycle's sandbox, read only, before
   the cycle starts. Nothing of a cycle plugin is downloaded while the
   cycle runs. The tools it calls
@@ -376,7 +379,10 @@ runs those bytes and no others.
   0755, a gzip header with no name and time 0).
 - **It agrees with its commit.** The package's `tehas-plugin.json` and
   skill files are byte for byte those of the tagged commit. A mismatch is
-  refused.
+  refused. This item does not bind an embedded annex plugin, whose
+  manifest the annex's release workflow writes `repo_id` and `commit`
+  into: a host reads that manifest byte for byte as it sits in the
+  vouched package (§11).
 - **It rebuilds from source.** The audit (§11) rebuilds the package from
   the tagged commit with the same command and pinned toolchains, offline,
   and compares the two digests: "rebuilt from source: matches" or "binary
@@ -495,8 +501,9 @@ and a view, drawn outside the view's frame.
   body policy and whether the credential may go to it;
   the `solid-js` version its compiled view expects; its schedules
   (`every:`, `clock:`); its hook points.
-- An embedded annex plugin's manifest (§11) also names, and no other
-  manifest names them:
+- An embedded annex plugin's manifest (§11) also names the fields
+  below. A host refuses at the read a manifest outside an annex package
+  that names `requires.annex`, `repo_id` or `commit`:
   - `requires.annex`, a map with exactly one key: its annex's name
     (§11) to that annex's release version. It sits under `requires`
     beside any part requirement the host's schema puts there;
@@ -599,8 +606,10 @@ more keeps the last commit that fits running.
   `methods` and its body policy (`none` or `bounded`; the bound is the
   host's, and a host may write it in the manifest as its own extension). The manifest only
   asks: an origin is granted by the signed vetted entry (our own), by
-  the manifest itself for an embedded annex plugin, which the vouched
-  digest covers (§11), or by the person (third party), and vetting signs
+  the manifest itself for every embedded annex plugin, an adapter plugin
+  and an ordinary plugin under `net:` alike, since annexes can have
+  everything, its manifest covered by the vouched digest (§11), or by
+  the person (third party), and vetting signs
   what it grants. A person may set a plugin's destinations in the host's
   configuration, in one
   format for every kind:
@@ -791,7 +800,9 @@ from the binary at every deploy; the rebuild from source runs at vetting.
   included, MUST keep their visual prototype and its oracle scenarios
   with the plugin (coding standard R15), where R15 alone says SHOULD; a
   third-party UI plugin SHOULD. An embedded annex plugin keeps them in
-  `plugin/prototype/`, its scenarios in `plugin/prototype/oracle/`. The
+  its root in the annex's repository, the prototype in
+  `plugin/<name>/prototype/` and its scenarios in
+  `plugin/<name>/prototype/oracle/`. The
   prototype and its scenarios are the specification for the plugin's
   feature work: a feature is designed there first.
 - **Prototype and build stay in step.** A sync check runs the same oracle
@@ -860,10 +871,13 @@ first.
   what a blessing names, the default-entry file, the protected branch and
   the merged tree bind named blessings only.
 - **Embedded annex plugins: annexes can have everything.** An annex MAY
-  carry embedded plugins in its top level `plugin/` folder. In the
-  annex's repository the folder holds the plugin's own layout (§3), its
-  `dist/` never tracked; in the annex package it holds what a release
-  package holds at its root (§3a), built by the annex's release workflow
+  carry one or more embedded plugins in its top level `plugin/` folder,
+  each in its own root `plugin/<name>/`, `<name>` the plugin's manifest
+  name; nothing else sits directly under `plugin/`. In the annex's
+  repository a root holds the plugin's own layout (§3), its `dist/`
+  never tracked; in the annex package a root holds what a release
+  package holds at its root (§3a), its own package index included, built
+  by the annex's release workflow
   and signed with the annex package under the annex's release key. An
   embedded annex plugin is first party: it is blessed, and it holds every
   grant its kind may ask, `hook:before`, `phase:` and `answer:` included,
@@ -876,18 +890,25 @@ first.
   turn on an annex whose embedded plugin asks `answer:<kind>` for a kind
   another plugin, embedded or not, already holds: it names the kind and
   the holder, and runs nothing of that annex's plugins until the clash
-  is gone. It never picks a winner itself.
+  is gone. When two embedded plugins asking the same answer kind would
+  turn on together, of one annex or of two, the host refuses the plugins
+  of that kind in both annexes until the clash is gone. A new release of
+  an annex whose embedded plugin adds a kind another plugin holds is
+  refused at its vouch the same way. The host never picks a winner
+  itself.
 - **Who vouches for an embedded annex plugin.** The trust rests on the
   vouching party, never on the annex's own claim. The vouching party (tehas:
   the industry) checks the annex package against the annex's release key
   and vouches to the host for the embedded plugins of the packages it
   delivers. A host blesses an embedded annex plugin only when it reaches
   the host on the vouching party's delivery path and is in the set the
-  vouching party vouches for; it reads the plugin from the vouched
-  package's `plugin/` folder and from nowhere else. A plugin installed
-  on its own, from a release (§3a), from the vetted list or sideloaded
-  (§3b), never takes this standing, whatever its manifest says, an annex
-  named in it included: it is treated as any other plugin.
+  vouching party vouches for; it reads the plugin from its root
+  `plugin/<name>/` in the vouched package and from nowhere else, its
+  manifest byte for byte as it sits there. A plugin installed on its
+  own, from a release (§3a), from the vetted list or sideloaded (§3b),
+  never takes this standing: it is treated as any other plugin, and a
+  host refuses its manifest at the read when it names `requires.annex`,
+  `repo_id` or `commit` (§4).
 - **The vouched set.** The vouching party serves one signed answer per
   host, covering every annex the host lists, under the same signature
   discipline as its other signed answers. The host reads it only from
@@ -908,31 +929,32 @@ first.
     key_sha256: string   sha256 of the annex release public key the
                          release was verified with
     plugins: [ {
-      name:        string   the plugin name inside the package
+      name:        string   the plugin's name, its root `plugin/<name>/`
       repo_id:     string   immutable id of the plugin's repository
       commit:      string   the commit the plugin was built from (40 hex)
-      package_sha256: string   the package digest of the plugin's whole
-                               folder in the annex package (below)
+      package_sha256: string   the package digest of the plugin's whole root
+                               `plugin/<name>/` in the annex package (below)
     } ]
   }
   ```
 
-  `package_sha256` covers everything under the plugin's folder in the
-  annex package: the manifest, `dist/`, `skills/` and any other file.
-  It is that folder's package digest, defined as a release package's
-  digest is (§3a): the sha256 of the folder's own `tehas-package.sha256`
-  index, which lists every other file under the folder by its path
-  relative to the folder. The host recomputes it from the package it
-  was delivered: it checks the index against the folder's files as §3a
+  The `plugins` list holds one record per root `plugin/<name>/` in the
+  annex package. `package_sha256` covers everything under the plugin's
+  root in the annex package: the manifest, `dist/`, `skills/` and any
+  other file. It is that root's package digest, defined as a release package's
+  digest is (§3a): the sha256 of the root's own `tehas-package.sha256`
+  index, which lists every other file under the root by its path
+  relative to the root. The host recomputes it from the package it
+  was delivered: it checks the index against the root's files as §3a
   checks a release package, refusing the plugin when a file is missing
-  from the index or the index names one the folder lacks, and takes the
+  from the index or the index names one the root lacks, and takes the
   sha256 of that index itself, never a digest the package states.
 
   The vouching party vouches only for what the signed annex release
   states and looks nothing up on its own: `repo_id` and `commit` are read
   from the manifest fields of the same names (§4) of each plugin inside
   the signed package, covered by the release signature. An embedded plugin
-  is built from the annex
+  is built from its root in the annex
   repository's `plugin/` folder, so within one entry every plugin
   carries the annex repository's immutable id and the release commit. A
   package in which a plugin manifest names another repository, or two
@@ -1082,7 +1104,7 @@ an annex package the vouching party vouched for and delivered runs with
 full access, the grants an admin otherwise gives by hand and
 `kind` `adapter` or `cycle` included, with no admin grant; the same
 plugin installed on its own from a release or sideloaded, its manifest
-naming the annex, gets none of it and is treated as any other plugin; a
+naming the annex, is refused at the read and gets none of it; a
 plugin that did not come on the delivery path, or is not in the vouched
 set, is not blessed; and the standing ends when the annex is turned off
 or removed, when a new release of it has not been vouched yet, and when
@@ -1095,7 +1117,9 @@ none of it with plugins off; a manifest whose `requires.annex` names
 the annex and its release, with no matching vouched entry, gives
 nothing; and an annex whose embedded plugin asks an answer kind another
 plugin already holds is refused, naming the kind and the holder, with
-nothing of its plugins run.
+nothing of its plugins run; two embedded plugins asking one answer kind
+that would turn on together are both refused; and a new release that
+adds a kind another plugin holds is refused at its vouch.
 
 *Patterns* ([patterns.md](patterns.md) §8): vet the artifact you run, defence in depth.
 
@@ -1154,10 +1178,12 @@ tehas-standard version it meets:
       its annex's), at `"v3"` or later,
       architecture test green. A third-party plugin SHOULD keep the same
       file.
-- [ ] An embedded annex plugin: every item under the annex's top level
-      `plugin/` folder, in the repository and in the package; no version
-      of its own; a UI plugin keeps its prototype in `plugin/prototype/`
-      and its scenarios in `plugin/prototype/oracle/` (§9, §11); its
+- [ ] An embedded annex plugin: every item in its own root
+      `plugin/<name>/` under the annex's top level `plugin/` folder, in
+      the repository and in the package, a §3a root in the package; no
+      version of its own; a UI plugin keeps its prototype in
+      `plugin/<name>/prototype/` and its scenarios in
+      `plugin/<name>/prototype/oracle/` (§9, §11); its
       annex's repository open source before the first annex release
       whose package carries a plugin is vouched for (§3a).
 - [ ] An adapter plugin: on the vetted list or embedded in an annex,
@@ -1191,7 +1217,7 @@ runs them reads those sections before §2's tests.
 | A host that serves views | §9, views | The kit export check of each compiled import, and a frame policy the host writes from hashes |
 | Every host | §10, events | A test of the event list showing no event under `plugin-` or `annex-` |
 | A host that runs our own or blessed plugins | §11, trust | The audit record and provenance of each entry, and the tests §11 lists for the vetted list, its expiry, blessing and the signing job |
-| A host that runs embedded annex plugins | §11, embedded annex plugins | Tests showing an embedded plugin in a vouched annex package running with full access, the same plugin installed on its own or sideloaded getting none of it, a plugin whose repository id, commit or package digest differs from its vouched entry getting no standing, an annex refused, naming the kind and the holder, when its embedded plugin asks an answer kind another plugin holds, and the standing ending with the annex |
+| A host that runs embedded annex plugins | §11, embedded annex plugins | Tests showing an embedded plugin in a vouched annex package running with full access, the same plugin installed on its own or sideloaded refused at the read and getting none of it, a plugin whose repository id, commit or package digest differs from its vouched entry getting no standing, an annex refused, naming the kind and the holder, when its embedded plugin asks an answer kind another plugin holds, at turn on, when two would turn on together, or at a new release's vouch, and the standing ending with the annex |
 | A host that runs adapter plugins | §2a, adapter plugins | Tests refusing `kind: "adapter"` from a plugin that is not blessed and a request outside the routes of the port call in flight |
 | A host that loads cycle plugins | §2b, cycle plugins | Tests refusing `kind: "cycle"` from a plugin that is not blessed and `cycle:<role>` for a role that reviews, and the cycle and vetting tests §2b lists |
 | A host that allows sideloading | §3b, sideloading | Tests refusing a sideload for each package rule, each §7 and §8 check, `kind` `adapter` or `cycle` and sideloading off, and showing the not-verified mark on the approval, the list and a view, outside the view's frame |
@@ -1281,8 +1307,11 @@ every capability it hands out and checks it at run time.
     A sign-in's code exchange is a route of the upstream, which holds the
     client secret.
   - **The upstream is no open proxy.** It enforces, itself, the vetted
-    entry's origins for each credential class, and refuses anything
-    else.
+    entry's origins, or for an embedded adapter plugin the origins of
+    its manifest in the vouched package (§11), for each credential
+    class, and refuses anything else. The host hands the upstream an
+    embedded adapter's origins from the vouched manifest whose digest
+    it recomputed, never from the plugin at run time.
 - **Bodies are capped as read.** An answer's size cap counts the bytes
   after decompression, and only `gzip` or `identity` encodings are
   accepted.
