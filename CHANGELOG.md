@@ -40,6 +40,35 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
+## std4.4 (draft)
+
+- The plugin standard takes embedded annex plugins (plugins §1, §5, §9,
+  §11, §12, §13, §13a; tehas-app/tehas-standard#109). An annex may carry
+  plugins in its top level `plugin/` folder, the same folder in its
+  repository and its package, installed, updated and removed only with
+  the annex. Annexes can have everything: an embedded annex plugin is
+  blessed and holds every grant, `hook:before`, `phase:` and `answer:`
+  included, with no admin grant, and may be an adapter or a cycle plugin
+  with no named blessing (owner, 2026-12-08).
+- Its trust rests on a vouching party (tehas: the industry), which checks
+  the annex package against the annex's release key and vouches for the
+  embedded plugins it delivers; a host blesses one only from that set, on
+  the delivery path. It has no expiry of its own: the standing ends when
+  the annex is turned off or removed, has a new release, which is vouched
+  again, or changes its release key. A plugin installed on its own or
+  sideloaded never takes the standing (owner, 2026-12-08).
+- "Our own plugins" includes embedded annex plugins with no vetted list
+  entry of their own.
+- A prototype belongs to the UI plugin, not to the annex. Our own UI
+  plugins keep their prototype and oracle scenarios with the plugin
+  (`plugin/prototype/` and `plugin/prototype/oracle/` for an embedded
+  one) as the specification of their feature work, and a sync check runs
+  the same scenarios on the prototype and on the built plugin, failing a
+  gate on a difference: MUST for our own, SHOULD for a third-party plugin
+  (owner, 2026-12-08).
+- Counts that move in this version: none; the architecture script does
+  not change.
+
 ## std4.3
 
 Stamped as `2026-12-08` at 18dc802, not verified: no released
