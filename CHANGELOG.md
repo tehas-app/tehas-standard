@@ -101,6 +101,22 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   gate on a difference: MUST for our own, SHOULD for a third-party plugin
   (owner, 2026-12-08). The version that makes it a MUST is stamped only
   once a first UI plugin's sync check runs green.
+- Two embedded plugins asking one answer kind that would turn on
+  together refuse each annex that carries one of them whole, as a held
+  kind does: nothing of those annexes' plugins runs until the clash is
+  gone (plugins §11, §13a).
+- A prototype and its oracle are never in a package, an annex package
+  included: they live in the plugin's root in the repository only
+  (plugins §3a, §11).
+- An embedded UI plugin reaches its own annex only through the host:
+  calls and a stream on the view port, relayed over the annex's bridge
+  with the annex key and the signed in person, the frame kept at
+  `connect-src 'none'`; the wire contract is the host's
+  (tehas-app/tehas-factory#4485) (plugins §9, §12).
+- R15 says where the prototype lives: at a plugin's root, `prototype/`,
+  and for an embedded UI plugin in its own root,
+  `plugin/<name>/prototype/`, never at the annex root; the `prototype/`
+  row and the `oracle` job follow it (coding R15, repository §2, §3).
 - Counts that move in this version: none; the architecture script does
   not change.
 

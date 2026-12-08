@@ -378,6 +378,15 @@ binding:
   prototype and on the built pages (a fixture of the program, with sample
   data, on a free port). A scenario designed in the prototype only is
   marked so, with the reason.
+- **The prototype belongs to the view, not to the program.** A plugin
+  with a view keeps its prototype at the plugin root, `prototype/`. An
+  annex that carries an embedded UI plugin keeps it in that plugin's own
+  root, `plugin/<name>/prototype/`, never `plugin/prototype/` and never
+  at the annex root, because not every annex has a UI
+  ([std4/plugins.md](plugins.md) §9, §11). For a plugin view the built
+  side is the built view under a stub host on the view port; for an
+  embedded UI plugin the stub host relays the view's calls to the
+  annex's own fixture.
 - **Where they disagree, the build is wrong,** unless a decision changes
   the prototype first; then both change in the same pull request. When a
   pull request merges, the prototype and the build agree.

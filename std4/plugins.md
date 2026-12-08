@@ -357,7 +357,8 @@ runs those bytes and no others.
 - **What it holds.** At its root: `tehas-plugin.json`, `dist/` whole,
   `skills/` when the manifest names skill files, and the index
   `tehas-package.sha256`. Nothing else: no `src/`, no tests' sources, no
-  `.git`, no lockfiles.
+  prototype or its oracle, no `.git`, no lockfiles. A prototype and its
+  oracle live in the repository only (§9).
 - **The index.** `tehas-package.sha256` lists every other file in the
   package, one line each, `<sha256 in lower-case hex>  <path>` (two
   spaces, the `sha256sum` format), sorted by path as bytes, each path
@@ -794,6 +795,15 @@ from the binary at every deploy; the rebuild from source runs at vetting.
   module's imports are met by the plugin's own glue JS, and worker code
   does not import the kit. A vendored `.wasm` is verified by its upstream
   hash in place of a name section.
+- **An embedded UI plugin's own annex, through the host.** An embedded
+  UI plugin reaches its own annex only through the host:
+  `request`/`response` and `subscribe`/`event`/`end` on the view port,
+  relayed by the host over the annex's bridge with the annex key and the
+  signed in person. The frame keeps `connect-src 'none'`. A plugin never
+  names an absolute address and never reaches another annex. The view
+  never holds the annex key or the person's credential (§14). The
+  messages' schemas and limits, and how the person is carried, are the
+  host's wire contract (§12; tehas: tehas-app/tehas-factory#4485).
 - **The prototype is the UI plugin's.** A prototype belongs to a UI
   plugin, never to the annex or the program around it: an annex without a
   UI plugin has no prototype. Our own UI plugins, embedded annex plugins
@@ -813,7 +823,11 @@ from the binary at every deploy; the rebuild from source runs at vetting.
 
 *Checked:* the host checks each compiled import against the kit's export
 list and the manifest's `solid-js` version against its kit; the frame's
-policy is written by the host, from hashes. For our own UI plugins, the
+policy is written by the host, from hashes. A host that relays an
+embedded UI plugin's calls shows in its tests a call and a stream relayed
+to the plugin's own annex only, a path that names an absolute address or
+another annex refused, and the frame's `connect-src 'none'` unchanged.
+For our own UI plugins, the
 repository's sync check (R15's `oracle` job) runs on every pull request
 and fails on a scenario that differs between the prototype and the built
 plugin.
@@ -878,7 +892,10 @@ first.
   never tracked; in the annex package a root holds what a release
   package holds at its root (§3a), its own package index included, built
   by the annex's release workflow
-  and signed with the annex package under the annex's release key. An
+  and signed with the annex package under the annex's release key. A
+  prototype and its oracle are never in a package, the annex package
+  included: they live in the plugin's root in the repository only,
+  `plugin/<name>/prototype/` (§9). An
   embedded annex plugin is first party: it is blessed, and it holds every
   grant its kind may ask, `hook:before`, `phase:` and `answer:` included,
   with no
@@ -891,8 +908,10 @@ first.
   another plugin, embedded or not, already holds: it names the kind and
   the holder, and runs nothing of that annex's plugins until the clash
   is gone. When two embedded plugins asking the same answer kind would
-  turn on together, of one annex or of two, the host refuses the plugins
-  of that kind in both annexes until the clash is gone. A new release of
+  turn on together, of one annex or of two, the host refuses each annex
+  that carries one of them whole, the same as when the kind is held: it
+  names the kind and runs nothing of those annexes' plugins, of any kind,
+  until the clash is gone. A new release of
   an annex whose embedded plugin adds a kind another plugin holds is
   refused at its vouch the same way. The host never picks a winner
   itself.
@@ -1118,8 +1137,10 @@ the annex and its release, with no matching vouched entry, gives
 nothing; and an annex whose embedded plugin asks an answer kind another
 plugin already holds is refused, naming the kind and the holder, with
 nothing of its plugins run; two embedded plugins asking one answer kind
-that would turn on together are both refused; and a new release that
-adds a kind another plugin holds is refused at its vouch.
+that would turn on together, of one annex or of two, refuse each annex
+that carries one of them whole, naming the kind, with nothing of those
+annexes' plugins run; and a new release that adds a kind another plugin
+holds is refused at its vouch.
 
 *Patterns* ([patterns.md](patterns.md) §8): vet the artifact you run, defence in depth.
 
@@ -1147,7 +1168,12 @@ tehas-standard version it meets:
   that party checks an annex package's signature against the annex's
   release key and learns of a key change, the delivery path on which the
   host takes the vouched set, and how the host learns that an annex was
-  turned off, removed or released again.
+  turned off, removed or released again;
+- for embedded UI plugins: the view port's `request`, `response`,
+  `subscribe`, `event` and `end` messages, their schemas and limits, how
+  the host relays them over the annex's bridge, and how it presents the
+  signed in person to the annex (§9; tehas:
+  tehas-app/tehas-factory#4485).
 
 ## 13. A conformant plugin
 
@@ -1217,7 +1243,7 @@ runs them reads those sections before §2's tests.
 | A host that serves views | §9, views | The kit export check of each compiled import, and a frame policy the host writes from hashes |
 | Every host | §10, events | A test of the event list showing no event under `plugin-` or `annex-` |
 | A host that runs our own or blessed plugins | §11, trust | The audit record and provenance of each entry, and the tests §11 lists for the vetted list, its expiry, blessing and the signing job |
-| A host that runs embedded annex plugins | §11, embedded annex plugins | Tests showing an embedded plugin in a vouched annex package running with full access, the same plugin installed on its own or sideloaded refused at the read and getting none of it, a plugin whose repository id, commit or package digest differs from its vouched entry getting no standing, an annex refused, naming the kind and the holder, when its embedded plugin asks an answer kind another plugin holds, at turn on, when two would turn on together, or at a new release's vouch, and the standing ending with the annex |
+| A host that runs embedded annex plugins | §11, embedded annex plugins | Tests showing an embedded plugin in a vouched annex package running with full access, the same plugin installed on its own or sideloaded refused at the read and getting none of it, a plugin whose repository id, commit or package digest differs from its vouched entry getting no standing, an annex refused whole, naming the kind and the holder, when its embedded plugin asks an answer kind another plugin holds, at turn on or at a new release's vouch, each annex carrying one refused whole, naming the kind, when two embedded plugins asking one kind would turn on together, and the standing ending with the annex |
 | A host that runs adapter plugins | §2a, adapter plugins | Tests refusing `kind: "adapter"` from a plugin that is not blessed and a request outside the routes of the port call in flight |
 | A host that loads cycle plugins | §2b, cycle plugins | Tests refusing `kind: "cycle"` from a plugin that is not blessed and `cycle:<role>` for a role that reviews, and the cycle and vetting tests §2b lists |
 | A host that allows sideloading | §3b, sideloading | Tests refusing a sideload for each package rule, each §7 and §8 check, `kind` `adapter` or `cycle` and sideloading off, and showing the not-verified mark on the approval, the list and a view, outside the view's frame |

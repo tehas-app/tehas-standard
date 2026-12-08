@@ -237,7 +237,7 @@ larger one, planned from the diff of the two version directories (see
 | `scripts/architecture.py` | the canonical script, byte for byte as this standard's tag ships it ([std4/architecture-script.md](architecture-script.md)) |
 | `docs/contract.md` | for a repository with an external API: what is public, internal and building, the exit statuses, "Changed in <major>" ([std4/contracts.md](contracts.md) C1) |
 | `api/` | the schemas, samples, `openapi.yaml`, `asyncapi.yaml` and surface list of its external API ([std4/contracts.md](contracts.md) C2, C3) |
-| `prototype/` | recommended for a repository with pages, or a plugin with a view: `index.html` and `oracle/` (coding standard R15) |
+| `prototype/` | recommended for a repository with pages, or a plugin with a view: `index.html` and `oracle/` (coding standard R15); in an annex with an embedded UI plugin it lives at `plugin/<name>/prototype/`, inside that plugin's own root, never at `plugin/prototype/` or the annex root |
 | `docs/plans/`, `docs/specs/` | plans and specs, dated (`YYYY-MM-DD-<slug>.md`), each with a status line (§2.3) |
 
 ### 2.1 The architecture description
@@ -321,7 +321,7 @@ network:
 | `architecture` | `scripts/architecture.py` with `--base` on a pull request |
 | `types` | the pinned checker for each language present (coding standard R12) |
 | `plugin` | for a plugin: builds `dist/` fresh, fails on a tracked `dist/`, runs the host's `dist/` checks and the tests in the engine, and packs the release package and checks its index ([std4/plugins.md](plugins.md) §3a) |
-| `oracle` | for a repository with pages, or a plugin with a view, that keeps the oracle (recommended): the scenarios of `prototype/oracle/` on the prototype and on the built pages (coding standard R15) |
+| `oracle` | for a repository with pages, or a plugin with a view, that keeps the oracle (recommended): the scenarios of `prototype/oracle/` (or `plugin/<name>/prototype/oracle/` for an embedded UI plugin) on the prototype and on the built pages or the built view (coding standard R15) |
 | the surface check | for a repository with an external API: the surface list is what the generator writes, nothing listed is gone, nothing retired is back |
 
 ## 4. The architecture test
