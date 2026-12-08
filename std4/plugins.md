@@ -346,7 +346,11 @@ runs those bytes and no others.
   plugin repositories is made public, under an open source licence, before
   its first package goes on the vetted list (owner, 2026-12-04), so its
   source is readable and its package attested. Until then it is not on the
-  list; it is tested by sideloading (§3b), marked not verified.
+  list; it is tested by sideloading (§3b), marked not verified. An
+  embedded annex plugin's source is its annex's repository, so for one
+  this rule binds the annex's repository: it is open source before the
+  first annex release whose package carries a plugin is vouched for
+  (§11).
 - **What it holds.** At its root: `tehas-plugin.json`, `dist/` whole,
   `skills/` when the manifest names skill files, and the index
   `tehas-package.sha256`. Nothing else: no `src/`, no tests' sources, no
@@ -544,7 +548,8 @@ does not fit, and an unknown `"plugin"` number.
   - `hook:before:<event>=<policy>` (a gate; a gate grant with no policy is
     refused);
   - `phase:<id>` (policy `pass` or `hold`);
-  - `answer:<kind>` (one plugin per kind; a person's answer always wins);
+  - `answer:<kind>` (one plugin per kind; a person's answer always wins;
+    an embedded annex plugin's clash over a kind, §11);
   - `device:<feature>` (the browser still asks the person, §14);
   - `cycle:<role>` (a release's default entry for our own cycle plugin
     and an embedded cycle plugin excepted, §2b).
@@ -867,6 +872,11 @@ first.
   (§2b) with no named blessing. It has no version of its own: it is the
   annex release's. Its manifest names that version in `requires.annex`
   (below), and a host refuses a version unequal to the annex release.
+  An answer kind has at most one holder on a host. A host refuses to
+  turn on an annex whose embedded plugin asks `answer:<kind>` for a kind
+  another plugin, embedded or not, already holds: it names the kind and
+  the holder, and runs nothing of that annex's plugins until the clash
+  is gone. It never picks a winner itself.
 - **Who vouches for an embedded annex plugin.** The trust rests on the
   vouching party, never on the annex's own claim. The vouching party (tehas:
   the industry) checks the annex package against the annex's release key
@@ -1081,9 +1091,11 @@ an annex unequal to its key is refused whole; a plugin whose repository
 id, commit or package digest differs from its vouched entry, any one of
 the three, gets no standing, a manifest changed beside unchanged `dist/`
 bytes included; an embedded plugin, an adapter plugin included, runs
-none of it with plugins off; and a manifest whose `requires.annex` names
+none of it with plugins off; a manifest whose `requires.annex` names
 the annex and its release, with no matching vouched entry, gives
-nothing.
+nothing; and an annex whose embedded plugin asks an answer kind another
+plugin already holds is refused, naming the kind and the holder, with
+nothing of its plugins run.
 
 *Patterns* ([patterns.md](patterns.md) §8): vet the artifact you run, defence in depth.
 
@@ -1145,7 +1157,9 @@ tehas-standard version it meets:
 - [ ] An embedded annex plugin: every item under the annex's top level
       `plugin/` folder, in the repository and in the package; no version
       of its own; a UI plugin keeps its prototype in `plugin/prototype/`
-      and its scenarios in `plugin/prototype/oracle/` (§9, §11).
+      and its scenarios in `plugin/prototype/oracle/` (§9, §11); its
+      annex's repository open source before the first annex release
+      whose package carries a plugin is vouched for (§3a).
 - [ ] An adapter plugin: on the vetted list or embedded in an annex,
       `kind: "adapter"`, asks `http` and nothing a view, schedule, hook,
       tool or gate needs; built as JavaScript or as one component whose
@@ -1177,7 +1191,7 @@ runs them reads those sections before §2's tests.
 | A host that serves views | §9, views | The kit export check of each compiled import, and a frame policy the host writes from hashes |
 | Every host | §10, events | A test of the event list showing no event under `plugin-` or `annex-` |
 | A host that runs our own or blessed plugins | §11, trust | The audit record and provenance of each entry, and the tests §11 lists for the vetted list, its expiry, blessing and the signing job |
-| A host that runs embedded annex plugins | §11, embedded annex plugins | Tests showing an embedded plugin in a vouched annex package running with full access, the same plugin installed on its own or sideloaded getting none of it, a plugin whose repository id, commit or package digest differs from its vouched entry getting no standing, and the standing ending with the annex |
+| A host that runs embedded annex plugins | §11, embedded annex plugins | Tests showing an embedded plugin in a vouched annex package running with full access, the same plugin installed on its own or sideloaded getting none of it, a plugin whose repository id, commit or package digest differs from its vouched entry getting no standing, an annex refused, naming the kind and the holder, when its embedded plugin asks an answer kind another plugin holds, and the standing ending with the annex |
 | A host that runs adapter plugins | §2a, adapter plugins | Tests refusing `kind: "adapter"` from a plugin that is not blessed and a request outside the routes of the port call in flight |
 | A host that loads cycle plugins | §2b, cycle plugins | Tests refusing `kind: "cycle"` from a plugin that is not blessed and `cycle:<role>` for a role that reviews, and the cycle and vetting tests §2b lists |
 | A host that allows sideloading | §3b, sideloading | Tests refusing a sideload for each package rule, each §7 and §8 check, `kind` `adapter` or `cycle` and sideloading off, and showing the not-verified mark on the approval, the list and a view, outside the view's frame |
@@ -1319,7 +1333,8 @@ every capability it hands out and checks it at run time.
   view writes: one query operation per request, never a mutation, under a
   depth and a cost cap the host sets, and a budget per load;
   writes from a view go only through persisted `actions` with the
-  person's confirm.
+  person's confirm. An embedded annex plugin has no vetted entry, so in
+  this version its views get no credential.
 - **Devices take two keys.** Every device and powerful feature is denied by
   `Permissions-Policy`, unless the manifest asks `device:<feature>` and an
   admin grants it (an embedded annex plugin holds it with its annex, §5);

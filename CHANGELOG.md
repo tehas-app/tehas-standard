@@ -43,7 +43,7 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 ## std4.4 (draft)
 
 - The plugin standard takes embedded annex plugins (plugins §1, §2a, §2b,
-  §4, §5, §6, §9, §11, §12, §13, §13a, §14; tehas-app/tehas-standard#109).
+  §3a, §4, §5, §6, §9, §11, §12, §13, §13a, §14; tehas-app/tehas-standard#109).
   An annex may carry plugins in its top level `plugin/` folder, the same
   folder in its repository and its package, installed, updated and
   removed only with the annex. Annexes can have everything: an embedded
@@ -74,6 +74,12 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   reviews (plugins §2a, §2b, §6). Guarantee 1 holds for every embedded
   plugin, and guarantee 5 except for an embedded cycle plugin and an
   adapter called by the core.
+- An answer kind has at most one holder on a host: an annex whose
+  embedded plugin asks a kind another plugin holds is refused, naming
+  the kind and the holder, until the clash is gone. The annex's
+  repository is open source before the first annex release whose
+  package carries a plugin is vouched for. An embedded UI plugin gets no
+  view credential in this version.
 - "Our own plugins" includes embedded annex plugins with no vetted list
   entry of their own.
 - A prototype belongs to the UI plugin, not to the annex. Our own UI
