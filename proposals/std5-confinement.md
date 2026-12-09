@@ -1,10 +1,13 @@
 # Proposal: confinement, the runtime port and the swap gateway
 
-Status: draft proposal of 2026-12-09. It is not standard text and
-changes nothing. It seeds the std5 line with the confinement rules
-ruled by the owner on 2026-12-09 (the four rulings asked one by one,
-recorded in tehas-docs `wiki/decisions/cycle-isolation.md`). While it
-is open, lanes cite it as pending, not as a rule.
+Status: draft proposal of 2026-12-09. The owner opened the std5 line
+as a draft the same day: the rule text now stands in
+[std5/architecture.md](../std5/architecture.md) as A9 to A11, and the
+line carries it with the CHANGELOG. This page keeps the why and the
+gates. The rules were ruled by the owner on 2026-12-09 (the four
+rulings asked one by one, recorded in tehas-docs
+`wiki/decisions/cycle-isolation.md`). The line is a draft: no part
+declares it and no stamp is made until the gates of §2 hold.
 
 ## 1. Why std5 and not std4.4
 
@@ -16,7 +19,7 @@ release plan fits the line instead (owner, 2026-12-09): the 2.x lines,
 v2.5 included, live on std4; the v3 cleanup release jumps to std5,
 and std5 opens with this line. [PLANNED]
 
-## 2. The gates before the line opens
+## 2. The gates before the line's first stamp
 
 - **Run, 2026-12-09**: the snapshot-pool spike ran on a development
   host (bare metal, KVM): Firecracker v1.18.0 restored a seven-stage
@@ -34,8 +37,9 @@ and std5 opens with this line. [PLANNED]
   per-run identity. [PLANNED]
 - The `cycle` class on both platforms in 2.4. [PLANNED]
 
-When the gates hold, std5 opens with these rules as its architecture
-standard's confinement rules, numbered as fits std5's own line.
+The line stands open on main as a draft with these rules as its
+architecture standard's A9 to A11; the gates below are what its first
+stamp waits for, with the standard boss's word.
 
 ## 3. The rules as ruled
 

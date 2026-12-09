@@ -63,6 +63,12 @@ of `.tehas/coding-standard`; that file is read only for `v1`.
 | [Repository conventions](v3/repository.md): the files, CI jobs, review and grading every repository keeps | in v2/coding.md | v3/repository.md |
 | [The architecture script](v3/architecture-script.md) | knows v1, v2 | knows v1 to v3 |
 
+The std5 line stands open as a draft (2026-12-09, the owner):
+`std5/` holds std4's text and the architecture standard's confinement
+rules A9 to A11. It is the line the cleanup wave moves to; no part
+declares it and its first stamp waits for the build gates in
+[proposals/std5-confinement.md](proposals/std5-confinement.md).
+
 [VERSIONS.md](VERSIONS.md) says how versions are numbered (a major is a
 line, a minor a step within one: minors add and refine, removals open a
 new major) and what each holds. [CHANGELOG.md](CHANGELOG.md) says what
