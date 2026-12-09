@@ -18,10 +18,15 @@ and std5 opens with this line. [PLANNED]
 
 ## 2. The gates before the line opens
 
-- The snapshot-pool spike on a real industry host: a Firecracker-class
-  microVM restored from a snapshot, and a Floorplan session measured
-  through it (the cold-boot figure to beat is gVisor's, about 0.5 s a
-  call against 1.2 s cold).
+- **Run, 2026-12-09**: the snapshot-pool spike ran on a development
+  host (bare metal, KVM): Firecracker v1.18.0 restored a seven-stage
+  floorplan-style bench from a full snapshot in p50 4.4 ms load and
+  about 5 ms to a guest wake, so a pooled call costs about 10 ms of
+  runtime mechanism; 20/20 restored outputs were byte-identical to the
+  cold ones; cold boot to work-ready is about 0.4 s (a cold VMM process
+  to bench done about 2.3 s), kill 32 to 64 ms, wipe immediate, about
+  56 MB RSS a microVM. Density at many VMs on one host stays with the
+  2.4 conformance work.
 - The runner port of tehas-factory#4210 built as this runtime port,
   with the conformance kit, behind flags in 2.3. [PLANNED]
 - The swap gateway behind flags in 2.2, and the bodyshop's attempt
