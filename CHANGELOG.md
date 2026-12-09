@@ -117,6 +117,21 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   and for an embedded UI plugin in its own root,
   `plugin/<name>/prototype/`, never at the annex root; the `prototype/`
   row and the `oracle` job follow it (coding R15, repository §2, §3).
+- The plugin standard defines skill files (plugins §3c, with §3, §4,
+  §11, §12, §13 and the Agent Skills specification as a normative
+  reference). A skill is one folder `skills/<name>/` in the Agent
+  Skills format, named in the manifest: `SKILL.md` with `name` equal to
+  the folder and a `description`, and only `references/`, `assets/` and
+  `scripts/` beside it, self-contained, with no binary. Scripts exist
+  only in a blessed plugin, since grants cannot fence code an agent
+  runs; they are Python 3.11 or later on its standard library, or Shell
+  for scripts with no logic a test needs (coding R12), type-checked,
+  tested in `src/skills/<name>/` and installing nothing. Heavier work,
+  in Rust say, is a WebAssembly module behind one of the plugin's tools.
+  A skill for a part SHOULD ship in a plugin of that part. Everything an
+  annex adds to an agent, its skills included, sits in an embedded
+  plugin, never at the annex's top level; the vouched digest already
+  covers it. How a skill is written stays the builder's.
 - Counts that move in this version: none; the architecture script does
   not change.
 
