@@ -29,6 +29,7 @@ requirement.
 - ECMAScript 2023, for drivers and views.
 - [JSON Schema 2020-12](https://json-schema.org/draft/2020-12), for the manifest and every object a run exchanges.
 - [SLSA v1.1](https://slsa.dev/spec/v1.1/), Build track, for the provenance of what a host trusts (§11).
+- The [Agent Skills specification](https://agentskills.io/specification), for a skill's folder and its `SKILL.md` (§3c).
 - [std4/coding.md](coding.md) and [std4/contracts.md](contracts.md) of this tag.
 
 ## 1. Terms
@@ -299,7 +300,7 @@ dist/vendor/<lib>/  verified third-party libraries
 dist/wasm/          WebAssembly modules the driver runs
 dist/test/          built tests
 dist/agent/         a cycle plugin's package, as the agent loads it (§2b)
-skills/             skill files
+skills/<name>/      one skill each, in the Agent Skills format (§3c)
 ```
 
 - **Builds are the builder's tools, run by the release workflow.** The
@@ -428,6 +429,7 @@ checks it and runs it, always marked as not verified.
   index, the layout, the size caps. Then every check of §7 and §8 on its
   `dist/`, and the manifest's schema (§4). A package that fails any of
   them is refused, and nothing of it is kept but the refusal.
+  A skill follows §3c.
 - **Who checks it.** The host that will run it: the factory, or the
   industry for the factories it serves, which checks the package once and
   hands the factories the same bytes. Each factory still checks the
@@ -477,6 +479,111 @@ and a view, drawn outside the view's frame.
 
 *Patterns* ([patterns.md](patterns.md) §3, §8): fail closed; vet the artifact you run.
 
+## 3c. Skill files
+
+A skill is instructions an agent loads when a task calls for it, with
+the files those instructions use. A plugin MAY carry skills, an
+embedded annex plugin included. Each one is a folder in the Agent
+Skills format, under `skills/` at the plugin's root.
+
+```
+skills/<name>/              one skill; <name> is its name
+skills/<name>/SKILL.md      the skill: frontmatter, then instructions in Markdown
+skills/<name>/references/   further Markdown the skill reads when it needs it
+skills/<name>/assets/       templates, data and images the skill uses
+skills/<name>/scripts/      the skill's scripts (below; blessed plugins only)
+src/skills/<name>/          tests of the skill's scripts; never shipped
+```
+
+- **One folder, one skill.** Each skill is the folder `skills/<name>/`,
+  and its root holds `SKILL.md`. A folder holds no skill inside it. The
+  manifest names each skill by its folder (§4); a host refuses a package
+  with a skill folder the manifest does not name, or a named one it
+  lacks.
+- **The format is Agent Skills.** `SKILL.md` begins with YAML
+  frontmatter that meets the Agent Skills specification: `name` and
+  `description` present, `name` equal to the folder's name. A host
+  refuses a skill whose frontmatter fails the specification. Skill names
+  are unique in a package.
+- **Only these items.** A skill's folder holds `SKILL.md` and the
+  folders `references/`, `assets/` and `scripts/`, each only when used,
+  and nothing else. Every file is UTF-8 text except images in `assets/`.
+  No file anywhere in a skill is a native executable, a WebAssembly
+  module or an archive.
+- **Self-contained.** A skill reaches only its own files, by paths
+  relative to its folder. A relative link or path in `SKILL.md` or
+  `references/` that leaves the folder is refused. A skill names a host
+  function or an outside system only through one of its plugin's tools
+  (`tool:<id>`).
+- **Scripts only in a blessed plugin.** An agent runs a skill's scripts
+  in its own process and sandbox, where grants cannot fence them, as
+  §2b says of a cycle plugin. So `scripts/` exists only in a blessed
+  plugin (§11), and a host refuses any other plugin with a skill that
+  holds one. An ordinary plugin's skill that needs code calls one of
+  its plugin's tools, which run in the operator under its grants.
+- **Scripts are Python or Shell.** As coding standard R12 sets out:
+  Python for a script with logic, `.py`, on Python 3.11 or later, using
+  only its standard library; Shell for a script that holds no logic a
+  test needs, `.sh`, its shell named in its first line. No other
+  language. Each script is type-checked in the plugin's `types` job,
+  Python with `mypy --strict` and Shell with `shellcheck`, and its tests
+  sit in `src/skills/<name>/`, out of the package.
+- **Heavy work is the plugin's own code.** Work too heavy for a script,
+  in Rust say, is a WebAssembly module of the plugin (§8), its source in
+  `src/`, behind one of its tools, which the skill calls. Never a binary
+  in the skill.
+- **A script installs nothing.** It downloads nothing and installs
+  nothing when it runs: what the agent runs is what was vetted, as for
+  `dist/agent/` (§7). It runs in the sandbox of the agent that loaded
+  the skill, with that agent's user, limits, network rules and
+  credential, and gets nothing that agent does not already have. Its
+  failure is that agent's run's.
+- **Skills ship in plugins.** A skill for working with a part of the
+  tehas system SHOULD ship in a plugin of that part, not in a
+  repository of its own, so it is vetted, pinned and removed with the
+  code it describes.
+- **An annex's agent items are in its embedded plugin.** Everything an
+  annex adds to an agent, its skills and any package an agent loads
+  (§2b), sits in an embedded plugin (§11), never at the annex's top
+  level. An annex carries skills only that way, each skill at
+  `plugin/<name>/skills/<skill>/` in its repository and its annex
+  package, and has no `skills/` of its own at its top level: the
+  vouching party refuses an annex package that holds one. The
+  plugin's `package_sha256` in the vouched set covers its skills (§11),
+  and they are installed, updated and removed with the annex. An
+  embedded plugin is blessed, so its skills MAY hold `scripts/`. An
+  annex whose plant agents work with SHOULD carry an embedded plugin
+  with the skills for that work.
+- **Where a skill goes.** An ordinary plugin's skills go only to the
+  agents its tools are offered to, never into a cycle (guarantee 5). A
+  cycle plugin's skills go to the agent it is loaded into, for the
+  roles it asks (§2b). Which agents those are, and how a host tells
+  apart two plugins' skills of one name, are the host's (§12).
+
+*Informative:* this section fixes what a host can check, the layout,
+the format, the scripts' languages and where they run. How a skill is
+written, its wording, its length, when it should trigger and how it
+splits into references, is the builder's, like the rest of a
+repository's style. The Agent Skills format is the one agents already
+load, so a skill written for a plugin is a skill anywhere.
+An annex and its plugin always go together: the annex `foobar` does
+not ship a plugin `foobar` beside it, it embeds it at `plugin/foobar/`,
+and the skills for working with `foobar` sit at
+`plugin/foobar/skills/`.
+
+*Checked:* by the host's check of the package at vetting and before
+every deploy (tehas: `tehas plugin check`), on a sideloaded package too
+(§3b). The host's tests show a package refused for a skill the manifest
+does not name, a named skill missing, frontmatter that fails the
+specification, a `name` that differs from its folder, an item outside
+the four, a binary file, a path that leaves the folder, `scripts/` in a
+plugin that is not blessed, a script in another language, and a Python
+script that imports a module outside the standard library. The
+plugin's `types` job checks each script as R12 says.
+
+*Patterns* ([patterns.md](patterns.md) §3, §8): parse, don't validate;
+fail closed; capabilities and least authority; vet the artifact you run.
+
 ## 4. The manifest
 
 - One JSON file, `tehas-plugin.json`, under a closed schema the host
@@ -494,7 +601,8 @@ and a view, drawn outside the view's frame.
   instead the `agent` it is loaded into and its entry under `dist/agent/`,
   the values the host's, §12); the `timeout` of a run; what it `asks`;
   its views; the named `actions` a view may press, each with a JSON
-  Schema for its arguments; its skill files, under `skills/`; each
+  Schema for its arguments; its skills, each by its folder under
+  `skills/` (§3c); each
   WebAssembly module by name, the driver's apart from the view's, with an
   optional source path and build recipe; each vendor library with its
   version, upstream and per-file hashes; for a plugin that asks `http` or
@@ -888,8 +996,8 @@ first.
   carry one or more embedded plugins in its top level `plugin/` folder,
   each in its own root `plugin/<name>/`, `<name>` the plugin's manifest
   name; nothing else sits directly under `plugin/`. In the annex's
-  repository a root holds the plugin's own layout (§3), its `dist/`
-  never tracked; in the annex package a root holds what a release
+  repository a root holds the plugin's own layout (§3), its skills
+  included (§3c), its `dist/` never tracked; in the annex package a root holds what a release
   package holds at its root (§3a), its own package index included, built
   by the annex's release workflow
   and signed with the annex package under the annex's release key. A
@@ -1174,6 +1282,9 @@ tehas-standard version it meets:
   the host relays them over the annex's bridge, and how it presents the
   signed in person to the annex (§9; tehas:
   tehas-app/tehas-factory#4485).
+- for skills (§3c): which agents it offers a plugin's skills to, how it
+  presents them, how it tells apart two plugins' skills of one name, and
+  the sandbox in which a blessed plugin's skill scripts run.
 
 ## 13. A conformant plugin
 
@@ -1199,6 +1310,12 @@ tehas-standard version it meets:
 - [ ] Its WebAssembly modules keep their name sections (a vendored one: its
       upstream hash).
 - [ ] Its tests run in the engine with fake host functions.
+- [ ] Each skill is one folder `skills/<name>/` in the Agent Skills
+      format, named in the manifest, holding only `SKILL.md`,
+      `references/`, `assets/` and, in a blessed plugin only,
+      `scripts/`: Python or Shell, type-checked, tested in
+      `src/skills/<name>/`, installing nothing (§3c). An annex's
+      skills: in an embedded plugin, at `plugin/<name>/skills/`.
 - [ ] It reaches models only through `model.chat`.
 - [ ] Our own: the pointer `.tehas/tehas.toml` (an embedded annex plugin:
       its annex's), at `"v3"` or later,
