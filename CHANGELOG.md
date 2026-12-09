@@ -40,6 +40,31 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
+## std5 (draft)
+
+- The std5 line opens as a draft on main (owner, 2026-12-09), seeded
+  from std4 and carrying the confinement rules the owner ruled the same
+  day. It is the line the cleanup wave moves to: the 2.x lines, v2.5
+  included, stay on std4 (tehas-docs `wiki/decisions/cycle-isolation.md`,
+  the four rulings and the std5 timing).
+- The architecture standard takes three rules, A9 to A11
+  (std5/architecture.md): one runtime port with six step words for
+  every confined one-shot; four classes as policy on the port,
+  `plugin-app`, `cycle`, `worker-task`, `machine`; the swap gateway as
+  the only egress for the confined classes, with per-run identity. The
+  text was ruled point by point and first stood as a proposal
+  ([proposals/std5-confinement.md](proposals/std5-confinement.md),
+  tehas-app/tehas-standard#113). "These eight rules" becomes "these
+  eleven rules".
+- The coding standard begins as std4's text unchanged, R1 to R16. The
+  cleanup wave moves it.
+- Counts that move in this version: none; the architecture script does
+  not change.
+- The line is a draft: no stamp until the build gates of the proposal
+  hold (the runner port built as the runtime port in 2.3, the gateway
+  behind flags in 2.2, the `cycle` class in 2.4; the snapshot-pool gate
+  ran 2026-12-09, tehas-app/tehas-standard#114).
+
 ## std4.4 (draft)
 
 - The plugin standard takes embedded annex plugins (plugins §1, §2, §2a,
