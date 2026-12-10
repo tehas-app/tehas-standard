@@ -64,6 +64,9 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   hold (the runner port built as the runtime port in 2.3, the gateway
   behind flags in 2.2, the `cycle` class in 2.4; the snapshot-pool gate
   ran 2026-12-09, tehas-app/tehas-standard#114).
+- The oracle setting of std4.4 (draft) holds here in the same words:
+  `prototype/oracle/enforcement`, `enforced` or `disabled`, absent
+  meaning `disabled` (coding R15, plugins §9, repository §2, §3, §5).
 
 ## std4.4 (draft)
 

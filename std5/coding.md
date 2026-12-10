@@ -378,6 +378,21 @@ binding:
   prototype and on the built pages (a fixture of the program, with sample
   data, on a free port). A scenario designed in the prototype only is
   marked so, with the reason.
+- **Enforced or disabled.** A repository that keeps the oracle declares
+  one setting for each prototype it keeps: the file
+  `prototype/oracle/enforcement` (for an embedded UI plugin,
+  `plugin/<name>/prototype/oracle/enforcement`), one line holding one
+  word, `enforced` or `disabled`; an absent file means `disabled`. With
+  `enforced`, the oracle job fails on a difference, or on a scenario not
+  run on both without its reason. With `disabled`, the oracle and the
+  sync check may still run in CI and report their numbers (differing
+  scenarios, scenarios not run on both, designed only count), and they
+  never fail a gate. The repository's own unit tests are not part of the
+  setting: they gate in both values. The setting lives in the repository
+  only, beside the oracle: never in a release package or a manifest,
+  as the prototype is never in a package ([std5/plugins.md](plugins.md) §3a). A repository MAY turn `enforced` on in a later
+  release, and says so in that release's notes. The kit does not read
+  the file; the repository's CI step that runs the oracle reads it.
 - **The prototype belongs to the view, not to the program.** A plugin
   with a view keeps its prototype at the plugin root, `prototype/`. An
   annex that carries an embedded UI plugin keeps it in that plugin's own
@@ -389,7 +404,9 @@ binding:
   annex's own fixture.
 - **Where they disagree, the build is wrong,** unless a decision changes
   the prototype first; then both change in the same pull request. When a
-  pull request merges, the prototype and the build agree.
+  pull request merges, the prototype and the build agree. A `disabled`
+  repository records the disagreement in the oracle's report instead of
+  failing on it.
 - **A change to the prototype adds or updates the scenario that shows
   it.**
 
@@ -400,8 +417,10 @@ decides, round after round, without the deep checks between rounds.
 scenarios in the oracle, before the pull request opens.
 
 *Checked:* where a repository keeps the oracle, an `oracle` CI job that runs the scenarios on the prototype and
-on the built pages, and fails on a difference or a scenario that is not
-run on both without its reason; in review ([std5/repository.md](repository.md)
+on the built pages; the job reads the enforcement setting above, and
+fails on a difference or a scenario that is not run on both without its
+reason only when it is `enforced`; with `disabled` the job runs and
+reports its numbers and never fails a gate; in review ([std5/repository.md](repository.md)
 §5). A pull request that changes a page's files and nothing under
 `prototype/` answers the R15 review question.
 
