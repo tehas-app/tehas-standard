@@ -878,8 +878,20 @@ from the binary at every deploy; the rebuild from source runs at vetting.
 ## 9. Views
 
 - **The origin is the boundary.** A view is served by the host on an origin
-  of its own, behind the sign-in, under a policy the host writes from
-  hashes. Plugin code never runs in the host's own pages.
+  of its own, under a policy the host writes from hashes, and framed
+  opaque on every placement (§14: `allow-scripts`, never
+  `allow-same-origin`). Plugin code never runs in the host's own pages.
+- **A view's files are public bytes.** They carry no secret and no
+  personal data. An opaque frame's module scripts and the kit's modules
+  are CORS fetches from origin `null` with no cookie, so a host MUST
+  serve a view's files under its versioned paths with
+  `Access-Control-Allow-Origin: *` and with no session needed, and MUST
+  NOT send `Access-Control-Allow-Credentials` with them. It sends
+  neither header on any API, relay or data route. A host MAY keep the
+  sign-in on the view's page itself. *Checked:* the host's tests show a
+  versioned file served with no session and the header, and a route
+  outside those paths still refused without a session and without the
+  header.
 - **The host's wrapper.** In the host's page, a host-owned custom element
   (`<tehas-plugin-view>`) frames the view and owns its size, its loading,
   failed and off states, the theme tokens (through a narrow `postMessage`

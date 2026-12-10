@@ -42,6 +42,16 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 
 ## std5 (draft)
 
+- A view is framed opaque on every placement, and its files are public
+  bytes served with CORS (plugins §9; tehas-app/tehas-standard#119). §9
+  said a view is served "behind the sign-in", while §14's frame is opaque:
+  an opaque frame's modules are CORS fetches with no cookie, so a view
+  behind a sign-in could not load them. A host serves a view's files under
+  its versioned paths with `Access-Control-Allow-Origin: *`, no session
+  and never `Access-Control-Allow-Credentials`, and on no API, relay or
+  data route. A host may keep the sign-in on the page. A tightening, for
+  the factory's 2.1.0-beta.1 (tehas-app/tehas-factory#4619) and the
+  industry's annex view site.
 - The std5 line opens as a draft on main (owner, 2026-12-09), seeded
   from std4 and carrying the confinement rules the owner ruled the same
   day. It is the line the cleanup wave moves to: the 2.x lines, v2.5
@@ -70,6 +80,16 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 
 ## std4.4 (draft)
 
+- A view is framed opaque on every placement, and its files are public
+  bytes served with CORS (plugins §9; tehas-app/tehas-standard#119). §9
+  said a view is served "behind the sign-in", while §14's frame is opaque:
+  an opaque frame's modules are CORS fetches with no cookie, so a view
+  behind a sign-in could not load them. A host serves a view's files under
+  its versioned paths with `Access-Control-Allow-Origin: *`, no session
+  and never `Access-Control-Allow-Credentials`, and on no API, relay or
+  data route. A host may keep the sign-in on the page. A tightening, for
+  the factory's 2.1.0-beta.1 (tehas-app/tehas-factory#4619) and the
+  industry's annex view site.
 - The plugin standard takes embedded annex plugins (plugins §1, §2, §2a,
   §2b, §3a, §4, §5, §6, §9, §11, §12, §13, §13a, §14;
   tehas-app/tehas-standard#109).
