@@ -924,9 +924,14 @@ from the binary at every deploy; the rebuild from source runs at vetting.
   prototype and its scenarios are the specification for the plugin's
   feature work: a feature is designed there first.
 - **Prototype and build stay in step.** A sync check runs the same oracle
-  scenarios against the built plugin and against the prototype, and a
+  scenarios against the built plugin and against the prototype. A
   difference on either side fails a gate of the plugin's repository
-  (for an embedded one, the annex's), so neither drifts from the other.
+  (for an embedded one, the annex's) only when the repository says
+  `enforced` in `prototype/oracle/enforcement` (for an embedded UI
+  plugin, `plugin/<name>/prototype/oracle/enforcement`), its one line
+  per prototype (coding standard R15); with `disabled`, the default,
+  the sync check still runs and reports its numbers and never fails a
+  gate, so neither side drifts without being seen.
   The tools that run it are the repository's own.
 
 *Checked:* the host checks each compiled import against the kit's export
@@ -938,7 +943,8 @@ another annex refused, and the frame's `connect-src 'none'` unchanged.
 For our own UI plugins, the
 repository's sync check (R15's `oracle` job) runs on every pull request
 and fails on a scenario that differs between the prototype and the built
-plugin.
+plugin only when the plugin is `enforced`; with `disabled` it runs and
+reports.
 
 *Patterns* ([patterns.md](patterns.md) §9): islands architecture, origin isolation.
 
