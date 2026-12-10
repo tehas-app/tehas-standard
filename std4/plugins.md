@@ -93,9 +93,10 @@ where §11 says otherwise.
 6. **Nothing without a grant.** Each grant opens one group of host
    functions; a call no grant covers is refused before any work is done.
 7. **Signed in, always.** Every address of a plugin is behind the host's
-   sign-in, except a view's files, which are public bytes (§9). A view loads nothing from another site itself: it reaches
-   one only through the host, under `net:`, over its port (§14). (How a host
-   signs a person in is its own.)
+   sign-in, except a view's files, which are public bytes (§9). A view
+   loads nothing from another site itself: it reaches one only through the
+   host, under `net:`, over its port (§14). (How a host signs a person in
+   is its own.)
 8. **Writes only through the host.** A plugin never writes to the product,
    the code host or the host's store; the host writes what a run returns.
    A plugin writes only its own `/out`, and `/state` with `keep` (§6). An
@@ -892,10 +893,10 @@ from the binary at every deploy; the rebuild from source runs at vetting.
   on every file that site serves. A host MUST NOT send either header on
   any other route, API, relay and data routes included. A host MAY keep
   its own page, the one that frames the view, behind the sign-in.
-  *Checked:* the plugin's review reads a view's files as public (§11); the
+  *Checked:* the plugin's review reads a view's files as public; the
   host's tests show a view file served with no session and the header,
-  and every other route still refused without a session and without the
-  header.
+  and every other address of the plugin still refused without a session
+  and without the header.
 - **The host's wrapper.** In the host's page, a host-owned custom element
   (`<tehas-plugin-view>`) frames the view and owns its size, its loading,
   failed and off states, the theme tokens (through a narrow `postMessage`
@@ -1379,7 +1380,7 @@ runs them reads those sections before §2's tests.
 | Every host | §5, capabilities and grants | Tests refusing an unknown name, showing that turning a plugin on gives no grant an admin gives by hand, an embedded annex plugin excepted (§11), and that a commit asking for more keeps the last that fits running |
 | Every host | §6, the host API and the request gate | The host side generated from the WIT in `api/`, a surface list that only grows, and request gate tests refusing a request outside a plugin's destinations |
 | Every host | §7 and §8, `dist/` and WebAssembly modules | The host's check of `dist/` at vetting and before every deploy, and a module's binary read at every deploy |
-| A host that serves views | §9, views | The kit export check of each compiled import, and a frame policy the host writes from hashes |
+| A host that serves views | §9, views | The kit export check of each compiled import, a frame policy the host writes from hashes, and its tests of a view file served with no session and with `Access-Control-Allow-Origin: *`, and of every other address of the plugin without them |
 | Every host | §10, events | A test of the event list showing no event under `plugin-` or `annex-` |
 | A host that runs our own or blessed plugins | §11, trust | The audit record and provenance of each entry, and the tests §11 lists for the vetted list, its expiry, blessing and the signing job |
 | A host that runs embedded annex plugins | §11, embedded annex plugins | Tests showing an embedded plugin in a vouched annex package running with full access, the same plugin installed on its own or sideloaded refused at the read and getting none of it, a plugin whose repository id, commit or package digest differs from its vouched entry getting no standing, an annex refused whole, naming the kind and the holder, when its embedded plugin asks an answer kind another plugin holds, at turn on or at a new release's vouch, each annex carrying one refused whole, naming the kind, when two embedded plugins asking one kind would turn on together, and the standing ending with the annex |

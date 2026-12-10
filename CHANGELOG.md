@@ -73,12 +73,12 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   sign-in", and principle 7 that every address of a plugin is, while §14's
   frame is opaque: an opaque frame's modules are CORS fetches with no
   cookie, so a view behind a sign-in could not load them. A view's files
-  MUST NOT carry a secret or personal data. A host serves them with
-  `Access-Control-Allow-Origin: *` and no session, never with
+  MUST NOT carry a secret or personal data. A host MUST serve them with
+  `Access-Control-Allow-Origin: *` and no session, and MUST NOT send
   `Access-Control-Allow-Credentials`, under the paths that name a view's
   version, or on a site that serves view files alone; it MUST NOT send
   either header on any other route, API, relay and data routes included.
-  A host may keep its own framing page behind the sign-in. A tightening,
+  A host MAY keep its own framing page behind the sign-in. A tightening,
   for the factory's 2.1.0-beta.1 (tehas-app/tehas-factory#4619) and the
   industry's annex view site.
 
@@ -194,12 +194,12 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   sign-in", and principle 7 that every address of a plugin is, while §14's
   frame is opaque: an opaque frame's modules are CORS fetches with no
   cookie, so a view behind a sign-in could not load them. A view's files
-  MUST NOT carry a secret or personal data. A host serves them with
-  `Access-Control-Allow-Origin: *` and no session, never with
+  MUST NOT carry a secret or personal data. A host MUST serve them with
+  `Access-Control-Allow-Origin: *` and no session, and MUST NOT send
   `Access-Control-Allow-Credentials`, under the paths that name a view's
   version, or on a site that serves view files alone; it MUST NOT send
   either header on any other route, API, relay and data routes included.
-  A host may keep its own framing page behind the sign-in. A tightening,
+  A host MAY keep its own framing page behind the sign-in. A tightening,
   for the factory's 2.1.0-beta.1 (tehas-app/tehas-factory#4619) and the
   industry's annex view site.
 
