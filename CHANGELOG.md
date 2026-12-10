@@ -81,6 +81,27 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   A host MAY keep its own framing page behind the sign-in. A tightening,
   for the factory's 2.1.0-beta.1 (tehas-app/tehas-factory#4619) and the
   industry's annex view site.
+- The view contract says what the hosts build (plugins §9, §12, §13a;
+  tehas-app/tehas-standard#120). On each `ready` a host MUST send the
+  context before any output, exactly the part, the view's id, the theme,
+  the locale, the channel's version and the framed version, and MUST NOT
+  send the person's identity, a session or a token; a view MUST NOT take
+  its scope from its own address. A view that opens as a page MUST be
+  shown on a route of the host's own in one frame the size of the page,
+  and MUST NOT be drawn inline in a bar or framed in a dock; a dock or a
+  bar places a view as its manifest says, by the fields the host's
+  schema gives. A relayed path is relative to the annex's API root, and
+  a call or a stream ends with one of seven words. The host calls the
+  annex's door with the annex key and its own session header for the
+  person; a view MUST NOT hold a credential for a relayed call, and an
+  annex MUST trust the door, never the view. A host that relays MUST
+  carry the framed version; a back end MUST answer a version it does not
+  serve with `reload` before it reads or writes, and the host MUST offer
+  the reload outside the frame. A view MAY say so in words; the press is
+  the host's. An addition, for the factory's view element
+  (tehas-app/tehas-factory#4621), the industry's relay and page view
+  (tehas-app/tehas-industry#2586, tehas-app/tehas-industry#2587) and the
+  obeya annex's door (tehas-app/tehas-annex-obeya#644).
 
 ## std4.4 (draft)
 
@@ -202,6 +223,27 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   A host MAY keep its own framing page behind the sign-in. A tightening,
   for the factory's 2.1.0-beta.1 (tehas-app/tehas-factory#4619) and the
   industry's annex view site.
+- The view contract says what the hosts build (plugins §9, §12, §13a;
+  tehas-app/tehas-standard#120). On each `ready` a host MUST send the
+  context before any output, exactly the part, the view's id, the theme,
+  the locale, the channel's version and the framed version, and MUST NOT
+  send the person's identity, a session or a token; a view MUST NOT take
+  its scope from its own address. A view that opens as a page MUST be
+  shown on a route of the host's own in one frame the size of the page,
+  and MUST NOT be drawn inline in a bar or framed in a dock; a dock or a
+  bar places a view as its manifest says, by the fields the host's
+  schema gives. A relayed path is relative to the annex's API root, and
+  a call or a stream ends with one of seven words. The host calls the
+  annex's door with the annex key and its own session header for the
+  person; a view MUST NOT hold a credential for a relayed call, and an
+  annex MUST trust the door, never the view. A host that relays MUST
+  carry the framed version; a back end MUST answer a version it does not
+  serve with `reload` before it reads or writes, and the host MUST offer
+  the reload outside the frame. A view MAY say so in words; the press is
+  the host's. An addition, for the factory's view element
+  (tehas-app/tehas-factory#4621), the industry's relay and page view
+  (tehas-app/tehas-industry#2586, tehas-app/tehas-industry#2587) and the
+  obeya annex's door (tehas-app/tehas-annex-obeya#644).
 
 ## std4.3
 

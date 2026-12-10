@@ -901,6 +901,41 @@ from the binary at every deploy; the rebuild from source runs at vetting.
   (`<tehas-plugin-view>`) frames the view and owns its size, its loading,
   failed and off states, the theme tokens (through a narrow `postMessage`
   contract) and its removal.
+- **The context, on each ready.** A host MUST answer each `ready` of a
+  view with the view's context, sent before any output, and the context
+  MUST hold exactly these fields: the part the view is shown for (tehas:
+  a factory's name, or null where the industry shows the view for no one
+  factory), the view's id in its manifest, the theme and the locale of
+  the host's page, the version of the view channel the host speaks, and
+  the framed version (the version in the path the frame was loaded from,
+  or null when that path names none). The view's id, the theme and the
+  locale are null where the host's page gives none. A host MUST NOT put
+  the person's identity, a session or a token in the context, and MUST
+  NOT add a field to it: a field joins the context only in a version of
+  this standard. A part the host cannot write in the context's grammar
+  fails closed: the host loads no view, and never sends null in its
+  place, since null names no one part. A view MUST NOT take its scope
+  from its own address: it reads the part and the view from the
+  context, and the host scopes every call it relays (below).
+  *Checked:* the host's tests show the context sent on each ready before
+  the output, with exactly these fields and nothing of the person, and a
+  part out of its grammar loading no view; the plugin's review shows a
+  view reads its scope from the context, never from its address.
+- **Placement.** A view's manifest says how it opens (§4; tehas: `open`,
+  one of `dock`, `page` and `full`). A view that opens as a page MUST be
+  shown on a route of the host's own, one address for each part and view
+  (tehas: `/v/<part>/<view>` on the industry's landing site), holding one
+  frame the size of the page. A host MUST NOT draw a page view inline in
+  a bar, and MUST NOT frame it in a dock: a bar or a dock only links to
+  its page. Where two plugins of one part give one view id, neither has
+  a page, so an address never picks one of two. A view that opens in a
+  dock or a bar is placed as its manifest says, by the fields the host's
+  schema gives for it (tehas: `area`, `group` and `order`); which of them
+  a host reads, and how, is its own spec's (§12).
+  *Checked:* the host's tests show a page view at its own route in one
+  frame the size of the page, no bar or dock holding a frame of it, a
+  view id two plugins of a part give having no page, and the dock or bar
+  reading the fields its spec names.
 - **Inside its origin,** a view is static HTML, or its entry defines
   exactly one custom element, drawn with Solid 2 from the host's kit, in
   the light DOM. The element may be written as HTML and JS on the kit or
@@ -926,9 +961,62 @@ from the binary at every deploy; the rebuild from source runs at vetting.
   relayed by the host over the annex's bridge with the annex key and the
   signed in person. The frame keeps `connect-src 'none'`. A plugin never
   names an absolute address and never reaches another annex. The view
-  never holds the annex key or the person's credential (§14). The
-  messages' schemas and limits, and how the person is carried, are the
-  host's wire contract (§12; tehas: tehas-app/tehas-factory#4485).
+  never holds the annex key or the person's credential (§14). A
+  `request` or a `subscribe` carries a path relative to the annex's own
+  API root (tehas: `/api/` on the annex's site), and a relayed call
+  never reaches another path of the annex. The host's schemas for the
+  two messages hold the path rule, and the host refuses a path outside
+  it; the host's relay also decodes a path once and refuses one that
+  then holds a dot or dot dot segment or a backslash. A call with no
+  response to give, and a stream that stops, end with `end` `{id, why}`,
+  `why` one of `refused`, `lost`, `closed`, `down`, `reload`, `no-relay`
+  and `failed`; a view reads a word it does not know as an end. The
+  messages' schemas and limits, and the names of the headers that carry
+  the person and the version, are the host's wire contract (§12; tehas:
+  tehas-app/tehas-factory#4485).
+  *Checked:* the host's tests show a path off the schema's rule refused,
+  and one that decodes to a dot or dot dot segment refused by the relay.
+- **The person on a relayed call.** The host's own code makes every
+  relayed call, never the view. It calls the annex's door with the annex
+  key and the host's own session header for the signed in person (tehas:
+  the industry's frame session of the person, made for the relay), and
+  sends nothing else of the browser's request: no cookie, no origin. A
+  view MUST NOT hold a credential for a relayed call, and a host MUST NOT
+  give it one: no annex key, no session and no token of the person. An annex MUST trust
+  the door, the key and the session together, and never the view: it
+  reads who is calling from the host's session header alone, and no
+  field a view sends names the person. Where the host's page sends a
+  relayed call on to a route of the host, that route MUST take it only
+  as the page's own call: with a header of the page's own that a page of
+  another site cannot send without a preflight the host never grants
+  (tehas: the industry's `x-industry-relay: call`), and refused when
+  `Sec-Fetch-Site`, when present, is not `same-origin`, or `Origin`, when
+  present, is not the host's own.
+  *Checked:* the host's tests show a relayed call reaching the annex's
+  door with the key and a session of the person and nothing of the
+  browser's request, and a call without the page's header, or from
+  another site, refused; the annex's tests show a call through the door
+  taken as the session's person, and nothing a view sends read as the
+  person.
+- **The framed version, and `reload`.** A view whose files are served
+  under a path that names their version (above) is framed at that
+  version. A host that relays MUST carry the framed version with each
+  relayed call and stream, and none when the frame's path names no
+  version. A back end MUST answer a call whose framed version it does
+  not serve with one named refusal, `reload`, before it reads or writes
+  anything for the call; it does not refuse a call that carries no
+  framed version for its version. On `reload`, the host MUST end the
+  view's call or stream with `reload` and MUST offer the reload itself,
+  in its own page, outside the frame: a note and a press that loads the
+  frame again at the version served, which takes a person's click only,
+  as a confirm does (§14). A view MAY say in its own words that a newer
+  version is ready; it MUST NOT draw a press of its own for the reload,
+  and the press is the host's.
+  *Checked:* the host's tests show the framed version carried on a
+  call and a stream, and a `reload` ending the view's call and drawing
+  the host's note and press outside the frame; the annex's tests show a
+  call at a version it does not serve answered `reload` before any read
+  or write; the plugin's review shows no reload press in the view.
 - **The prototype is the UI plugin's.** A prototype belongs to a UI
   plugin, never to the annex or the program around it: an annex without a
   UI plugin has no prototype. Our own UI plugins, embedded annex plugins
@@ -957,6 +1045,8 @@ policy is written by the host, from hashes. A host that relays an
 embedded UI plugin's calls shows in its tests a call and a stream relayed
 to the plugin's own annex only, a path that names an absolute address or
 another annex refused, and the frame's `connect-src 'none'` unchanged.
+The context, the placement, the person on a relayed call and the framed
+version are checked as their items above say.
 For our own UI plugins, the
 repository's sync check (R15's `oracle` job) runs on every pull request
 and fails on a scenario that differs between the prototype and the built
@@ -1300,10 +1390,15 @@ tehas-standard version it meets:
   release key and learns of a key change, the delivery path on which the
   host takes the vouched set, and how the host learns that an annex was
   turned off, removed or released again;
+- for views: the context's field names and their grammar, the route
+  of a page view, and which of the manifest's placement fields its dock
+  and its bar read, and how (§9);
 - for embedded UI plugins: the view port's `request`, `response`,
   `subscribe`, `event` and `end` messages, their schemas and limits, how
-  the host relays them over the annex's bridge, and how it presents the
-  signed in person to the annex (§9; tehas:
+  the host relays them over the annex's bridge, the names of the session
+  header that presents the signed in person to the annex, of the header
+  that carries the framed version and of the one that carries `reload`,
+  and the page's own header on a relayed call (§9; tehas:
   tehas-app/tehas-factory#4485).
 - for skills (§3c): which agents it offers a plugin's skills to, how it
   presents them, how it tells apart two plugins' skills of one name, and
@@ -1381,6 +1476,8 @@ runs them reads those sections before §2's tests.
 | Every host | §6, the host API and the request gate | The host side generated from the WIT in `api/`, a surface list that only grows, and request gate tests refusing a request outside a plugin's destinations |
 | Every host | §7 and §8, `dist/` and WebAssembly modules | The host's check of `dist/` at vetting and before every deploy, and a module's binary read at every deploy |
 | A host that serves views | §9, views | The kit export check of each compiled import, a frame policy the host writes from hashes, and its tests of a view file served with no session and with `Access-Control-Allow-Origin: *`, and of every other address of the plugin without them |
+| A host that serves views | §9, the context and placement | Tests of the context sent on each ready before the output with exactly its fields and nothing of the person, a part out of its grammar loading no view, and a page view at its own route in one frame the size of the page, never framed in a bar or a dock |
+| A host that relays an embedded UI plugin's calls | §9, the relay, the person and the framed version | Tests of a path refused off its rule, a call reaching the annex's door with the key and a session of the person and nothing of the browser's request, a call that is not the page's own refused, the framed version carried, and `reload` ending the call and drawing the host's note and press outside the frame |
 | Every host | §10, events | A test of the event list showing no event under `plugin-` or `annex-` |
 | A host that runs our own or blessed plugins | §11, trust | The audit record and provenance of each entry, and the tests §11 lists for the vetted list, its expiry, blessing and the signing job |
 | A host that runs embedded annex plugins | §11, embedded annex plugins | Tests showing an embedded plugin in a vouched annex package running with full access, the same plugin installed on its own or sideloaded refused at the read and getting none of it, a plugin whose repository id, commit or package digest differs from its vouched entry getting no standing, an annex refused whole, naming the kind and the holder, when its embedded plugin asks an answer kind another plugin holds, at turn on or at a new release's vouch, each annex carrying one refused whole, naming the kind, when two embedded plugins asking one kind would turn on together, and the standing ending with the annex |
