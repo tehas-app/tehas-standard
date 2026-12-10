@@ -67,6 +67,20 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 - The oracle setting of std4.4 (draft) holds here in the same words:
   `prototype/oracle/enforcement`, `enforced` or `disabled`, absent
   meaning `disabled` (coding R15, plugins §9, repository §2, §3, §5).
+- A view is framed opaque on every placement, and its files are public
+  bytes served with CORS (plugins principle 7 and §9;
+  tehas-app/tehas-standard#119). §9 said a view is served "behind the
+  sign-in", and principle 7 that every address of a plugin is, while §14's
+  frame is opaque: an opaque frame's modules are CORS fetches with no
+  cookie, so a view behind a sign-in could not load them. A view's files
+  MUST NOT carry a secret or personal data. A host MUST serve them with
+  `Access-Control-Allow-Origin: *` and no session, and MUST NOT send
+  `Access-Control-Allow-Credentials`, under the paths that name a view's
+  version, or on a site that serves view files alone; it MUST NOT send
+  either header on any other route, API, relay and data routes included.
+  A host MAY keep its own framing page behind the sign-in. A tightening,
+  for the factory's 2.1.0-beta.1 (tehas-app/tehas-factory#4619) and the
+  industry's annex view site.
 
 ## std4.4 (draft)
 
@@ -174,6 +188,20 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   only, never in a release package or a manifest. A repository MAY turn
   `enforced` on in a later release, and says so in that release's notes
   (coding R15, plugins §9, repository §2, §3, §5).
+- A view is framed opaque on every placement, and its files are public
+  bytes served with CORS (plugins principle 7 and §9;
+  tehas-app/tehas-standard#119). §9 said a view is served "behind the
+  sign-in", and principle 7 that every address of a plugin is, while §14's
+  frame is opaque: an opaque frame's modules are CORS fetches with no
+  cookie, so a view behind a sign-in could not load them. A view's files
+  MUST NOT carry a secret or personal data. A host MUST serve them with
+  `Access-Control-Allow-Origin: *` and no session, and MUST NOT send
+  `Access-Control-Allow-Credentials`, under the paths that name a view's
+  version, or on a site that serves view files alone; it MUST NOT send
+  either header on any other route, API, relay and data routes included.
+  A host MAY keep its own framing page behind the sign-in. A tightening,
+  for the factory's 2.1.0-beta.1 (tehas-app/tehas-factory#4619) and the
+  industry's annex view site.
 
 ## std4.3
 
