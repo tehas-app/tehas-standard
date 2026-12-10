@@ -387,11 +387,10 @@ binding:
   run on both without its reason. With `disabled`, the oracle and the
   sync check may still run in CI and report their numbers (differing
   scenarios, scenarios not run on both, designed only count), and they
-  never fail a gate. The plugin's own unit tests are not part of the
+  never fail a gate. The repository's own unit tests are not part of the
   setting: they gate in both values. The setting lives in the repository
-  only, beside the oracle, dev only: never in a release package or a
-  manifest (plugins.md §3a keeps the prototype out of the package; the
-  setting follows it). A repository MAY turn `enforced` on in a later
+  only, beside the oracle: never in a release package or a manifest,
+  as the prototype is never in a package ([std4/plugins.md](plugins.md) §3a). A repository MAY turn `enforced` on in a later
   release, and says so in that release's notes. The kit does not read
   the file; the repository's CI step that runs the oracle reads it.
 - **The prototype belongs to the view, not to the program.** A plugin

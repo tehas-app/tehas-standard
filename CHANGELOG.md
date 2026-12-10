@@ -166,11 +166,11 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   `disabled` the oracle and the sync check may still run in CI and
   report their numbers and never fail a gate; with `enforced` the
   oracle job fails on a difference, or on a scenario not run on both
-  without its reason. The plugin's own unit tests are not part of the
+  without its reason. The repository's own unit tests are not part of the
   setting: they gate in both values. The setting lives in the repository
   only, never in a release package or a manifest. A repository MAY turn
   `enforced` on in a later release, and says so in that release's notes
-  (coding R15, plugins §9, repository §2, §3).
+  (coding R15, plugins §9, repository §2, §3, §5).
 
 ## std4.3
 
