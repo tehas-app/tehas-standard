@@ -64,6 +64,9 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   hold (the runner port built as the runtime port in 2.3, the gateway
   behind flags in 2.2, the `cycle` class in 2.4; the snapshot-pool gate
   ran 2026-12-09, tehas-app/tehas-standard#114).
+- The oracle setting of std4.4 (draft) holds here in the same words:
+  `prototype/oracle/enforcement`, `enforced` or `disabled`, absent
+  meaning `disabled` (coding R15, plugins §9, repository §2, §3, §5).
 
 ## std4.4 (draft)
 
@@ -159,6 +162,18 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   covers it. How a skill is written stays the builder's.
 - Counts that move in this version: none; the architecture script does
   not change.
+- The oracle becomes a setting for each prototype a repository keeps:
+  the file `prototype/oracle/enforcement` (for an embedded UI plugin,
+  `plugin/<name>/prototype/oracle/enforcement`), one line holding
+  `enforced` or `disabled`, an absent file meaning `disabled`. With
+  `disabled` the oracle and the sync check may still run in CI and
+  report their numbers and never fail a gate; with `enforced` the
+  oracle job fails on a difference, or on a scenario not run on both
+  without its reason. The repository's own unit tests are not part of the
+  setting: they gate in both values. The setting lives in the repository
+  only, never in a release package or a manifest. A repository MAY turn
+  `enforced` on in a later release, and says so in that release's notes
+  (coding R15, plugins §9, repository §2, §3, §5).
 
 ## std4.3
 

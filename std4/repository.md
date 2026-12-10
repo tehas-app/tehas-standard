@@ -237,7 +237,7 @@ larger one, planned from the diff of the two version directories (see
 | `scripts/architecture.py` | the canonical script, byte for byte as this standard's tag ships it ([std4/architecture-script.md](architecture-script.md)) |
 | `docs/contract.md` | for a repository with an external API: what is public, internal and building, the exit statuses, "Changed in <major>" ([std4/contracts.md](contracts.md) C1) |
 | `api/` | the schemas, samples, `openapi.yaml`, `asyncapi.yaml` and surface list of its external API ([std4/contracts.md](contracts.md) C2, C3) |
-| `prototype/` | recommended for a repository with pages, or a plugin with a view: `index.html` and `oracle/` (coding standard R15); in an annex with an embedded UI plugin it lives at `plugin/<name>/prototype/`, inside that plugin's own root, never at `plugin/prototype/` or the annex root |
+| `prototype/` | recommended for a repository with pages, or a plugin with a view: `index.html` and `oracle/` (its scenarios, and `enforcement`, coding standard R15); in an annex with an embedded UI plugin it lives at `plugin/<name>/prototype/`, inside that plugin's own root, never at `plugin/prototype/` or the annex root |
 | `docs/plans/`, `docs/specs/` | plans and specs, dated (`YYYY-MM-DD-<slug>.md`), each with a status line (§2.3) |
 
 ### 2.1 The architecture description
@@ -321,7 +321,7 @@ network:
 | `architecture` | `scripts/architecture.py` with `--base` on a pull request |
 | `types` | the pinned checker for each language present (coding standard R12) |
 | `plugin` | for a plugin: builds `dist/` fresh, fails on a tracked `dist/`, runs the host's `dist/` checks and the tests in the engine, and packs the release package and checks its index ([std4/plugins.md](plugins.md) §3a) |
-| `oracle` | for a repository with pages, or a plugin with a view, that keeps the oracle (recommended): the scenarios of `prototype/oracle/` (or `plugin/<name>/prototype/oracle/` for an embedded UI plugin) on the prototype and on the built pages or the built view (coding standard R15) |
+| `oracle` | for a repository with pages, or a plugin with a view, that keeps the oracle (recommended): the scenarios of `prototype/oracle/` (or `plugin/<name>/prototype/oracle/` for an embedded UI plugin) on the prototype and on the built pages or the built view; the job reads `prototype/oracle/enforcement` (or `plugin/<name>/prototype/oracle/enforcement`), and fails on a difference only when it says `enforced` (coding standard R15) |
 | the surface check | for a repository with an external API: the surface list is what the generator writes, nothing listed is gone, nothing retired is back |
 
 ## 4. The architecture test
@@ -360,7 +360,7 @@ answers what is mechanical; a review never re-checks it by hand.
 | R12 | Does new code skip the checker, or add an escape hatch? |
 | R13 | Does a model or a plugin's core now read the DOM, clock, network or the host API? Does a new or changed model or pure driver module go without its property test? |
 | R14 | Does a plugin now make its own copy of a surface the host offers? |
-| R15 | Where the repository keeps the oracle: does the interface change here without the prototype and its scenario changing first, or do the prototype and the build disagree at merge? |
+| R15 | Where the repository keeps the oracle: does the interface change here without the prototype and its scenario changing first, or do the prototype and the build disagree at merge? With the oracle `enforced`, a disagreement at merge is a finding; with `disabled`, the oracle's report is in the pull request, its numbers in the description. |
 | R16 | Does a page or a view add code the repository or the kit already has, use a script, an older pattern or a library where the browser has a native feature, or change without the Modern Web Guidance 1.x guides for the features it touches being read? |
 | §7 proofs | Does the change add or change a decision with weight (a permission, a record's state transition, money-like arithmetic, a limit) in JavaScript or TypeScript, where Rust with proofs, in the serving program or a plugin's WebAssembly module, would hold it? Does it move code into WebAssembly whose boundary costs more than the proof buys? Does Rust that makes such a decision change without its proofs? |
 | C1-C9 | Does an external API change without its document, schema, surface line or "Changed in" entry? Does a private one change without its readers' version pins and the manifest's new set? |
