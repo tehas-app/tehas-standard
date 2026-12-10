@@ -886,8 +886,8 @@ from the binary at every deploy; the rebuild from source runs at vetting.
   are CORS fetches from origin `null` with no cookie, so a host MUST
   serve a view's files under its versioned paths with
   `Access-Control-Allow-Origin: *` and with no session needed, and MUST
-  NOT send `Access-Control-Allow-Credentials` with them. It sends
-  neither header on any API, relay or data route. A host MAY keep the
+  NOT send `Access-Control-Allow-Credentials` with them. A host MUST NOT
+  send either header on any API, relay or data route. A host MAY keep the
   sign-in on the view's page itself. *Checked:* the host's tests show a
   versioned file served with no session and the header, and a route
   outside those paths still refused without a session and without the
