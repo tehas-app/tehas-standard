@@ -93,7 +93,7 @@ where §11 says otherwise.
 6. **Nothing without a grant.** Each grant opens one group of host
    functions; a call no grant covers is refused before any work is done.
 7. **Signed in, always.** Every address of a plugin is behind the host's
-   sign-in. A view loads nothing from another site itself: it reaches
+   sign-in, except a view's files, which are public bytes (§9). A view loads nothing from another site itself: it reaches
    one only through the host, under `net:`, over its port (§14). (How a host
    signs a person in is its own.)
 8. **Writes only through the host.** A plugin never writes to the product,
@@ -881,16 +881,20 @@ from the binary at every deploy; the rebuild from source runs at vetting.
   of its own, under a policy the host writes from hashes, and framed
   opaque on every placement (§14: `allow-scripts`, never
   `allow-same-origin`). Plugin code never runs in the host's own pages.
-- **A view's files are public bytes.** They carry no secret and no
-  personal data. An opaque frame's module scripts and the kit's modules
-  are CORS fetches from origin `null` with no cookie, so a host MUST
-  serve a view's files under its versioned paths with
-  `Access-Control-Allow-Origin: *` and with no session needed, and MUST
-  NOT send `Access-Control-Allow-Credentials` with them. A host MUST NOT
-  send either header on any API, relay or data route. A host MAY keep the
-  sign-in on the view's page itself. *Checked:* the host's tests show a
-  versioned file served with no session and the header, and a route
-  outside those paths still refused without a session and without the
+- **A view's files are public bytes.** A view's files MUST NOT carry a
+  secret or personal data. An opaque frame's module scripts and the kit's
+  modules are CORS fetches from origin `null` with no cookie, so a host
+  MUST serve a view's files with `Access-Control-Allow-Origin: *` and with
+  no session needed, and MUST NOT send `Access-Control-Allow-Credentials`
+  with them. It does so under the paths that name a view's version (paths
+  that change whenever any file of the view changes; tehas: `/_v/<version>/`),
+  and on a site that serves view files alone (tehas: an annex's view site)
+  on every file that site serves. A host MUST NOT send either header on
+  any other route, API, relay and data routes included. A host MAY keep
+  its own page, the one that frames the view, behind the sign-in.
+  *Checked:* the plugin's review reads a view's files as public (§11); the
+  host's tests show a view file served with no session and the header,
+  and every other route still refused without a session and without the
   header.
 - **The host's wrapper.** In the host's page, a host-owned custom element
   (`<tehas-plugin-view>`) frames the view and owns its size, its loading,
