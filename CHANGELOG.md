@@ -131,7 +131,11 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   pack a template annex, `tools/testdata/annex-template/`,
   so nothing in the route is one annex's.
 
-## std4.4 (draft)
+## std4.4
+
+Stamped as `2026-12-11` at 8a9bc5b, not verified: no released
+reference declares std4 yet. The head `std4` sits there. With the
+stamp, plugins §11 is out of draft.
 
 - The plugin standard takes embedded annex plugins (plugins §1, §2, §2a,
   §2b, §3a, §4, §5, §6, §9, §11, §12, §13, §13a, §14;
@@ -290,13 +294,11 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 - A manifest writes a skill's folder as `skills/<name>`, the path the
   host schema's pattern takes (plugins §4). §3c's meaning is unchanged:
   a manifest names each skill by its folder.
-- Plugins §11 is ready to leave draft: its embedded annex plugins, the
-  vouched set and the claim are the text the industry builds and the
-  obeya annex releases against, and with `annex_release` the shape
-  matches what the industry writes, so nothing in §11 waits on a
-  decision. It is still draft text, as all of std4.4 is: §11 leaves
-  draft when std4.4 is stamped with `scripts/tag.py`, a step taken after
-  this change merges. The route an annex author follows is std5's §11a;
+- Plugins §11 is out of draft with this stamp: its embedded annex
+  plugins, the vouched set and the claim are the text the industry
+  builds and the obeya annex releases against, and with
+  `annex_release` the shape matches what the industry writes, so
+  nothing in §11 waits on a decision. The route an annex author follows is std5's §11a;
   std4 takes none of its new rules, the release's names and signatures,
   since std4 leaves those to the host's spec (§12).
 
