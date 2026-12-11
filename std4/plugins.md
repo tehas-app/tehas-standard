@@ -603,7 +603,8 @@ fail closed; capabilities and least authority; vet the artifact you run.
   the values the host's, §12); the `timeout` of a run; what it `asks`;
   its views; the named `actions` a view may press, each with a JSON
   Schema for its arguments; its skills, each by its folder under
-  `skills/` (§3c); each
+  `skills/` (§3c), the folder written `skills/<name>`, the path the host
+  schema's pattern takes; each
   WebAssembly module by name, the driver's apart from the view's, with an
   optional source path and build recipe; each vendor library with its
   version, upstream and per-file hashes; for a plugin that asks `http` or

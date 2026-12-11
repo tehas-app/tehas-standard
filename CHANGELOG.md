@@ -114,14 +114,21 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   claim the release workflow writes from its own inputs, the requires
   file, the signatures, prehashed, with the trusted comment `<program>
   <tag> <file>`, the release's assets, and what a vouching party checks,
-  step by step; a refused release has nothing of it vouched for or run. A host's spec keeps its name for each annex's program, the
+  step by step; a refused release has nothing of it vouched for or
+  run. A host's spec keeps its name for each annex's program, the
   requires file's shape and its caps (§12).
 - The vouched set takes `annex_release`, in the same words as std4.4
   (draft) (plugins §4, §11).
+- A manifest writes a skill's folder as `skills/<name>`, the path the
+  host schema's pattern takes (plugins §4, in std4.4 and std5; §3c's
+  meaning is unchanged). The tool takes that form, and also
+  `skills/<name>/<file>`, which the schema allows; each named folder
+  holds `SKILL.md`.
 - `tools/annex_package.py` packs an annex release's program tarball and
   checks one as a vouching party does, the signature aside, for any
   annex. It packs `dist/` whole, and reads the tar headers itself, so
-  that what its check takes the vouching party takes too. Its tests pack a template annex, `tools/testdata/annex-template/`,
+  that what its check takes the vouching party takes too. Its tests
+  pack a template annex, `tools/testdata/annex-template/`,
   so nothing in the route is one annex's.
 
 ## std4.4 (draft)
@@ -280,6 +287,9 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   line, so the standard takes the field as the industry writes it, and
   the industry changes nothing. A refinement: it says what "the annex
   release" in §11 always meant.
+- A manifest writes a skill's folder as `skills/<name>`, the path the
+  host schema's pattern takes (plugins §4). §3c's meaning is unchanged:
+  a manifest names each skill by its folder.
 - Plugins §11 is ready to leave draft: its embedded annex plugins, the
   vouched set and the claim are the text the industry builds and the
   obeya annex releases against, and with `annex_release` the shape
