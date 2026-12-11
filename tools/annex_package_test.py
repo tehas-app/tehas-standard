@@ -317,11 +317,49 @@ class Pack(Case):
         self.swap_after_walk(to_fifo)
         self.refused_pack("not a regular file")
 
+    def test_a_folder_swapped_for_a_link_after_the_walk_is_refused(self):
+        # The panel's probe: once walk() has looked, dist/view (sub) or dist
+        # (top) becomes a link to a folder outside the tree holding files of
+        # the same names. No-follow guards only the last part of a path.
+        for mode, folder in (("sub", "dist/view"), ("top", "dist")):
+            with self.subTest(mode):
+                outside = os.path.join(self.tmp, "outside-" + mode)
+                os.makedirs(os.path.join(outside, "view"))
+                for n in ("index.html", "notes.js"):
+                    with open(os.path.join(outside, "view", n), "w", encoding="utf-8") as f:
+                        f.write("OUTSIDE " + n + "\n")
+                walk = annex_package.walk
+
+                def walked(base, top, where, walk=walk, folder=folder, outside=outside):
+                    found = walk(base, top, where)
+                    if top == "dist":
+                        at = os.path.join(base, folder)
+                        os.rename(at, at + ".kept")
+                        os.symlink(os.path.join(outside, "view") if folder == "dist/view" else outside, at)
+                    return found
+                annex_package.walk = walked
+                try:
+                    self.refused_pack("not the file the walk saw")
+                finally:
+                    annex_package.walk = walk
+                    at = os.path.join(self.tree, "plugin/notes", folder)
+                    os.remove(at)
+                    os.rename(at + ".kept", at)
+                    shutil.rmtree(self.out, ignore_errors=True)
+
     def test_the_program_cap_is_checked_before_reading(self):
         old = annex_package.PROGRAM_MAX
         annex_package.PROGRAM_MAX = 4
         self.addCleanup(setattr, annex_package, "PROGRAM_MAX", old)
-        self.refused_pack("more than 4 bytes")
+        fdopen = os.fdopen
+
+        def no_read(*args, **kw):
+            raise AssertionError("the program was opened for reading before its size was checked")
+        os.fdopen = no_read
+        try:
+            self.refused_pack("more than 4 bytes")
+        finally:
+            os.fdopen = fdopen
 
     def test_a_number_too_large_for_a_float_is_a_named_refusal(self):
         at = os.path.join(self.tree, "plugin/notes/tehas-plugin.json")
