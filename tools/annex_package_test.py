@@ -24,6 +24,7 @@ sys.path.insert(0, HERE)
 import annex_package  # noqa: E402
 
 TEMPLATE = os.path.join(HERE, "testdata", "annex-template")
+MANIFEST_NAME = "tehas-plugin.json"
 ANNEX, PROGRAM, TAG = "template", "tehas-template", "v1.2.0-rc.3"
 REPO_ID, COMMIT = "R_kgDOTemplate", "0123456789abcdef0123456789abcdef01234567"
 TARBALL = f"{PROGRAM}-{TAG}-linux-x86_64.tar.gz"
@@ -288,64 +289,103 @@ class Pack(Case):
                     f.write(text)
                 self.refused_pack(said)
 
-    def swap_after_walk(self, swap):
-        """Run SWAP on dist/view/notes.js once walk() has looked at it."""
+    # The laws of the no-follow walk. Each swaps a part of a path pack
+    # opens for a link to a folder outside the tree, holding files of the
+    # same names that say OUTSIDE, at the moment pack reaches it. Whatever
+    # the packer's design, the pack is refused, or it holds the tree's own
+    # bytes: never a byte from outside.
+
+    def outside(self):
+        at = os.path.join(self.tmp, "outside")
+        if not os.path.isdir(at):
+            for folder in ("view", "notes", "notes/skills/notes", "notes/dist/view"):
+                os.makedirs(os.path.join(at, folder), exist_ok=True)
+            for f in ("view/index.html", "view/notes.js", "notes/SKILL.md", "notes/tehas-plugin.json",
+                      "notes/skills/notes/SKILL.md", "notes/dist/view/index.html", "notes/dist/view/notes.js"):
+                with open(os.path.join(at, f), "w", encoding="utf-8") as h:
+                    h.write("OUTSIDE\n")
+            with open(os.path.join(at, "notes/tehas-plugin.json"), "w", encoding="utf-8") as h:
+                h.write('{"plugin": 2, "name": "notes", "label": "OUTSIDE"}\n')
+        return at
+
+    def swap(self, part, target):
+        """PART of the tree, relative to plugin/notes, becomes a link to TARGET."""
+        at = os.path.normpath(os.path.join(self.tree, "plugin/notes", part))
+        os.rename(at, at + ".kept")
+        os.symlink(target, at)
+
+    def never_outside(self):
+        """The pack is refused, or it holds no byte from outside."""
+        try:
+            at = self.pack()
+        except annex_package.Refused as e:
+            return str(e)
+        with tarfile.open(at) as t:
+            for m in t.getmembers():
+                if m.isreg():
+                    self.assertNotIn(b"OUTSIDE", t.extractfile(m).read(), m.name)
+        return None
+
+    def on_open(self, names, swap):
+        """Run SWAP once, the first time pack opens a path whose last part
+        is one of NAMES: between pack's look at the tree and its open."""
+        real, done = os.open, []
+
+        def opened(path, *args, **kw):
+            if not done and os.path.basename(os.fsdecode(path)) in names:
+                done.append(path)
+                swap()
+            return real(path, *args, **kw)
+        os.open = opened
+        self.addCleanup(setattr, os, "open", real)
+
+    def on_walk(self, top, swap):
+        """Run SWAP as pack begins to walk TOP (dist or skills)."""
         walk = annex_package.walk
 
         def walked(*args, **kw):
-            found = walk(*args, **kw)
-            swap(os.path.join(self.tree, "plugin/notes/dist/view/notes.js"))
-            return found
+            if args[1] == top:
+                swap()
+            return walk(*args, **kw)
         annex_package.walk = walked
         self.addCleanup(setattr, annex_package, "walk", walk)
 
-    def test_a_file_swapped_for_a_link_after_the_walk_is_refused(self):
-        secret = os.path.join(self.tmp, "secret.txt")
-        with open(secret, "w", encoding="utf-8") as f:
-            f.write("OUTSIDE\n")
+    def test_law_a_parent_folder_swapped_for_a_link(self):
+        # A folder above the file pack opens: dist/view, as the first file in
+        # it is opened; the skill's folder, as its SKILL.md is.
+        for part, names, target in (("dist/view", {"view", "index.html"}, "view"),
+                                    ("skills/notes", {"notes", "SKILL.md"}, "notes")):
+            with self.subTest(part):
+                self.setUp()
+                self.on_open(names, lambda: self.swap(part, os.path.join(self.outside(), target)))
+                self.never_outside()
 
-        def to_link(at):
-            os.remove(at)
-            os.symlink(secret, at)
-        self.swap_after_walk(to_link)
-        self.refused_pack("link")
+    def test_law_the_last_part_swapped_for_a_link(self):
+        # The part pack opens last: the folder dist or skills as the walk of
+        # it begins, and the file notes.js as it is opened.
+        for part, how, target in (("dist", ("walk", "dist"), "notes/dist"),
+                                  ("skills", ("walk", "skills"), "notes/skills"),
+                                  ("dist/view/notes.js", ("open", {"notes.js"}), "view/notes.js")):
+            with self.subTest(part):
+                self.setUp()
+                go = lambda: self.swap(part, os.path.join(self.outside(), target))
+                if how[0] == "walk":
+                    self.on_walk(how[1], go)
+                else:
+                    self.on_open(how[1], go)
+                self.never_outside()
 
-    def test_a_file_swapped_for_a_fifo_after_the_walk_is_refused(self):
-        def to_fifo(at):
+    def test_law_the_plugin_folder_swapped_for_a_link(self):
+        self.on_open({"notes", MANIFEST_NAME}, lambda: self.swap(".", os.path.join(self.outside(), "notes")))
+        self.never_outside()
+
+    def test_a_file_swapped_for_a_fifo_as_it_is_opened_is_refused(self):
+        def to_fifo():
+            at = os.path.join(self.tree, "plugin/notes/dist/view/notes.js")
             os.remove(at)
             os.mkfifo(at)
-        self.swap_after_walk(to_fifo)
+        self.on_open({"notes.js"}, to_fifo)
         self.refused_pack("not a regular file")
-
-    def test_a_folder_swapped_for_a_link_after_the_walk_is_refused(self):
-        # The panel's probe: once walk() has looked, dist/view (sub) or dist
-        # (top) becomes a link to a folder outside the tree holding files of
-        # the same names. No-follow guards only the last part of a path.
-        for mode, folder in (("sub", "dist/view"), ("top", "dist")):
-            with self.subTest(mode):
-                outside = os.path.join(self.tmp, "outside-" + mode)
-                os.makedirs(os.path.join(outside, "view"))
-                for n in ("index.html", "notes.js"):
-                    with open(os.path.join(outside, "view", n), "w", encoding="utf-8") as f:
-                        f.write("OUTSIDE " + n + "\n")
-                walk = annex_package.walk
-
-                def walked(base, top, where, walk=walk, folder=folder, outside=outside):
-                    found = walk(base, top, where)
-                    if top == "dist":
-                        at = os.path.join(base, folder)
-                        os.rename(at, at + ".kept")
-                        os.symlink(os.path.join(outside, "view") if folder == "dist/view" else outside, at)
-                    return found
-                annex_package.walk = walked
-                try:
-                    self.refused_pack("not the file the walk saw")
-                finally:
-                    annex_package.walk = walk
-                    at = os.path.join(self.tree, "plugin/notes", folder)
-                    os.remove(at)
-                    os.rename(at + ".kept", at)
-                    shutil.rmtree(self.out, ignore_errors=True)
 
     def test_the_program_cap_is_checked_before_reading(self):
         old = annex_package.PROGRAM_MAX

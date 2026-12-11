@@ -19,13 +19,17 @@ built `dist/` whole and its `skills/` when the manifest names skills, and
 the index `tehas-package.sha256`. Source, tests, the prototype and its
 oracle stay in the repository, outside `dist/`. A link, a dot file, a name
 not in UTF-8 or anything but a regular file or a folder in what is packed,
-the manifest and the program included, is refused. Each file is opened
-without following a link and without blocking, and then checked on the
-open descriptor: it must be a regular file, and a file under `dist/` or
-`skills/` must have the device and inode the walk saw. So a file, or a
-folder above it, that becomes a link or a FIFO after the walk is refused.
-The program's size is checked against the cap before it is read; the
-other files are read whole and capped in the check of the packed bytes. The manifest names each
+the manifest and the program included, is refused. Under the repository
+pack reads one way only: `plugin/`, each plugin folder, its manifest, and
+every folder and file under `dist/` and `skills/` is opened from its
+parent's descriptor, one part of the path at a time, without following a
+link, a file without blocking, and each is checked on its own descriptor:
+a folder must be a folder and a file a regular file. So no link anywhere
+on a path is followed, whenever it appears, and a FIFO is never waited on.
+The program, outside the repository, is opened from its path without
+following a link in its last part and without blocking, and its size is
+checked against the cap before it is read; the other files are read whole
+and capped in the check of the packed bytes. The manifest names each
 skill by its folder, `skills/<name>`, or by a file in it,
 `skills/<name>/<file>`; each named folder must hold `SKILL.md`, and each
 folder under `skills/` must be named. A repository with no `plugin/` packs
@@ -74,6 +78,7 @@ else.
 import argparse
 import base64
 import binascii
+import errno
 import gzip
 import hashlib
 import io
@@ -635,13 +640,12 @@ def read_regular(path, shown, cap=None, follow=True):
     return read_with_mode(path, shown, cap, follow)[0]
 
 
-def read_with_mode(path, shown, cap=None, follow=True, seen=None):
+def read_with_mode(path, shown, cap=None, follow=True):
     """The bytes of PATH and its mode, opened without blocking and then
     checked on the open descriptor: a regular file, and at most CAP bytes,
-    before anything is read. With FOLLOW false a link is refused too. With
-    SEEN, the device and inode the walk saw, the open file must be that
-    one: no-follow guards only the last part of a path, and a folder above
-    it may have become a link since."""
+    before anything is read. With FOLLOW false a link in the last part is
+    refused too. Pack reads the program, outside the plugin folder, this
+    way; everything under the plugin folder it reads with open_at."""
     flags = os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0) | (0 if follow else os.O_NOFOLLOW)
     try:
         fd = os.open(path, flags)
@@ -654,9 +658,6 @@ def read_with_mode(path, shown, cap=None, follow=True, seen=None):
         os.close(fd)
         raise Refused(f"{shown} is not a regular file" if not stat.S_ISREG(st.st_mode)
                       else f"{shown} is more than {cap} bytes")
-    if seen is not None and (st.st_dev, st.st_ino) != seen:
-        os.close(fd)
-        raise Refused(f"{shown} is not the file the walk saw: it, or a folder on its path, changed after the walk")
     with os.fdopen(fd, "rb") as f:
         try:
             return (f.read() if cap is None else f.read(cap + 1)), st.st_mode
@@ -708,36 +709,94 @@ def check(tarball, annex, program_name, tag, key=None):
 
 # The pack.
 
-def walk(base, top, where):
-    """The folders under BASE/TOP, and its files with the device and inode
-    each had when it was looked at, whole, by their paths from BASE,
-    sorted: regular files and folders alone, names in UTF-8, no dot name,
-    no link. A file is later read only if it is still that file."""
-    folders, files = [top], {}
+DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
+FILE_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0)
 
-    def failed(e):
-        raise Refused(f"{where}/{os.path.relpath(e.filename, base)!r}: {e.strerror}")
-    for at, subs, names in os.walk(os.path.join(base, top), onerror=failed):
-        rel = os.path.relpath(at, base)
-        subs.sort()
-        for n in sorted(subs + names):
+
+def open_at(parent, name, shown, folder):
+    """NAME, one part of a path, opened from its parent's descriptor PARENT
+    without following a link: every folder and file pack reads under the
+    plugin folder is reached this way, part by part, so no link anywhere on
+    the path is followed, whenever it appears. A folder is opened as a
+    folder; a file without blocking, then checked on its descriptor."""
+    try:
+        fd = os.open(name, DIR_FLAGS if folder else FILE_FLAGS, dir_fd=parent)
+    except OSError as e:
+        try:
+            link = stat.S_ISLNK(os.stat(name, dir_fd=parent, follow_symlinks=False).st_mode)
+        except OSError:
+            link = False
+        if link:
+            raise Refused(f"{shown} is a link, not a regular file or a folder, and a package holds those "
+                          f"alone") from None
+        if e.errno == errno.ENOTDIR and folder:
+            raise Refused(f"{shown} is not a folder") from None
+        raise Refused(f"{shown}: {e.strerror}") from None
+    st = os.fstat(fd)
+    if not (stat.S_ISDIR(st.st_mode) if folder else stat.S_ISREG(st.st_mode)):
+        os.close(fd)
+        raise Refused(f"{shown} is not a folder" if folder else f"{shown} is not a regular file")
+    return fd
+
+
+def read_at(parent, name, shown):
+    """The bytes of the file NAME in the folder PARENT, and whether it may
+    be run, read from the descriptor open_at gives."""
+    fd = open_at(parent, name, shown, folder=False)
+    with os.fdopen(fd, "rb") as f:
+        try:
+            return f.read(), os.fstat(f.fileno()).st_mode & 0o111 != 0
+        except OSError as e:
+            raise Refused(f"{shown}: {e.strerror}") from None
+
+
+def kind_at(parent, name):
+    """What NAME in PARENT is, without following it: "dir", "file", "link",
+    "other", or None when it is not there."""
+    try:
+        mode = os.stat(name, dir_fd=parent, follow_symlinks=False).st_mode
+    except FileNotFoundError:
+        return None
+    return ("link" if stat.S_ISLNK(mode) else "dir" if stat.S_ISDIR(mode)
+            else "file" if stat.S_ISREG(mode) else "other")
+
+
+def walk(parent, top, where):
+    """The folder TOP of the folder PARENT, whole, read part by part from
+    descriptors (open_at): its folders, and its files with their bytes and
+    whether they may be run, by their paths from PARENT. Regular files and
+    folders alone, names in UTF-8, no dot name, no link."""
+    folders, files = [], {}
+
+    def visit(fd, rel):
+        folders.append(rel)
+        for n in sorted(os.listdir(fd)):
             path = f"{rel}/{n}"
             try:
                 path.encode("utf-8")
             except UnicodeEncodeError:
                 raise Refused(f"{where}/{path!r} is not a name in UTF-8, which a package path is") from None
-            st = os.lstat(os.path.join(base, path))
-            mode = st.st_mode
-            if stat.S_ISLNK(mode):
+            kind = kind_at(fd, n)
+            if kind == "link":
                 raise Refused(f"{where}/{path} is a link, and a package holds regular files and folders alone")
-            if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
+            if kind not in ("dir", "file"):
                 raise Refused(f"{where}/{path} is not a regular file or a folder")
             if n.startswith("."):
                 raise Refused(f"{where}/{path} is a dot file or folder, which a package never carries")
-            if stat.S_ISDIR(mode):
-                folders.append(path)
+            if kind == "dir":
+                sub = open_at(fd, n, f"{where}/{path}", folder=True)
+                try:
+                    visit(sub, path)
+                finally:
+                    os.close(sub)
             else:
-                files[path] = (st.st_dev, st.st_ino)
+                files[path] = read_at(fd, n, f"{where}/{path}")
+
+    fd = open_at(parent, top, f"{where}/{top}", folder=True)
+    try:
+        visit(fd, top)
+    finally:
+        os.close(fd)
     return folders, files
 
 
@@ -754,15 +813,23 @@ def named_paths(value):
 
 
 def plugin_root(base, folder, annex, release, repo_id, commit):
-    """One plugin root as the package holds it: its folders, and its files
-    with their bytes, the packed manifest and the index among them."""
+    """One plugin root as the package holds it, read from BASE, the
+    descriptor of plugin/: its folders, and its files with their bytes, the
+    packed manifest and the index among them."""
     where = f"plugin/{folder}"
     if not PLUGIN_NAME.fullmatch(folder):
         raise Refused(f"{where} is not a plugin folder: a plugin name is a lower-case letter and up to "
                       f"eleven lower-case letters or digits")
-    at = os.path.join(base, folder)
-    manifest = read_json(read_regular(os.path.join(at, MANIFEST), f"{where}/{MANIFEST}", follow=False),
-                         f"{where}/{MANIFEST}", finite=True)
+    at = open_at(base, folder, where, folder=True)
+    try:
+        return plugin_root_at(at, where, folder, annex, release, repo_id, commit)
+    finally:
+        os.close(at)
+
+
+def plugin_root_at(at, where, folder, annex, release, repo_id, commit):
+    """plugin_root, from AT, the plugin folder's descriptor."""
+    manifest = read_json(read_at(at, MANIFEST, f"{where}/{MANIFEST}")[0], f"{where}/{MANIFEST}", finite=True)
     if manifest.get("name") != folder:
         raise Refused(f"{where}/{MANIFEST}: name is {manifest.get('name')!r}: a plugin folder is plugin/<name>, "
                       f"<name> the plugin's manifest name")
@@ -776,18 +843,19 @@ def plugin_root(base, folder, annex, release, repo_id, commit):
         raise Refused(f"{where}/{MANIFEST} names requires.annex, which the release writes into the packed "
                       f"manifest alone")
     skills = skills_of(manifest, f"{where}/{MANIFEST}")
-    if os.path.islink(os.path.join(at, "dist")):
+    dist = kind_at(at, "dist")
+    if dist == "link":
         raise Refused(f"{where}/dist is a link, and a package holds regular files and folders alone")
-    if not os.path.isdir(os.path.join(at, "dist")):
+    if dist != "dir":
         raise Refused(f"{where}/dist is not built: run the repository's build first")
     dirs, files = walk(at, "dist", where)
-    has_skills = os.path.lexists(os.path.join(at, "skills"))
+    has_skills = kind_at(at, "skills") is not None
     if skills and not has_skills:
         raise Refused(f"{where}/{MANIFEST} names a skill's folder and {where} holds no skills/")
     if has_skills:
         if not skills:
             raise Refused(f"{where} holds skills/ though its manifest names no skill's folder")
-        if os.path.islink(os.path.join(at, "skills")) or not os.path.isdir(os.path.join(at, "skills")):
+        if kind_at(at, "skills") != "dir":
             raise Refused(f"{where}/skills is not a folder")
         more_dirs, more_files = walk(at, "skills", where)
         skills_held(skills, f"{where}/{MANIFEST}", lambda path: path in more_files)
@@ -799,11 +867,35 @@ def plugin_root(base, folder, annex, release, repo_id, commit):
     requires["annex"] = {annex: release}
     manifest["repo_id"], manifest["commit"] = repo_id, commit
     held = {MANIFEST: ((json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode(), False)}
-    for path in files:
-        data, mode = read_with_mode(os.path.join(at, path), f"{where}/{path}", follow=False, seen=files[path])
-        held[path] = (data, mode & 0o111 != 0)
+    held.update(files)
     held[INDEX] = ("".join(sum_line(held[p][0], p) for p in sorted(held, key=str.encode)).encode(), False)
     return dirs, held
+
+
+def plugin_roots(top, annex, release, repo_id, commit):
+    """Each plugin root under plugin/ of the repository whose descriptor is
+    TOP, read part by part from descriptors; none when there is no plugin/."""
+    kind = kind_at(top, FOLDER)
+    if kind is None:
+        return []
+    if kind != "dir":
+        raise Refused(f"{FOLDER} is not a folder")
+    base = open_at(top, FOLDER, FOLDER, folder=True)
+    roots = []
+    try:
+        listed_names = sorted(os.listdir(base))
+        for folder in listed_names:
+            try:
+                folder.encode("utf-8")
+            except UnicodeEncodeError:
+                raise Refused(f"{FOLDER}/{folder!r} is not a name in UTF-8") from None
+        for folder in sorted(listed_names, key=str.encode):
+            if kind_at(base, folder) != "dir":
+                raise Refused(f"{FOLDER}/{folder} is directly under plugin/, where only plugin folders sit")
+            roots.append((folder, *plugin_root(base, folder, annex, release, repo_id, commit)))
+    finally:
+        os.close(base)
+    return roots
 
 
 def entry(name, data=None, executable=False):
@@ -837,21 +929,15 @@ def pack(root, program, program_name, annex, tag, arch, repo_id, commit, out):
         if os.path.lexists(at):
             raise Refused(f"{at} is there already, and a pack never overwrites")
     program_bytes = read_capped(program, program, PROGRAM_MAX, follow=False)
-    base = os.path.join(root, FOLDER)
     roots = []
-    if os.path.lexists(base):
-        if os.path.islink(base) or not os.path.isdir(base):
-            raise Refused(f"{FOLDER} is not a folder")
-        listed_names = sorted(os.listdir(base))
-        for folder in listed_names:
-            try:
-                folder.encode("utf-8")
-            except UnicodeEncodeError:
-                raise Refused(f"{FOLDER}/{folder!r} is not a name in UTF-8") from None
-        for folder in sorted(listed_names, key=str.encode):
-            if not os.path.isdir(os.path.join(base, folder)) or os.path.islink(os.path.join(base, folder)):
-                raise Refused(f"{FOLDER}/{folder} is directly under plugin/, where only plugin folders sit")
-            roots.append((folder, *plugin_root(base, folder, annex, release, repo_id, commit)))
+    try:
+        top = os.open(root, os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_CLOEXEC", 0))
+    except OSError as e:
+        raise Refused(f"{root}: {e.strerror}") from None
+    try:
+        roots = plugin_roots(top, annex, release, repo_id, commit)
+    finally:
+        os.close(top)
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w", format=tarfile.PAX_FORMAT) as t:
         t.addfile(entry(program_name, program_bytes, True), io.BytesIO(program_bytes))
