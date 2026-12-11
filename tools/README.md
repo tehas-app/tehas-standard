@@ -1,5 +1,9 @@
 # Tools
 
+- `annex_package.py`: packs an annex release's program tarball and
+  checks one as a vouching party does, the signature aside, with its
+  tests in `annex_package_test.py` ([std5/plugins.md](../std5/plugins.md)
+  §11a). Its tests pack the template annex in `testdata/annex-template/`.
 - `api_changes.py`: the API changes between two commits of a part
   (contracts C3).
 - `architecture.py`: the architecture script. It runs v2 and v2.1 and the
@@ -144,3 +148,25 @@ template's `test:both` on a scratch copy with the kit vendored in:
 node --test tools/oracle/test/*.test.mjs
 node tools/oracle/test/scratch.mjs test:both
 ```
+
+## Packing an annex release
+
+An annex's release workflow packs each architecture's program tarball
+with `annex_package.py`, copied from the tag it follows, then checks it
+before it signs (plugins std5 §11a):
+
+```
+python3 -I annex_package.py pack --root <repository> --program <built program> \
+  --program-name <program> --annex <annex> --tag <tag> --arch <x86_64|aarch64> \
+  --repo-id <the repository's immutable id> --commit <the tagged commit> --out <dist>
+python3 -I annex_package.py check <dist>/<program>-<tag>-linux-<arch>.tar.gz \
+  --program-name <program> --annex <annex> --tag <tag> [--key <release key .pub>]
+```
+
+`pack` takes the plugin roots from `<repository>/plugin/`, built first by
+the repository's build command, writes the claim (`requires.annex`,
+`repo_id`, `commit`) into each packed manifest from its arguments, and
+writes the tarball and its `.sha256` the same way every time. `check`
+prints the vouched entry the tarball earns. Neither touches a signature:
+the workflow signs each tarball and the requires file with `minisign -S
+-t "<program> <tag> <file>"`, and checks each with `minisign -V`.
