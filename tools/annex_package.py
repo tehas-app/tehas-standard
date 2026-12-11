@@ -170,7 +170,7 @@ def key_sha256(text):
         raise Refused("the release key: no base64 line after the comment")
     try:
         raw = base64.b64decode(lines[1].strip(WHITE_SPACE), validate=True)
-    except binascii.Error as e:
+    except (binascii.Error, ValueError) as e:
         raise Refused(f"the release key: its base64 line does not read: {e}") from None
     if len(raw) != 42:
         raise Refused(f"the release key: its base64 line decodes to {len(raw)} bytes, not the 42 a "
@@ -192,7 +192,16 @@ def plain(path):
     return bool(path) and "\\" not in path and all(p not in ("", ".", "..") for p in path.split("/"))
 
 
-def read_json(data, where):
+def finite_float(text, where):
+    """A JSON number as a float, refused when it is too large for one: pack
+    writes the manifest again and could not write it back."""
+    value = float(text)
+    if value in (float("inf"), float("-inf")):
+        raise Refused(f"{where} holds {text[:40]}, a number too large for this tool to write back")
+    return value
+
+
+def read_json(data, where, finite=False):
     """One JSON object as the vouching party's reader takes it: UTF-8 with
     no byte order mark, no NaN or Infinity, no lone surrogate, each key held
     once at every depth: a reader that kept the other of a pair would read
@@ -228,7 +237,8 @@ def read_json(data, where):
             seen.add(k)
         return dict(pairs)
     try:
-        value = json.loads(text, object_pairs_hook=once, parse_constant=constant)
+        value = json.loads(text, object_pairs_hook=once, parse_constant=constant,
+                           parse_float=lambda t: finite_float(t, where) if finite else float(t))
         surrogates(value)
     except ValueError as e:
         raise Refused(f"{where} does not read as JSON: {e}") from None
@@ -255,7 +265,27 @@ def skills_of(manifest, where):
             raise Refused(f"{where}: skills names {s!r}, which is not a skill: its folder skills/<name>, or "
                           f"a file in it, skills/<name>/<file>, of letters, digits, '.', '_' and '-', with no "
                           f"empty, '.' or '..' part")
+    seen = set()
+    for s in skills:
+        name = s.split("/")[1]
+        if name in seen:
+            raise Refused(f"{where}: skills names the skill {name} twice; skill names are unique in a package")
+        seen.add(name)
     return skills
+
+
+def skills_named(skills, where, paths):
+    """Each folder under skills/ among PATHS, the root's files and folders
+    by their path from the root, is a skill the manifest names (§3c)."""
+    named = {s.split("/")[1] for s in skills}
+    for path in sorted(paths):
+        parts = path.split("/")
+        if parts[0] != "skills" or len(parts) < 2:
+            continue
+        if len(parts) == 2 and path in paths and paths[path]:
+            raise Refused(f"{where}/{path} is a file directly under skills/, not in a skill's folder")
+        if parts[1] not in named:
+            raise Refused(f"{where}/skills/{parts[1]} is a skill folder the manifest does not name")
 
 
 def skills_held(skills, where, holds):
@@ -518,9 +548,9 @@ def root_of(where, held, tops, names_skills):
             raise Refused(f"{where} holds a folder {top}/ at its root, where a release package holds only "
                           f"dist/ and skills/")
     if names_skills and "skills" not in tops:
-        raise Refused(f"{where} names skill files in its manifest and holds no skills/")
+        raise Refused(f"{where} names a skill's folder in its manifest and holds no skills/")
     if "skills" in tops and not names_skills:
-        raise Refused(f"{where} holds skills/ though its manifest names no skill files")
+        raise Refused(f"{where} holds skills/ though its manifest names no skill's folder")
 
 
 def index(where, held):
@@ -573,6 +603,10 @@ def vouch(data, name, annex, program, tag, key=None):
         repo_id, commit = claims(f"{where}/{MANIFEST}", folder, manifest, annex, release)
         root_of(where, held, tops, bool(skills))
         skills_held(skills, f"{where}/{MANIFEST}", lambda path: path in held)
+        base = f"{FOLDER}/{folder}/"
+        paths = {p: True for p in held}
+        paths.update({d[len(base):]: False for d in dirs if d.startswith(base)})
+        skills_named(skills, where, paths)
         digest = index(where, held)
         if first is None:
             first = (folder, repo_id, commit)
@@ -591,9 +625,14 @@ def vouch(data, name, annex, program, tag, key=None):
 
 
 def read_regular(path, shown, cap=None, follow=True):
-    """The bytes of PATH, opened without blocking and then checked on the
-    open descriptor: a regular file, and at most CAP bytes, before
-    anything is read. With FOLLOW false a link is refused too."""
+    """The bytes of PATH: see read_with_mode."""
+    return read_with_mode(path, shown, cap, follow)[0]
+
+
+def read_with_mode(path, shown, cap=None, follow=True):
+    """The bytes of PATH and its mode, opened without blocking and then
+    checked on the open descriptor: a regular file, and at most CAP bytes,
+    before anything is read. With FOLLOW false a link is refused too."""
     flags = os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0) | (0 if follow else os.O_NOFOLLOW)
     try:
         fd = os.open(path, flags)
@@ -608,15 +647,15 @@ def read_regular(path, shown, cap=None, follow=True):
                       else f"{shown} is more than {cap} bytes")
     with os.fdopen(fd, "rb") as f:
         try:
-            return f.read() if cap is None else f.read(cap + 1)
+            return (f.read() if cap is None else f.read(cap + 1)), st.st_mode
         except OSError as e:
             raise Refused(f"{shown}: {e.strerror}") from None
 
 
-def read_capped(path, shown, cap):
+def read_capped(path, shown, cap, follow=True):
     """The bytes of the regular file PATH, refused past CAP bytes before
     anything is read: a FIFO, a device or a huge file reads nothing."""
-    data = read_regular(path, shown, cap)
+    data = read_regular(path, shown, cap, follow)
     if len(data) > cap:
         raise Refused(f"{shown} is more than {cap} bytes")
     return data
@@ -706,7 +745,7 @@ def plugin_root(base, folder, annex, release, repo_id, commit):
                       f"eleven lower-case letters or digits")
     at = os.path.join(base, folder)
     manifest = read_json(read_regular(os.path.join(at, MANIFEST), f"{where}/{MANIFEST}", follow=False),
-                         f"{where}/{MANIFEST}")
+                         f"{where}/{MANIFEST}", finite=True)
     if manifest.get("name") != folder:
         raise Refused(f"{where}/{MANIFEST}: name is {manifest.get('name')!r}: a plugin folder is plugin/<name>, "
                       f"<name> the plugin's manifest name")
@@ -727,10 +766,10 @@ def plugin_root(base, folder, annex, release, repo_id, commit):
     dirs, files = walk(at, "dist", where)
     has_skills = os.path.lexists(os.path.join(at, "skills"))
     if skills and not has_skills:
-        raise Refused(f"{where}/{MANIFEST} names skill files and {where} holds no skills/")
+        raise Refused(f"{where}/{MANIFEST} names a skill's folder and {where} holds no skills/")
     if has_skills:
         if not skills:
-            raise Refused(f"{where} holds skills/ though its manifest names no skill files")
+            raise Refused(f"{where} holds skills/ though its manifest names no skill's folder")
         if os.path.islink(os.path.join(at, "skills")) or not os.path.isdir(os.path.join(at, "skills")):
             raise Refused(f"{where}/skills is not a folder")
         more_dirs, more_files = walk(at, "skills", where)
@@ -748,11 +787,8 @@ def plugin_root(base, folder, annex, release, repo_id, commit):
     manifest["repo_id"], manifest["commit"] = repo_id, commit
     held = {MANIFEST: ((json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode(), False)}
     for path in files:
-        try:
-            with open(os.path.join(at, path), "rb") as f:
-                held[path] = (f.read(), os.stat(os.path.join(at, path)).st_mode & 0o111 != 0)
-        except OSError as e:
-            raise Refused(f"{where}/{path}: {e.strerror}") from None
+        data, mode = read_with_mode(os.path.join(at, path), f"{where}/{path}", follow=False)
+        held[path] = (data, mode & 0o111 != 0)
     held[INDEX] = ("".join(sum_line(held[p][0], p) for p in sorted(held, key=str.encode)).encode(), False)
     return dirs, held
 
@@ -787,7 +823,7 @@ def pack(root, program, program_name, annex, tag, arch, repo_id, commit, out):
     for at in (target, target + ".sha256"):
         if os.path.lexists(at):
             raise Refused(f"{at} is there already, and a pack never overwrites")
-    program_bytes = read_regular(program, program, follow=False)
+    program_bytes = read_capped(program, program, PROGRAM_MAX, follow=False)
     base = os.path.join(root, FOLDER)
     roots = []
     if os.path.lexists(base):

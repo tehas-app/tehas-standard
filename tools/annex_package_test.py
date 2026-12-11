@@ -288,6 +288,53 @@ class Pack(Case):
                     f.write(text)
                 self.refused_pack(said)
 
+    def swap_after_walk(self, swap):
+        """Run SWAP on dist/view/notes.js once walk() has looked at it."""
+        walk = annex_package.walk
+
+        def walked(*args, **kw):
+            found = walk(*args, **kw)
+            swap(os.path.join(self.tree, "plugin/notes/dist/view/notes.js"))
+            return found
+        annex_package.walk = walked
+        self.addCleanup(setattr, annex_package, "walk", walk)
+
+    def test_a_file_swapped_for_a_link_after_the_walk_is_refused(self):
+        secret = os.path.join(self.tmp, "secret.txt")
+        with open(secret, "w", encoding="utf-8") as f:
+            f.write("OUTSIDE\n")
+
+        def to_link(at):
+            os.remove(at)
+            os.symlink(secret, at)
+        self.swap_after_walk(to_link)
+        self.refused_pack("link")
+
+    def test_a_file_swapped_for_a_fifo_after_the_walk_is_refused(self):
+        def to_fifo(at):
+            os.remove(at)
+            os.mkfifo(at)
+        self.swap_after_walk(to_fifo)
+        self.refused_pack("not a regular file")
+
+    def test_the_program_cap_is_checked_before_reading(self):
+        old = annex_package.PROGRAM_MAX
+        annex_package.PROGRAM_MAX = 4
+        self.addCleanup(setattr, annex_package, "PROGRAM_MAX", old)
+        self.refused_pack("more than 4 bytes")
+
+    def test_a_number_too_large_for_a_float_is_a_named_refusal(self):
+        at = os.path.join(self.tree, "plugin/notes/tehas-plugin.json")
+        with open(at, encoding="utf-8") as f:
+            text = f.read()
+        with open(at, "w", encoding="utf-8") as f:
+            f.write(text.replace('"plugin": 2', '"weight": 1e400, "plugin": 2'))
+        self.refused_pack("a number too large")
+
+    def test_a_skill_named_twice_is_refused(self):
+        self.edit_manifest(skills=["skills/notes", "skills/notes/SKILL.md"])
+        self.refused_pack("twice")
+
     def test_a_manifest_that_is_a_link_is_refused(self):
         at = os.path.join(self.tree, "plugin/notes/tehas-plugin.json")
         os.rename(at, os.path.join(self.tmp, "outside.json"))
@@ -401,7 +448,7 @@ class Pack(Case):
                 self.refused_pack("skill")
 
     def test_a_named_skill_file_that_is_not_there_is_refused(self):
-        self.edit_manifest(skills=["skills/notes", "skills/notes/OTHER.md"])
+        self.edit_manifest(skills=["skills/notes/OTHER.md"])
         self.refused_pack("skills/notes/OTHER.md")
 
     def test_skills_must_match_the_manifest(self):
@@ -427,6 +474,19 @@ class Check(Case):
         at = self.write(package(root()))
         said = self.check(at)
         self.assertEqual([p["name"] for p in said["plugins"]], ["notes"])
+
+    def test_a_skill_folder_the_manifest_does_not_name_is_refused(self):
+        files = {"tehas-plugin.json": manifest(skills=["skills/notes"]), "skills/notes/SKILL.md": b"---\n",
+                 "skills/other/SKILL.md": b"---\n"}
+        self.refused_check(self.write(package(root(files=files))), "skills/other")
+        files = {"tehas-plugin.json": manifest(skills=["skills/notes"]), "skills/notes/SKILL.md": b"---\n",
+                 "skills/stray.md": b"x"}
+        self.refused_check(self.write(package(root(files=files))), "skills/stray.md")
+
+    def test_a_skill_named_twice_is_refused(self):
+        files = {"tehas-plugin.json": manifest(skills=["skills/notes", "skills/notes/SKILL.md"]),
+                 "skills/notes/SKILL.md": b"---\n"}
+        self.refused_check(self.write(package(root(files=files))), "twice")
 
     def test_a_skill_named_by_its_folder_holds(self):
         files = {"tehas-plugin.json": manifest(skills=["skills/notes"]), "skills/notes/SKILL.md": b"---\n"}
@@ -848,6 +908,11 @@ class Json(Case):
             with self.subTest(repr(odd)):
                 with self.assertRaises(annex_package.Refused):
                     annex_package.key_sha256(f"c\n{line}{odd}\n")
+
+    def test_a_key_line_not_in_ascii_is_a_named_refusal(self):
+        line = base64.b64encode(b"Ed" + bytes(40)).decode()
+        with self.assertRaises(annex_package.Refused):
+            annex_package.key_sha256(f"c\n{line[:10]}\u00e9{line[10:]}\n")
 
     def test_a_manifest_nested_too_deep_is_refused(self):
         deep = manifest()[:-2] + b', "deep": ' + b"[" * 1500 + b"]" * 1500 + b"}\n"
