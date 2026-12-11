@@ -289,103 +289,120 @@ class Pack(Case):
                     f.write(text)
                 self.refused_pack(said)
 
-    # The laws of the no-follow walk. Each swaps a part of a path pack
-    # opens for a link to a folder outside the tree, holding files of the
-    # same names that say OUTSIDE, at the moment pack reaches it. Whatever
-    # the packer's design, the pack is refused, or it holds the tree's own
-    # bytes: never a byte from outside.
+    # The laws of the no-follow walk. Each case is a test of its own and
+    # swaps one part of the plugin tree for a link to a copy outside the
+    # tree whose files say OUTSIDE (the copy a whole, valid plugin, so only
+    # a packer that follows the link could pack it), at the exact open of
+    # that part: when pack opens that name from that folder. The pack must
+    # be refused by the check made on the open itself, and hold nothing
+    # from outside.
 
-    def outside(self):
-        at = os.path.join(self.tmp, "outside")
-        if not os.path.isdir(at):
-            for folder in ("view", "notes", "notes/skills/notes", "notes/dist/view"):
-                os.makedirs(os.path.join(at, folder), exist_ok=True)
-            for f in ("view/index.html", "view/notes.js", "notes/SKILL.md", "notes/tehas-plugin.json",
-                      "notes/skills/notes/SKILL.md", "notes/dist/view/index.html", "notes/dist/view/notes.js"):
-                with open(os.path.join(at, f), "w", encoding="utf-8") as h:
+    OPEN_REFUSAL = "is a link, not a regular file or a folder"
+
+    def outside_copy(self, part):
+        """A copy of plugin/notes/PART outside the tree, every file in it but
+        the manifest saying OUTSIDE."""
+        source = os.path.join(self.tree, "plugin/notes", part)
+        at = os.path.join(self.tmp, "outside", part)
+        if os.path.isdir(source):
+            shutil.copytree(source, at)
+            files = [os.path.join(d, n) for d, _, ns in os.walk(at) for n in ns]
+        else:
+            os.makedirs(os.path.dirname(at), exist_ok=True)
+            shutil.copyfile(source, at)
+            files = [at]
+        for f in files:
+            if os.path.basename(f) != MANIFEST_NAME:
+                with open(f, "w", encoding="utf-8") as h:
                     h.write("OUTSIDE\n")
-            with open(os.path.join(at, "notes/tehas-plugin.json"), "w", encoding="utf-8") as h:
-                h.write('{"plugin": 2, "name": "notes", "label": "OUTSIDE"}\n')
         return at
 
-    def swap(self, part, target):
-        """PART of the tree, relative to plugin/notes, becomes a link to TARGET."""
+    def swap_at_open(self, part):
+        """Swap plugin/notes/PART for a link to its outside copy right before
+        pack opens it: the open of its last name, from its parent folder."""
         at = os.path.normpath(os.path.join(self.tree, "plugin/notes", part))
-        os.rename(at, at + ".kept")
-        os.symlink(target, at)
+        parent, name = os.path.dirname(at), os.path.basename(at)
+        target = self.outside_copy(part)
+        real, done = os.open, []
 
-    def never_outside(self):
-        """The pack is refused, or it holds no byte from outside."""
+        def opened(path, *args, dir_fd=None, **kw):
+            path_s = os.fsdecode(path)
+            where = (os.path.realpath(f"/proc/self/fd/{dir_fd}") if dir_fd is not None
+                     else os.path.dirname(os.path.realpath(path_s)))
+            if not done and os.path.basename(path_s) == name and where == os.path.realpath(parent):
+                done.append(path_s)
+                os.rename(at, at + ".kept")
+                os.symlink(target, at)
+            return real(path, *args, dir_fd=dir_fd, **kw)
+        os.open = opened
+        self.addCleanup(setattr, os, "open", real)
+        return done
+
+    def law(self, part):
+        done = self.swap_at_open(part)
         try:
             at = self.pack()
         except annex_package.Refused as e:
-            return str(e)
+            self.assertTrue(done, f"the swap of {part} never fired")
+            self.assertIn(self.OPEN_REFUSAL, str(e))
+            self.assertIn(os.path.normpath(os.path.join("plugin/notes", part)), str(e))
+            return
         with tarfile.open(at) as t:
             for m in t.getmembers():
                 if m.isreg():
                     self.assertNotIn(b"OUTSIDE", t.extractfile(m).read(), m.name)
-        return None
+        self.fail(f"pack took {part} swapped for a link at its open (fired: {bool(done)})")
 
-    def on_open(self, names, swap):
-        """Run SWAP once, the first time pack opens a path whose last part
-        is one of NAMES: between pack's look at the tree and its open."""
+    @unittest.skipUnless(os.path.isdir("/proc/self/fd"), "needs /proc to name a descriptor's folder")
+    def test_law_a_parent_folder_dist_view_swapped_at_its_open(self):
+        self.law("dist/view")
+
+    @unittest.skipUnless(os.path.isdir("/proc/self/fd"), "needs /proc to name a descriptor's folder")
+    def test_law_a_parent_folder_skills_notes_swapped_at_its_open(self):
+        self.law("skills/notes")
+
+    @unittest.skipUnless(os.path.isdir("/proc/self/fd"), "needs /proc to name a descriptor's folder")
+    def test_law_the_plugin_folder_swapped_at_its_open(self):
+        self.law(".")
+
+    @unittest.skipUnless(os.path.isdir("/proc/self/fd"), "needs /proc to name a descriptor's folder")
+    def test_law_the_last_part_dist_swapped_at_its_open(self):
+        self.law("dist")
+
+    @unittest.skipUnless(os.path.isdir("/proc/self/fd"), "needs /proc to name a descriptor's folder")
+    def test_law_the_last_part_skills_swapped_at_its_open(self):
+        self.law("skills")
+
+    @unittest.skipUnless(os.path.isdir("/proc/self/fd"), "needs /proc to name a descriptor's folder")
+    def test_law_the_last_part_a_dist_file_swapped_at_its_open(self):
+        self.law("dist/view/notes.js")
+
+    @unittest.skipUnless(os.path.isdir("/proc/self/fd"), "needs /proc to name a descriptor's folder")
+    def test_law_the_last_part_a_skill_file_swapped_at_its_open(self):
+        self.law("skills/notes/SKILL.md")
+
+    @unittest.skipUnless(os.path.isdir("/proc/self/fd"), "needs /proc to name a descriptor's folder")
+    def test_a_file_swapped_for_a_fifo_at_its_open_is_refused(self):
+        at = os.path.join(self.tree, "plugin/notes/dist/view/notes.js")
         real, done = os.open, []
 
-        def opened(path, *args, **kw):
-            if not done and os.path.basename(os.fsdecode(path)) in names:
+        def opened(path, *args, dir_fd=None, **kw):
+            if not done and os.fsdecode(path) == "notes.js" and dir_fd is not None:
                 done.append(path)
-                swap()
-            return real(path, *args, **kw)
+                os.remove(at)
+                os.mkfifo(at)
+            return real(path, *args, dir_fd=dir_fd, **kw)
         os.open = opened
         self.addCleanup(setattr, os, "open", real)
-
-    def on_walk(self, top, swap):
-        """Run SWAP as pack begins to walk TOP (dist or skills)."""
-        walk = annex_package.walk
-
-        def walked(*args, **kw):
-            if args[1] == top:
-                swap()
-            return walk(*args, **kw)
-        annex_package.walk = walked
-        self.addCleanup(setattr, annex_package, "walk", walk)
-
-    def test_law_a_parent_folder_swapped_for_a_link(self):
-        # A folder above the file pack opens: dist/view, as the first file in
-        # it is opened; the skill's folder, as its SKILL.md is.
-        for part, names, target in (("dist/view", {"view", "index.html"}, "view"),
-                                    ("skills/notes", {"notes", "SKILL.md"}, "notes")):
-            with self.subTest(part):
-                self.setUp()
-                self.on_open(names, lambda: self.swap(part, os.path.join(self.outside(), target)))
-                self.never_outside()
-
-    def test_law_the_last_part_swapped_for_a_link(self):
-        # The part pack opens last: the folder dist or skills as the walk of
-        # it begins, and the file notes.js as it is opened.
-        for part, how, target in (("dist", ("walk", "dist"), "notes/dist"),
-                                  ("skills", ("walk", "skills"), "notes/skills"),
-                                  ("dist/view/notes.js", ("open", {"notes.js"}), "view/notes.js")):
-            with self.subTest(part):
-                self.setUp()
-                go = lambda: self.swap(part, os.path.join(self.outside(), target))
-                if how[0] == "walk":
-                    self.on_walk(how[1], go)
-                else:
-                    self.on_open(how[1], go)
-                self.never_outside()
-
-    def test_law_the_plugin_folder_swapped_for_a_link(self):
-        self.on_open({"notes", MANIFEST_NAME}, lambda: self.swap(".", os.path.join(self.outside(), "notes")))
-        self.never_outside()
-
-    def test_a_file_swapped_for_a_fifo_as_it_is_opened_is_refused(self):
-        def to_fifo():
-            at = os.path.join(self.tree, "plugin/notes/dist/view/notes.js")
-            os.remove(at)
-            os.mkfifo(at)
-        self.on_open({"notes.js"}, to_fifo)
         self.refused_pack("not a regular file")
+        self.assertTrue(done)
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root searches every folder")
+    def test_a_folder_that_cannot_be_searched_is_a_named_refusal(self):
+        at = os.path.join(self.tree, "plugin/notes/dist/view")
+        os.chmod(at, 0o600)
+        self.addCleanup(os.chmod, at, 0o755)
+        self.refused_pack("dist/view")
 
     def test_the_program_cap_is_checked_before_reading(self):
         old = annex_package.PROGRAM_MAX

@@ -750,13 +750,16 @@ def read_at(parent, name, shown):
             raise Refused(f"{shown}: {e.strerror}") from None
 
 
-def kind_at(parent, name):
+def kind_at(parent, name, shown):
     """What NAME in PARENT is, without following it: "dir", "file", "link",
-    "other", or None when it is not there."""
+    "other", or None when it is not there. Any other failure is a refusal
+    naming SHOWN."""
     try:
         mode = os.stat(name, dir_fd=parent, follow_symlinks=False).st_mode
     except FileNotFoundError:
         return None
+    except OSError as e:
+        raise Refused(f"{shown}: {e.strerror}") from None
     return ("link" if stat.S_ISLNK(mode) else "dir" if stat.S_ISDIR(mode)
             else "file" if stat.S_ISREG(mode) else "other")
 
@@ -776,7 +779,7 @@ def walk(parent, top, where):
                 path.encode("utf-8")
             except UnicodeEncodeError:
                 raise Refused(f"{where}/{path!r} is not a name in UTF-8, which a package path is") from None
-            kind = kind_at(fd, n)
+            kind = kind_at(fd, n, f"{where}/{path}")
             if kind == "link":
                 raise Refused(f"{where}/{path} is a link, and a package holds regular files and folders alone")
             if kind not in ("dir", "file"):
@@ -843,19 +846,19 @@ def plugin_root_at(at, where, folder, annex, release, repo_id, commit):
         raise Refused(f"{where}/{MANIFEST} names requires.annex, which the release writes into the packed "
                       f"manifest alone")
     skills = skills_of(manifest, f"{where}/{MANIFEST}")
-    dist = kind_at(at, "dist")
+    dist = kind_at(at, "dist", f"{where}/dist")
     if dist == "link":
         raise Refused(f"{where}/dist is a link, and a package holds regular files and folders alone")
     if dist != "dir":
         raise Refused(f"{where}/dist is not built: run the repository's build first")
     dirs, files = walk(at, "dist", where)
-    has_skills = kind_at(at, "skills") is not None
+    has_skills = kind_at(at, "skills", f"{where}/skills") is not None
     if skills and not has_skills:
         raise Refused(f"{where}/{MANIFEST} names a skill's folder and {where} holds no skills/")
     if has_skills:
         if not skills:
             raise Refused(f"{where} holds skills/ though its manifest names no skill's folder")
-        if kind_at(at, "skills") != "dir":
+        if kind_at(at, "skills", f"{where}/skills") != "dir":
             raise Refused(f"{where}/skills is not a folder")
         more_dirs, more_files = walk(at, "skills", where)
         skills_held(skills, f"{where}/{MANIFEST}", lambda path: path in more_files)
@@ -875,7 +878,7 @@ def plugin_root_at(at, where, folder, annex, release, repo_id, commit):
 def plugin_roots(top, annex, release, repo_id, commit):
     """Each plugin root under plugin/ of the repository whose descriptor is
     TOP, read part by part from descriptors; none when there is no plugin/."""
-    kind = kind_at(top, FOLDER)
+    kind = kind_at(top, FOLDER, FOLDER)
     if kind is None:
         return []
     if kind != "dir":
@@ -890,7 +893,7 @@ def plugin_roots(top, annex, release, repo_id, commit):
             except UnicodeEncodeError:
                 raise Refused(f"{FOLDER}/{folder!r} is not a name in UTF-8") from None
         for folder in sorted(listed_names, key=str.encode):
-            if kind_at(base, folder) != "dir":
+            if kind_at(base, folder, f"{FOLDER}/{folder}") != "dir":
                 raise Refused(f"{FOLDER}/{folder} is directly under plugin/, where only plugin folders sit")
             roots.append((folder, *plugin_root(base, folder, annex, release, repo_id, commit)))
     finally:
