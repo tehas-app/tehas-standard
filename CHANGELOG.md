@@ -104,6 +104,24 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   (tehas-app/tehas-factory#4621), the industry's relay and page view
   (tehas-app/tehas-industry#2586, tehas-app/tehas-industry#2587) and the
   obeya annex's bridge (tehas-app/tehas-annex-obeya#644).
+- One section for an annex package, from an empty repository to a
+  vouched release (plugins §11a, with §11, §12, §13 and §13a, and
+  minisign as a normative reference; tehas-app/tehas-standard#121). The
+  rules were spread over §3a, §4 and §11, the industry's vouch and one
+  annex's release notes. It names the repository's layout, the build,
+  the program tarball `<program>-<tag>-linux-<arch>.tar.gz` with the
+  program at the top and each plugin root under `plugin/<name>/`, the
+  claim the release workflow writes from its own inputs, the requires
+  file, the signatures with the trusted comment `<program> <tag>
+  <file>`, the release's assets, and what a vouching party checks, step
+  by step. A host's spec keeps its name for each annex's program, the
+  requires file's shape and its caps (§12).
+- The vouched set takes `annex_release`, in the same words as std4.4
+  (draft) (plugins §4, §11).
+- `tools/annex_package.py` packs an annex release's program tarball and
+  checks one as a vouching party does, the signature aside, for any
+  annex. Its tests pack a template annex, `tools/testdata/annex-template/`,
+  so nothing in the route is one annex's.
 
 ## std4.4 (draft)
 
@@ -248,6 +266,26 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   (tehas-app/tehas-factory#4621), the industry's relay and page view
   (tehas-app/tehas-industry#2586, tehas-app/tehas-industry#2587) and the
   obeya annex's bridge (tehas-app/tehas-annex-obeya#644).
+- The vouched set takes `annex_release`, the field the industry already
+  writes (plugins §4, §11; tehas-app/tehas-standard#121): the annex
+  release, the `<major>.<minor>` of the pinned tag, `2.0` for
+  `v2.0.0-rc.3`, between `tag` and `key_sha256`. An embedded plugin's
+  `requires.annex` claims exactly that value, and a host compares the
+  claim with `annex_release`, never by reading `tag`. A release tag is
+  `vX.Y.Z` with an optional `-alpha.N`, `-beta.N` or `-rc.N`.
+  `key_sha256` is the sha256 of the key's decoded bytes, for a minisign
+  key the 42 bytes of its base64 line. §11's shape had no such field
+  while the industry wrote one; the industry's API is frozen for its 2.x
+  line, so the standard takes the field as the industry writes it, and
+  the industry changes nothing. A refinement: it says what "the annex
+  release" in §11 always meant.
+- Plugins §11 is out of draft: its embedded annex plugins, the vouched
+  set and the claim are the text the industry builds and the obeya
+  annex releases against, and with `annex_release` the shape matches
+  what the industry writes, so nothing in §11 waits on a decision. The
+  route an annex author follows is std5's §11a; std4 takes none of its
+  new rules, the release's names and signatures, since std4 leaves those
+  to the host's spec (§12).
 
 ## std4.3
 
