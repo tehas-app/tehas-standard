@@ -112,15 +112,16 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   the program tarball `<program>-<tag>-linux-<arch>.tar.gz` with the
   program at the top and each plugin root under `plugin/<name>/`, the
   claim the release workflow writes from its own inputs, the requires
-  file, the signatures with the trusted comment `<program> <tag>
-  <file>`, the release's assets, and what a vouching party checks, step
-  by step. A host's spec keeps its name for each annex's program, the
+  file, the signatures, prehashed, with the trusted comment `<program>
+  <tag> <file>`, the release's assets, and what a vouching party checks,
+  step by step; a refused release has nothing of it vouched for or run. A host's spec keeps its name for each annex's program, the
   requires file's shape and its caps (§12).
 - The vouched set takes `annex_release`, in the same words as std4.4
   (draft) (plugins §4, §11).
 - `tools/annex_package.py` packs an annex release's program tarball and
   checks one as a vouching party does, the signature aside, for any
-  annex. Its tests pack a template annex, `tools/testdata/annex-template/`,
+  annex. It packs `dist/` whole, and reads the tar headers itself, so
+  that what its check takes the vouching party takes too. Its tests pack a template annex, `tools/testdata/annex-template/`,
   so nothing in the route is one annex's.
 
 ## std4.4 (draft)
@@ -279,13 +280,15 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   line, so the standard takes the field as the industry writes it, and
   the industry changes nothing. A refinement: it says what "the annex
   release" in §11 always meant.
-- Plugins §11 is out of draft: its embedded annex plugins, the vouched
-  set and the claim are the text the industry builds and the obeya
-  annex releases against, and with `annex_release` the shape matches
-  what the industry writes, so nothing in §11 waits on a decision. The
-  route an annex author follows is std5's §11a; std4 takes none of its
-  new rules, the release's names and signatures, since std4 leaves those
-  to the host's spec (§12).
+- Plugins §11 is ready to leave draft: its embedded annex plugins, the
+  vouched set and the claim are the text the industry builds and the
+  obeya annex releases against, and with `annex_release` the shape
+  matches what the industry writes, so nothing in §11 waits on a
+  decision. It is still draft text, as all of std4.4 is: §11 leaves
+  draft when std4.4 is stamped with `scripts/tag.py`, a step taken after
+  this change merges. The route an annex author follows is std5's §11a;
+  std4 takes none of its new rules, the release's names and signatures,
+  since std4 leaves those to the host's spec (§12).
 
 ## std4.3
 

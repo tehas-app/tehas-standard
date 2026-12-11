@@ -1458,7 +1458,9 @@ any annex; it names no annex.
    file with the annex's release key, in the minisign format, each with
    the trusted comment `<program> <tag> <file>`, `<file>` the asset's
    full name, and checks each signature with the public half before it
-   publishes anything. The key is the annex's own: never the vouching
+   publishes anything. Each signature is prehashed, minisign's default; a
+   legacy signature (`minisign -S -l`) is refused, and the check that
+   matches the vouching party's is `minisign -V -H -p <key> -m <file>`. The key is the annex's own: never the vouching
    party's or another annex's. Its secret half is held only by the
    release workflow's secrets, never in a repository, a command line or
    a log; its password reaches the signer on standard input. The public
@@ -1470,8 +1472,9 @@ any annex; it names no annex.
    once every asset is on it, so no one fetches a release that lacks a
    signature.
 8. **What a vouching party checks.** In this order, refusing the release
-   whole at the first step that fails, with nothing of it kept and no
-   plugin of it run:
+   whole at the first step that fails: nothing of it is vouched for or
+   run. The files it downloaded may stay where it keeps them, and are
+   never used:
    1. The tag is a release tag; the annex release is its `<major>.<minor>`.
    2. The requires file's signature holds with the annex's release key,
       and its trusted comment is `<program> <tag> <program>-<tag>-requires.json`;
@@ -1479,8 +1482,9 @@ any annex; it names no annex.
    3. The tarball's `.sha256` is exactly the line `sha256sum` writes for
       it, and its hash holds; the tarball's signature holds with the same
       key, and its trusted comment is `<program> <tag> <tarball>`.
-   4. The archive meets §3a's rules: one gzip member and nothing after the
-      tar's end but zeros; every entry a regular file or a folder; paths
+   4. The archive meets §3a's rules: one gzip member (the tool below is
+      stricter here than a host that reads every member) and nothing after
+      the tar's end but zeros; every entry a regular file or a folder; paths
       in UTF-8, plain, and no two the same; the entry count and sizes
       under the vouching party's caps.
    5. The program is there once, a regular file; every other entry sits
@@ -1509,15 +1513,17 @@ tarball and its `.sha256` from the repository, the built program and the
 claim's three inputs, the same bytes every time, and checks them before it
 writes. `python3 -I tools/annex_package.py check` runs steps 1 and 3 to 11
 on a tarball, the signatures aside, and prints the vouched entry it earns.
-It leaves the signatures to minisign: `minisign -V -p <key> -m <file>`,
-with the trusted comment it prints compared with the line above. Its
-tests pack a template annex of their own, so nothing in this route is any
-one annex's.
+It reads the tar headers itself, as the vouching party's reader does, and
+refuses each form the two could read apart, so what it takes the
+vouching party takes. It leaves the signatures to minisign:
+`minisign -V -H -p <key> -m <file>`, with the trusted comment it prints
+compared with the line above. Its tests pack a template annex of their
+own, so nothing in this route is any one annex's.
 
 *Checked:* the annex's release workflow packs with the tool, or with its
 own packer whose tarballs the tool's check takes, and runs the check on
 each tarball before it signs. The vouching party's tests show a release
-refused at each step of item 8, with nothing of it kept.
+refused at each step of item 8, with nothing of it vouched for or run.
 
 *Patterns* ([patterns.md](patterns.md) §3, §8): parse, don't validate;
 fail closed; vet the artifact you run.
@@ -1641,7 +1647,7 @@ runs them reads those sections before §2's tests.
 | An annex whose embedded UI plugin's calls a host relays | §9, the person and the framed version | The annex's tests of a call through its bridge taken as the session's person, nothing a view sends read as the person, and a call at a framed version it does not serve answered `reload` before any read or write |
 | Every host | §10, events | A test of the event list showing no event under `plugin-` or `annex-` |
 | A host that runs our own or blessed plugins | §11, trust | The audit record and provenance of each entry, and the tests §11 lists for the vetted list, its expiry, blessing and the signing job |
-| A vouching party | §11a, what a vouching party checks | Tests refusing a release whole at each step of §11a item 8, with nothing of it kept, and the vouched entry it writes, `annex_release` included |
+| A vouching party | §11a, what a vouching party checks | Tests refusing a release whole at each step of §11a item 8, with nothing of it vouched for or run, and the vouched entry it writes, `annex_release` included |
 | A host that runs embedded annex plugins | §11, embedded annex plugins | Tests showing an embedded plugin in a vouched annex package running with full access, the same plugin installed on its own or sideloaded refused at the read and getting none of it, a plugin whose repository id, commit or package digest differs from its vouched entry getting no standing, an annex refused whole, naming the kind and the holder, when its embedded plugin asks an answer kind another plugin holds, at turn on or at a new release's vouch, each annex carrying one refused whole, naming the kind, when two embedded plugins asking one kind would turn on together, and the standing ending with the annex |
 | A host that runs adapter plugins | §2a, adapter plugins | Tests refusing `kind: "adapter"` from a plugin that is not blessed and a request outside the routes of the port call in flight |
 | A host that loads cycle plugins | §2b, cycle plugins | Tests refusing `kind: "cycle"` from a plugin that is not blessed and `cycle:<role>` for a role that reviews, and the cycle and vetting tests §2b lists |
