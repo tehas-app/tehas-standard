@@ -288,6 +288,27 @@ class Pack(Case):
                     f.write(text)
                 self.refused_pack(said)
 
+    def test_a_manifest_that_is_a_link_is_refused(self):
+        at = os.path.join(self.tree, "plugin/notes/tehas-plugin.json")
+        os.rename(at, os.path.join(self.tmp, "outside.json"))
+        os.symlink(os.path.join(self.tmp, "outside.json"), at)
+        self.refused_pack("not a regular file")
+
+    def test_a_program_that_is_a_fifo_is_refused(self):
+        fifo = os.path.join(self.tmp, "fifo")
+        os.mkfifo(fifo)
+        self.refused_pack("not a regular file", program=fifo)
+
+    def test_a_manifest_nested_too_deep_is_a_named_refusal(self):
+        at = os.path.join(self.tree, "plugin/notes/tehas-plugin.json")
+        with open(at, encoding="utf-8") as f:
+            text = f.read()
+        for depth in (1500, 100000):
+            with self.subTest(depth):
+                with open(at, "w", encoding="utf-8") as f:
+                    f.write(text.replace('"plugin": 2', '"deep": ' + "[" * depth + "]" * depth + ', "plugin": 2'))
+                self.refused_pack("deep")
+
     def test_a_manifest_naming_another_plugin_is_refused(self):
         self.edit_manifest(name="other")
         self.refused_pack("plugin/<name>")
@@ -355,15 +376,32 @@ class Pack(Case):
         self.edit_manifest(skills=None)
         self.check(self.pack())
 
+    def test_a_skill_named_by_its_folder_or_its_file_packs(self):
+        for skills in (["skills/notes"], ["skills/notes/SKILL.md"]):
+            with self.subTest(skills):
+                self.edit_manifest(skills=skills)
+                self.check(self.pack())
+                shutil.rmtree(self.out)
+
+    def test_a_skill_folder_without_skill_md_is_refused(self):
+        os.remove(os.path.join(self.tree, "plugin/notes/skills/notes/SKILL.md"))
+        with open(os.path.join(self.tree, "plugin/notes/skills/notes/README.md"), "w", encoding="utf-8") as f:
+            f.write("x\n")
+        for skills in (["skills/notes"], ["skills/notes/README.md"]):
+            with self.subTest(skills):
+                self.edit_manifest(skills=skills)
+                self.refused_pack("SKILL.md")
+
     def test_a_skill_path_outside_the_grammar_is_refused(self):
-        for skills in (["notes"], ["skills/notes/SKILL.md", ".."], ["skills/../x"], ["skills/./x"],
-                       ["skills/notes/SKILL.md", "skills/no tes/x"], ["skills/notes/"]):
+        for skills in (["notes"], ["skills/notes", ".."], ["skills/../x"], ["skills/./x"], ["skills"],
+                       ["skills/notes", "skills/no tes"], ["skills/notes/"], ["skills//SKILL.md"],
+                       ["skills/notes/a/SKILL.md"]):
             with self.subTest(skills):
                 self.edit_manifest(skills=skills)
                 self.refused_pack("skill")
 
     def test_a_named_skill_file_that_is_not_there_is_refused(self):
-        self.edit_manifest(skills=["skills/notes/SKILL.md", "skills/notes/OTHER.md"])
+        self.edit_manifest(skills=["skills/notes", "skills/notes/OTHER.md"])
         self.refused_pack("skills/notes/OTHER.md")
 
     def test_skills_must_match_the_manifest(self):
@@ -389,6 +427,10 @@ class Check(Case):
         at = self.write(package(root()))
         said = self.check(at)
         self.assertEqual([p["name"] for p in said["plugins"]], ["notes"])
+
+    def test_a_skill_named_by_its_folder_holds(self):
+        files = {"tehas-plugin.json": manifest(skills=["skills/notes"]), "skills/notes/SKILL.md": b"---\n"}
+        self.check(self.write(package(root(files=files))))
 
     def test_two_plugins_of_one_build_hold(self):
         at = self.write(package(root(), root("rooms", files={"tehas-plugin.json": manifest("rooms")})))
@@ -436,6 +478,7 @@ class Check(Case):
             ({"tehas-plugin.json": manifest(), "skills/notes/SKILL.md": b""}, "skills/"),
             ({"tehas-plugin.json": manifest(skills=["skills/notes/SKILL.md"])}, "skills/"),
             ({"tehas-plugin.json": manifest(skills=[".."]), "skills/x": b""}, "skill"),
+            ({"tehas-plugin.json": manifest(skills=["skills/notes"]), "skills/notes/README.md": b""}, "SKILL.md"),
         ]:
             with self.subTest(said):
                 self.refused_check(self.write(package(root(files=files))), said)
@@ -650,6 +693,44 @@ class Raw(Case):
         self.refused_raw(self.good() + pax([("path", "plugin/notes/dist/a"), ("path", "plugin/notes/dist/b")])
                          + member("x"), "twice")
 
+    def program_with_pax(self, records, header_size, data):
+        """The program entry behind a pax header whose size the vouching
+        party may read otherwise; the rest a good package."""
+        body = records + header(PROGRAM, size=header_size) + data + b"\x00" * (-len(data) % 512)
+        return body + raw_entries([("plugin/", "d", b"")] + root())
+
+    def test_a_newline_in_a_pax_value_is_refused(self):
+        # The vouching party's reader splits pax data at every newline, so a
+        # value holding one hides a later size or path from it.
+        data = b"#!/bin/sh\n" + b"x" * 90
+        body = self.program_with_pax(pax([("uname", "a\nb"), ("size", str(len(data)))]), 0, data)
+        self.refused_raw(body, "newline")
+        path = pax([("path", "plugin/notes/dist/x\ny")]) + member("plugin/notes/src/", typeflag=b"5")
+        self.refused_raw(self.good() + path, "newline")
+
+    def test_an_empty_line_in_a_pax_header_is_refused(self):
+        body = pax([("uname", "x\n"), ("path", "plugin/notes/dist/view/index.html")]) + member("evil", b"x")
+        self.refused_raw(self.good() + body, "newline")
+        raw = b"11 uname=x\n\n"
+        self.refused_raw(self.good() + member("././@PaxHeader", raw, b"x") + member("plugin/notes/dist/a"),
+                         "pax record")
+
+    def test_a_pax_header_not_ending_in_a_newline_is_refused(self):
+        self.refused_raw(self.good() + member("././@PaxHeader", b"11 uname=x", b"x") + member("plugin/notes/dist/a"),
+                         "pax record")
+
+    def test_a_pax_length_the_crate_reads_otherwise_is_refused(self):
+        self.refused_raw(self.good() + member("././@PaxHeader", b"+11 uname=x\n", b"x")
+                         + member("plugin/notes/dist/a"), "pax record")
+
+    def test_numbers_too_long_are_named_refusals(self):
+        big = member("././@PaxHeader", b"9" * 5000 + b" uname=x\n", b"x") + member("plugin/notes/dist/a")
+        self.refused_raw(self.good() + big, "pax record")
+        body = pax([("size", "1" * 5000)]) + member("plugin/notes/dist/a")
+        self.refused_raw(self.good() + body, "size")
+        body = pax([("size", "99999999999999999999")]) + member("plugin/notes/dist/a")
+        self.refused_raw(self.good() + body, "size")
+
     def test_a_malformed_pax_record_is_refused(self):
         bad = member("././@PaxHeader", b"99 path=x\n", b"x")
         self.refused_raw(self.good() + bad + member("plugin/notes/dist/a"), "pax record")
@@ -758,6 +839,19 @@ class Json(Case):
     def test_skills_null_is_no_skills(self):
         files = {"tehas-plugin.json": manifest(skills=None)}
         self.check(self.write(package(root(files=files))))
+
+    def test_the_key_line_is_trimmed_as_the_vouching_party_trims_it(self):
+        raw = b"Ed" + bytes(40)
+        line = base64.b64encode(raw).decode()
+        self.assertEqual(annex_package.key_sha256(f"c\n\u3000{line}\u2028\n"), sha(raw))
+        for odd in ("\x1c", "\x1f"):
+            with self.subTest(repr(odd)):
+                with self.assertRaises(annex_package.Refused):
+                    annex_package.key_sha256(f"c\n{line}{odd}\n")
+
+    def test_a_manifest_nested_too_deep_is_refused(self):
+        deep = manifest()[:-2] + b', "deep": ' + b"[" * 1500 + b"]" * 1500 + b"}\n"
+        self.refused_check(self.write(package(root(files={"tehas-plugin.json": deep}))), "deep")
 
     def test_the_key_lines_are_split_as_the_vouching_party_splits_them(self):
         raw = b"Ed" + bytes(40)

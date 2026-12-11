@@ -18,9 +18,10 @@ plugin folder of the repository `--root`: its `tehas-plugin.json`, its
 built `dist/` whole and its `skills/` when the manifest names skills, and
 the index `tehas-package.sha256`. Source, tests, the prototype and its
 oracle stay in the repository, outside `dist/`. A link, a dot file, a name
-not in UTF-8 or anything but a regular file or a folder in what is packed
-is refused. The manifest names skills as the host's schema does, as paths
-`skills/<id>/<file>`; each must be a file the package carries, and each
+not in UTF-8 or anything but a regular file or a folder in what is packed,
+the manifest and the program included, is refused. The manifest names each
+skill by its folder, `skills/<name>`, or by a file in it,
+`skills/<name>/<file>`; each named folder must hold `SKILL.md`, and each
 folder under `skills/` must be named. A repository with no `plugin/` packs
 the program alone.
 
@@ -100,13 +101,22 @@ PAX_KEYS = {"path", "size", "mtime", "atime", "ctime", "uid", "gid", "uname", "g
 REGULAR, FOLDER_TYPE, PAX, LONG_NAME = (b"0", b"\x00"), b"5", b"x", b"L"
 REFUSED_TYPES = {b"g": "a pax global header", b"S": "a GNU sparse file", b"K": "a GNU long link name"}
 USTAR_MAGIC, GNU_MAGIC = b"ustar\x0000", b"ustar  \x00"
-SKILL_PATH = re.compile(r"skills(?:/[A-Za-z0-9._-]+){2,}")  # tehas's manifest schema: skills/<id>/<file>
+# A skill by its folder, skills/<name> (§3c, §4), or by a file in it,
+# skills/<name>/<file>: both are paths the host schema's pattern takes.
+SKILL_PART = re.compile(r"[A-Za-z0-9._-]+")
+SKILL_FILE = "SKILL.md"
+DIGITS_MAX = 20  # u64 has 20 decimal digits; no number read is longer
+U64_MAX = 2 ** 64 - 1
+# What Rust's str::trim takes away, Unicode White_Space; Python's strip()
+# also takes \x1c to \x1f, which it keeps.
+WHITE_SPACE = "\t\n\x0b\x0c\r \x85\xa0\u1680" + "".join(map(chr, range(0x2000, 0x200B))) + \
+    "\u2028\u2029\u202f\u205f\u3000"
 TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(?:alpha|beta|rc)\.(?:0|[1-9][0-9]*))?")
 NAME = re.compile(r"[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*")  # the annex name grammar (§11)
 PLUGIN_NAME = re.compile(r"[a-z][a-z0-9]{0,11}")  # tehas's manifest schema's plugin name
 COMMIT = re.compile(r"[0-9a-f]{40}")
 HEX64 = re.compile(rb"[0-9a-f]{64}")
-NAMED_PATHS = ("dist/", "skills/")
+NAMED_PATHS = ("dist/",)
 SIGNATURE_STEP = ("signatures are not checked here: check the tarball and the requires file each with "
                   "minisign -V -H -p <the annex's release key> -m <file>, prehashed, its trusted comment "
                   "\"{program} {tag} <file>\"")
@@ -159,7 +169,7 @@ def key_sha256(text):
     if len(lines) < 2:
         raise Refused("the release key: no base64 line after the comment")
     try:
-        raw = base64.b64decode(lines[1].strip(), validate=True)
+        raw = base64.b64decode(lines[1].strip(WHITE_SPACE), validate=True)
     except binascii.Error as e:
         raise Refused(f"the release key: its base64 line does not read: {e}") from None
     if len(raw) != 42:
@@ -219,28 +229,44 @@ def read_json(data, where):
         return dict(pairs)
     try:
         value = json.loads(text, object_pairs_hook=once, parse_constant=constant)
+        surrogates(value)
     except ValueError as e:
         raise Refused(f"{where} does not read as JSON: {e}") from None
-    surrogates(value)
+    except RecursionError:
+        raise Refused(f"{where} nests deeper than this reader follows") from None
     if not isinstance(value, dict):
         raise Refused(f"{where} is not a JSON object")
     return value
 
 
 def skills_of(manifest, where):
-    """The skill paths the manifest names; `null` names none, as the
-    vouching party reads it. Each is a path `skills/<id>/<file>` of the
-    host's schema, with no `.` or `..` part."""
+    """The skills the manifest names; `null` names none, as the vouching
+    party reads it. Each is a skill's folder, `skills/<name>`, or a file in
+    it, `skills/<name>/<file>`, with no empty, `.` or `..` part."""
     skills = manifest.get("skills")
     if skills is None:
         return []
     if not (isinstance(skills, list) and all(isinstance(s, str) for s in skills)):
         raise Refused(f"{where}: skills is not a list of skill paths")
     for s in skills:
-        if not SKILL_PATH.fullmatch(s) or not plain(s):
-            raise Refused(f"{where}: skills names {s!r}, which is not a skill path: skills/<id>/<file>, of "
-                          f"letters, digits, '.', '_' and '-', with no '.' or '..' part")
+        parts = s.split("/")
+        if not (parts[0] == "skills" and len(parts) in (2, 3) and plain(s)
+                and all(SKILL_PART.fullmatch(x) for x in parts[1:])):
+            raise Refused(f"{where}: skills names {s!r}, which is not a skill: its folder skills/<name>, or "
+                          f"a file in it, skills/<name>/<file>, of letters, digits, '.', '_' and '-', with no "
+                          f"empty, '.' or '..' part")
     return skills
+
+
+def skills_held(skills, where, holds):
+    """Each named skill's folder holds SKILL.md, and a named file is there:
+    HOLDS answers whether the root holds a file at a path."""
+    for s in skills:
+        folder = "/".join(s.split("/")[:2])
+        if not holds(f"{folder}/{SKILL_FILE}"):
+            raise Refused(f"{where} names the skill {s}, and {folder}/{SKILL_FILE} is not in the package")
+        if s.count("/") == 2 and not holds(s):
+            raise Refused(f"{where} names {s}, which is not a file the package carries")
 
 
 # The check, as a vouching party reads a package.
@@ -249,41 +275,52 @@ def octal(field, what, at, name):
     """A numeric header field as octal digits, padded with spaces or NULs.
     A base-256 field is refused: the pack never writes one."""
     digits = field.split(b"\x00", 1)[0].strip(b" ")
-    if not digits or not all(0x30 <= b <= 0x37 for b in digits):
+    if not digits or len(digits) > 22 or not all(0x30 <= b <= 0x37 for b in digits):
         raise Refused(f"{name} does not read as a tarball: the {what} field of the header at byte {at} "
                       f"is not octal digits")
     return int(digits, 8)
 
 
+def number(digits):
+    """Decimal digits as an int, at most DIGITS_MAX of them and within u64,
+    or None: no number read here is longer."""
+    if not (0 < len(digits) <= DIGITS_MAX and digits.isdigit() and digits.isascii()):
+        return None
+    n = int(digits)
+    return n if n <= U64_MAX else None
+
+
 def pax_records(data, at, name):
-    """The records of a pax header, each `<length> <key>=<value>\n`, each
-    key once and of PAX_KEYS."""
-    records, i = {}, 0
-    bad = f"{name}: the pax header at byte {at} does not hold a pax record at byte {{}}"
-    while i < len(data):
-        space = data.find(b" ", i)
-        length = data[i:space]
-        if space < 0 or not length.isdigit() or length.startswith(b"0"):
-            raise Refused(bad.format(i))
-        record = data[i:i + int(length)]
-        if len(record) != int(length) or not record.endswith(b"\n"):
-            raise Refused(bad.format(i))
-        key, eq, value = record[space - i + 1:-1].partition(b"=")
+    """The records of a pax header, read so that the vouching party's
+    reader reads the same ones: it splits the data at every newline and
+    takes a line only when its length, counting the newline, is the one
+    the line gives. So the data ends with a newline, every line is one
+    record, no value holds a newline, and no line is empty. Each key is
+    of PAX_KEYS and held once."""
+    bad = (f"{name}: the pax header at byte {at} does not hold a pax record at line {{}}: each record is one "
+           f"line, its length counting its newline, with no newline inside a value and no empty line")
+    if not data.endswith(b"\n"):
+        raise Refused(bad.format(1))
+    records = {}
+    for n, line in enumerate(data[:-1].split(b"\n"), 1):
+        space = line.find(b" ")
+        length = number(line[:space]) if space > 0 and not line.startswith(b"0") else None
+        key, eq, value = line[space + 1:].partition(b"=")
+        if length != len(line) + 1 or not eq:
+            raise Refused(bad.format(n))
         try:
             key = key.decode("utf-8")
         except UnicodeDecodeError:
-            raise Refused(bad.format(i)) from None
-        if not eq:
-            raise Refused(bad.format(i))
+            raise Refused(bad.format(n)) from None
         if key not in PAX_KEYS:
             raise Refused(f"{name}: the pax header at byte {at} holds the key {key!r}, which a package never "
                           f"carries: only {', '.join(sorted(PAX_KEYS))}")
         if key in records:
             raise Refused(f"{name}: the pax header at byte {at} holds {key} twice")
         records[key] = value
-        i += int(length)
-    if "size" in records and not (records["size"].isdigit() and records["size"].isascii()):
-        raise Refused(f"{name}: the pax header at byte {at} gives a size that is not a number")
+    if "size" in records and number(records["size"]) is None:
+        raise Refused(f"{name}: the pax header at byte {at} gives a size that is not a number of at most "
+                      f"{DIGITS_MAX} digits within u64")
     return records
 
 
@@ -325,7 +362,7 @@ def entries(raw, name):
                           f"{REFUSED_TYPES[kind]}, which a package never holds")
         size = octal(h[124:136], "size", at, name)
         if records is not None and "size" in records and kind not in (PAX, LONG_NAME):
-            size = int(records["size"])
+            size = number(records["size"])
         start = at + BLOCK
         data = raw[start:start + size]
         if len(data) != size:
@@ -535,9 +572,7 @@ def vouch(data, name, annex, program, tag, key=None):
         skills = skills_of(manifest, f"{where}/{MANIFEST}")
         repo_id, commit = claims(f"{where}/{MANIFEST}", folder, manifest, annex, release)
         root_of(where, held, tops, bool(skills))
-        for s in skills:
-            if s not in held:
-                raise Refused(f"{where}/{MANIFEST} names the skill file {s}, which the root does not hold")
+        skills_held(skills, f"{where}/{MANIFEST}", lambda path: path in held)
         digest = index(where, held)
         if first is None:
             first = (folder, repo_id, commit)
@@ -555,19 +590,33 @@ def vouch(data, name, annex, program, tag, key=None):
     return vouched
 
 
+def read_regular(path, shown, cap=None, follow=True):
+    """The bytes of PATH, opened without blocking and then checked on the
+    open descriptor: a regular file, and at most CAP bytes, before
+    anything is read. With FOLLOW false a link is refused too."""
+    flags = os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0) | (0 if follow else os.O_NOFOLLOW)
+    try:
+        fd = os.open(path, flags)
+    except OSError as e:
+        if not follow and os.path.islink(path):
+            raise Refused(f"{shown} is a link, not a regular file") from None
+        raise Refused(f"{shown}: {e.strerror}") from None
+    st = os.fstat(fd)
+    if not stat.S_ISREG(st.st_mode) or (cap is not None and st.st_size > cap):
+        os.close(fd)
+        raise Refused(f"{shown} is not a regular file" if not stat.S_ISREG(st.st_mode)
+                      else f"{shown} is more than {cap} bytes")
+    with os.fdopen(fd, "rb") as f:
+        try:
+            return f.read() if cap is None else f.read(cap + 1)
+        except OSError as e:
+            raise Refused(f"{shown}: {e.strerror}") from None
+
+
 def read_capped(path, shown, cap):
     """The bytes of the regular file PATH, refused past CAP bytes before
     anything is read: a FIFO, a device or a huge file reads nothing."""
-    try:
-        st = os.stat(path)
-        if not stat.S_ISREG(st.st_mode):
-            raise Refused(f"{shown} is not a regular file")
-        if st.st_size > cap:
-            raise Refused(f"{shown} is more than {cap} bytes")
-        with open(path, "rb") as f:
-            data = f.read(cap + 1)
-    except OSError as e:
-        raise Refused(f"{shown}: {e.strerror}") from None
+    data = read_regular(path, shown, cap)
     if len(data) > cap:
         raise Refused(f"{shown} is more than {cap} bytes")
     return data
@@ -637,7 +686,7 @@ def walk(base, top, where):
 
 
 def named_paths(value):
-    """Every string in the manifest that names a path under dist/ or skills/."""
+    """Every string in the manifest that names a path under dist/."""
     if isinstance(value, dict):
         for v in value.values():
             yield from named_paths(v)
@@ -656,11 +705,8 @@ def plugin_root(base, folder, annex, release, repo_id, commit):
         raise Refused(f"{where} is not a plugin folder: a plugin name is a lower-case letter and up to "
                       f"eleven lower-case letters or digits")
     at = os.path.join(base, folder)
-    try:
-        with open(os.path.join(at, MANIFEST), "rb") as f:
-            manifest = read_json(f.read(), f"{where}/{MANIFEST}")
-    except OSError as e:
-        raise Refused(f"{where}/{MANIFEST}: {e.strerror}") from None
+    manifest = read_json(read_regular(os.path.join(at, MANIFEST), f"{where}/{MANIFEST}", follow=False),
+                         f"{where}/{MANIFEST}")
     if manifest.get("name") != folder:
         raise Refused(f"{where}/{MANIFEST}: name is {manifest.get('name')!r}: a plugin folder is plugin/<name>, "
                       f"<name> the plugin's manifest name")
@@ -688,6 +734,7 @@ def plugin_root(base, folder, annex, release, repo_id, commit):
         if os.path.islink(os.path.join(at, "skills")) or not os.path.isdir(os.path.join(at, "skills")):
             raise Refused(f"{where}/skills is not a folder")
         more_dirs, more_files = walk(at, "skills", where)
+        skills_held(skills, f"{where}/{MANIFEST}", lambda path: path in more_files)
         named = {s.split("/")[1] for s in skills}
         for d in more_dirs + more_files:
             parts = d.split("/")
@@ -735,18 +782,12 @@ def pack(root, program, program_name, annex, tag, arch, repo_id, commit, out):
         raise Refused(f"commit {commit!r} is not 40 lower-case hex digits: the commit the release is built from")
     if not os.path.lexists(program):
         raise Refused(f"no program at {program}")
-    if not stat.S_ISREG(os.lstat(program).st_mode):
-        raise Refused(f"{program} is not a regular file")
     name = tarball_name(program_name, tag, arch)
     target = os.path.join(out, name)
     for at in (target, target + ".sha256"):
         if os.path.lexists(at):
             raise Refused(f"{at} is there already, and a pack never overwrites")
-    try:
-        with open(program, "rb") as f:
-            program_bytes = f.read()
-    except OSError as e:
-        raise Refused(f"{program}: {e.strerror}") from None
+    program_bytes = read_regular(program, program, follow=False)
     base = os.path.join(root, FOLDER)
     roots = []
     if os.path.lexists(base):
@@ -822,6 +863,9 @@ def main(argv=None):
         return 1
     except OSError as e:
         print(f"annex_package: {e.filename}: {e.strerror}", file=sys.stderr)
+        return 1
+    except RecursionError:
+        print("annex_package: the input nests deeper than this reader follows", file=sys.stderr)
         return 1
     return 0
 
