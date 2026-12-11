@@ -15,12 +15,14 @@ annex, no program and no repository.
 `.sha256` in the `sha256sum` format. The tarball holds the program at the
 top, as `--program-name`, mode 0755, and one root `plugin/<name>/` for each
 plugin folder of the repository `--root`: its `tehas-plugin.json`, its
-built `dist/` and its `skills/` when the manifest names skills, and the
-index `tehas-package.sha256`. Source, tests, the prototype and its oracle
-stay in the repository. Folders named `node_modules`, `prototype` or
-`tests` inside `dist/` are left out; a link, a dot file or anything but a
-regular file or a folder in what is packed is refused. A repository with
-no `plugin/` packs the program alone.
+built `dist/` whole and its `skills/` when the manifest names skills, and
+the index `tehas-package.sha256`. Source, tests, the prototype and its
+oracle stay in the repository, outside `dist/`. A link, a dot file, a name
+not in UTF-8 or anything but a regular file or a folder in what is packed
+is refused. The manifest names skills as the host's schema does, as paths
+`skills/<id>/<file>`; each must be a file the package carries, and each
+folder under `skills/` must be named. A repository with no `plugin/` packs
+the program alone.
 
 The claim is written into each packed manifest from the arguments, never
 from the source tree: `requires.annex` as `{"<annex>": "<major>.<minor>"}`
@@ -35,7 +37,10 @@ gzip member with no name and time 0. The pack then checks its own bytes as
 `check` does before it writes anything, and never overwrites a file.
 
 `check` reads a packed tarball as a vouching party does before it vouches
-(tehas: the industry's annex apply), apart from the signature: its name,
+(tehas: the industry's annex apply), apart from the signature. It reads
+the tar headers itself, 512 bytes at a time, as that reader does, and
+refuses every form it cannot read the same way: anything `check` takes,
+the vouching party takes. It checks the file's name,
 its `.sha256` beside it, the archive's rules, the program once, every other
 entry a regular file or a folder under `plugin/`, each plugin root holding
 what a release package holds, its index complete and holding, and each
@@ -47,10 +52,11 @@ key file) and `plugins`.
 
 Signatures are not this tool's. The release workflow signs the tarball and
 the release's requires file with the annex's release key, each with the
-trusted comment `<program> <tag> <file>`, and the vouching party checks
-each before it reads the bytes: `minisign -V -p <key> -m <file>`, and the
-trusted comment it prints compared with that line. signify carries no
-trusted comment, so it is not enough on its own.
+trusted comment `<program> <tag> <file>`, prehashed (minisign's default;
+a legacy signature, `minisign -S -l`, is refused), and the vouching party
+checks each before it reads the bytes: `minisign -V -H -p <key> -m <file>`,
+and the trusted comment it prints compared with that line. signify carries
+no trusted comment, so it is not enough on its own.
 
 Exit 0 when the pack or the check holds, 1 when it is refused, naming why,
 and 2 for a bad command line. Needs python3 (3.11 or later) and nothing
@@ -77,7 +83,6 @@ MANIFEST = "tehas-plugin.json"
 INDEX = "tehas-package.sha256"
 FOLDER = "plugin"
 ROOT_FOLDERS = ("dist", "skills")
-LEFT_OUT = {"node_modules", "prototype", "tests"}  # folders a checkout may hold in dist/; never packed
 ARCHES = ("x86_64", "aarch64")
 CLAIM = ("repo_id", "commit")
 PROGRAM_MAX = 256 * 1024 * 1024  # the vouching party's caps (tehas: the industry's annex apply)
@@ -85,14 +90,25 @@ PLUGIN_ENTRIES_MAX = 1024
 PLUGIN_BYTES_MAX = 64 * 1024 * 1024
 PADDING_MAX = 1024 * 1024  # zeros after the tar's end; GNU tar pads to its record
 UNPACKED_MAX = PROGRAM_MAX + PLUGIN_BYTES_MAX + 16 * 1024 * 1024  # headers and padding besides
+COMPRESSED_MAX = UNPACKED_MAX + 1024 * 1024  # what is read of the tarball, before it is unpacked
+KEY_MAX = 4096  # a minisign public key file is two short lines
+BLOCK = 512
+# The pax keys a header may carry. Everything else is refused, GNU.sparse.*
+# and linkpath among them: the vouching party's reader ignores them, so a
+# reader that honoured one would read another archive.
+PAX_KEYS = {"path", "size", "mtime", "atime", "ctime", "uid", "gid", "uname", "gname"}
+REGULAR, FOLDER_TYPE, PAX, LONG_NAME = (b"0", b"\x00"), b"5", b"x", b"L"
+REFUSED_TYPES = {b"g": "a pax global header", b"S": "a GNU sparse file", b"K": "a GNU long link name"}
+USTAR_MAGIC, GNU_MAGIC = b"ustar\x0000", b"ustar  \x00"
+SKILL_PATH = re.compile(r"skills(?:/[A-Za-z0-9._-]+){2,}")  # tehas's manifest schema: skills/<id>/<file>
 TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(?:alpha|beta|rc)\.(?:0|[1-9][0-9]*))?")
 NAME = re.compile(r"[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*")  # the annex name grammar (§11)
 PLUGIN_NAME = re.compile(r"[a-z][a-z0-9]{0,11}")  # tehas's manifest schema's plugin name
 COMMIT = re.compile(r"[0-9a-f]{40}")
 HEX64 = re.compile(rb"[0-9a-f]{64}")
-DIST_PATH = "dist/"
+NAMED_PATHS = ("dist/", "skills/")
 SIGNATURE_STEP = ("signatures are not checked here: check the tarball and the requires file each with "
-                  "minisign -V -p <the annex's release key> -m <file>, its trusted comment "
+                  "minisign -V -H -p <the annex's release key> -m <file>, prehashed, its trusted comment "
                   "\"{program} {tag} <file>\"")
 
 
@@ -134,7 +150,12 @@ def key_sha256(text):
     """The vouched set's `key_sha256`: the sha256 of the 42 decoded bytes of
     the minisign public key's base64 line (2 algorithm, 8 key id, 32 key),
     so its comment and its line endings never change the value."""
-    lines = text.splitlines()
+    # Split as the vouching party splits it: at \n alone, a \r before it
+    # dropped, and no empty line after a last \n.
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    lines = [line[:-1] if line.endswith("\r") else line for line in lines]
     if len(lines) < 2:
         raise Refused("the release key: no base64 line after the comment")
     try:
@@ -162,8 +183,32 @@ def plain(path):
 
 
 def read_json(data, where):
-    """One JSON object, each key held once at every depth: a reader that
-    kept the other of a pair would read another manifest."""
+    """One JSON object as the vouching party's reader takes it: UTF-8 with
+    no byte order mark, no NaN or Infinity, no lone surrogate, each key held
+    once at every depth: a reader that kept the other of a pair would read
+    another manifest."""
+    if data.startswith(b"\xef\xbb\xbf"):
+        raise Refused(f"{where} begins with a byte order mark: a manifest is UTF-8 with none")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise Refused(f"{where} is not UTF-8: {e}") from None
+
+    def constant(c):
+        raise Refused(f"{where} holds {c}, which JSON does not have")
+
+    def surrogates(v):
+        if isinstance(v, str):
+            if any(0xD800 <= ord(c) <= 0xDFFF for c in v):
+                raise Refused(f"{where} holds a lone surrogate, which a JSON reader refuses")
+        elif isinstance(v, dict):
+            for k, x in v.items():
+                surrogates(k)
+                surrogates(x)
+        elif isinstance(v, list):
+            for x in v:
+                surrogates(x)
+
     def once(pairs):
         seen = set()
         for k, _ in pairs:
@@ -173,26 +218,150 @@ def read_json(data, where):
             seen.add(k)
         return dict(pairs)
     try:
-        value = json.loads(data, object_pairs_hook=once)
+        value = json.loads(text, object_pairs_hook=once, parse_constant=constant)
     except ValueError as e:
         raise Refused(f"{where} does not read as JSON: {e}") from None
+    surrogates(value)
     if not isinstance(value, dict):
         raise Refused(f"{where} is not a JSON object")
     return value
 
 
 def skills_of(manifest, where):
-    skills = manifest.get("skills", [])
+    """The skill paths the manifest names; `null` names none, as the
+    vouching party reads it. Each is a path `skills/<id>/<file>` of the
+    host's schema, with no `.` or `..` part."""
+    skills = manifest.get("skills")
+    if skills is None:
+        return []
     if not (isinstance(skills, list) and all(isinstance(s, str) for s in skills)):
-        raise Refused(f"{where}: skills is not a list of skill folder names")
+        raise Refused(f"{where}: skills is not a list of skill paths")
+    for s in skills:
+        if not SKILL_PATH.fullmatch(s) or not plain(s):
+            raise Refused(f"{where}: skills names {s!r}, which is not a skill path: skills/<id>/<file>, of "
+                          f"letters, digits, '.', '_' and '-', with no '.' or '..' part")
     return skills
 
 
 # The check, as a vouching party reads a package.
 
+def octal(field, what, at, name):
+    """A numeric header field as octal digits, padded with spaces or NULs.
+    A base-256 field is refused: the pack never writes one."""
+    digits = field.split(b"\x00", 1)[0].strip(b" ")
+    if not digits or not all(0x30 <= b <= 0x37 for b in digits):
+        raise Refused(f"{name} does not read as a tarball: the {what} field of the header at byte {at} "
+                      f"is not octal digits")
+    return int(digits, 8)
+
+
+def pax_records(data, at, name):
+    """The records of a pax header, each `<length> <key>=<value>\n`, each
+    key once and of PAX_KEYS."""
+    records, i = {}, 0
+    bad = f"{name}: the pax header at byte {at} does not hold a pax record at byte {{}}"
+    while i < len(data):
+        space = data.find(b" ", i)
+        length = data[i:space]
+        if space < 0 or not length.isdigit() or length.startswith(b"0"):
+            raise Refused(bad.format(i))
+        record = data[i:i + int(length)]
+        if len(record) != int(length) or not record.endswith(b"\n"):
+            raise Refused(bad.format(i))
+        key, eq, value = record[space - i + 1:-1].partition(b"=")
+        try:
+            key = key.decode("utf-8")
+        except UnicodeDecodeError:
+            raise Refused(bad.format(i)) from None
+        if not eq:
+            raise Refused(bad.format(i))
+        if key not in PAX_KEYS:
+            raise Refused(f"{name}: the pax header at byte {at} holds the key {key!r}, which a package never "
+                          f"carries: only {', '.join(sorted(PAX_KEYS))}")
+        if key in records:
+            raise Refused(f"{name}: the pax header at byte {at} holds {key} twice")
+        records[key] = value
+        i += int(length)
+    if "size" in records and not (records["size"].isdigit() and records["size"].isascii()):
+        raise Refused(f"{name}: the pax header at byte {at} gives a size that is not a number")
+    return records
+
+
+def entries(raw, name):
+    """The members of the tar RAW, each (path bytes, type, data as stored),
+    read header by header as the vouching party's reader reads them: a
+    GNU long name or else a pax path over the header's path, a ustar prefix
+    joined, a pax size over the header's. What that reader would read
+    otherwise, or not at all, is refused. Ends at the first zero block."""
+    zero = bytes(BLOCK)
+    at, long_name, records = 0, None, None
+    while True:
+        if at == len(raw):
+            raise Refused(f"{name} does not read as a tarball: no end of archive, the zero block")
+        if at + BLOCK > len(raw):
+            raise Refused(f"{name} does not read as a tarball: it ends inside the header at byte {at}")
+        h = raw[at:at + BLOCK]
+        if h == zero:
+            if long_name is not None or records is not None:
+                raise Refused(f"{name}: an extension header before byte {at} describes no member")
+            rest = raw[at + BLOCK:]
+            if rest.strip(b"\x00"):
+                raise Refused(f"{name} holds data after the end of its tar")
+            if len(rest) > PADDING_MAX:
+                raise Refused(f"{name} holds more than {PADDING_MAX} bytes of padding after the end of its tar")
+            return
+        if sum(h[:148]) + sum(h[156:]) + 8 * 32 != octal(h[148:156], "checksum", at, name):
+            raise Refused(f"{name} does not read as a tarball: the header at byte {at} has a bad checksum "
+                          f"(the unsigned sum)")
+        magic = h[257:265]
+        if magic not in (USTAR_MAGIC, GNU_MAGIC):
+            raise Refused(f"{name} does not read as a tarball: the header at byte {at} is neither ustar nor GNU")
+        if magic == GNU_MAGIC and h[345:500].strip(b"\x00"):
+            raise Refused(f"{name}: the GNU header at byte {at} holds bytes in the ustar prefix field, which "
+                          f"readers take apart")
+        kind = h[156:157]
+        if kind in REFUSED_TYPES:
+            raise Refused(f"{name}: the header at byte {at} is an entry of type {kind.decode()}, "
+                          f"{REFUSED_TYPES[kind]}, which a package never holds")
+        size = octal(h[124:136], "size", at, name)
+        if records is not None and "size" in records and kind not in (PAX, LONG_NAME):
+            size = int(records["size"])
+        start = at + BLOCK
+        data = raw[start:start + size]
+        if len(data) != size:
+            raise Refused(f"{name} does not read as a tarball: it ends inside the member at byte {at}")
+        at = start + size + (-size % BLOCK)
+        if kind == PAX:
+            if records is not None:
+                raise Refused(f"{name}: two pax headers describe one member, at byte {start - BLOCK}")
+            records = pax_records(data, start - BLOCK, name)
+            continue
+        if kind == LONG_NAME:
+            if long_name is not None:
+                raise Refused(f"{name}: two long names describe one member, at byte {start - BLOCK}")
+            long_name = data[:-1] if data.endswith(b"\x00") else data
+            continue
+        if long_name is not None and records is not None and "path" in records:
+            raise Refused(f"{name}: the member at byte {start - BLOCK} has two names, a GNU long name and a "
+                          f"pax path, which readers take apart")
+        if long_name is not None:
+            path = long_name
+        elif records is not None and "path" in records:
+            path = records["path"]
+        else:
+            field = h[0:100]
+            prefix = h[345:500]
+            path = field.split(b"\x00", 1)[0]
+            if magic == USTAR_MAGIC and (prefix[0] != 0 or b"\\" in field):
+                joined = prefix.split(b"\x00", 1)[0]
+                path = (joined + b"/" if joined else b"") + path
+        long_name = records = None
+        yield path, kind, data
+
+
 def contents(data, name, program):
-    """The program's size and the files and folders under `plugin/` of the
-    tarball DATA, every archive rule checked; nothing is written."""
+    """The files and folders under `plugin/` of the tarball DATA, every
+    archive rule checked; nothing is written."""
     unpacked = zlib.decompressobj(wbits=16 + zlib.MAX_WBITS)
     try:
         raw = unpacked.decompress(data, UNPACKED_MAX + 1)
@@ -204,60 +373,50 @@ def contents(data, name, program):
         raise Refused(f"{name} does not read as gzip: it ends inside its member")
     if unpacked.unused_data:
         raise Refused(f"{name} holds more than one gzip member, or bytes after it")
-    found, files, dirs, seen, entries, size = 0, {}, set(), set(), 0, 0
-    try:
-        with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as t:
-            for m in t:
-                shown = m.name
-                try:
-                    m.name.encode("utf-8")
-                except UnicodeEncodeError:
-                    raise Refused(f"{name}: {shown!r} is not a path in UTF-8") from None
-                regular = m.type in (tarfile.REGTYPE, tarfile.AREGTYPE)
-                if m.name == program:
-                    found += 1
-                    if found > 1:
-                        raise Refused(f"{name} holds more than one {program}")
-                    if not regular:
-                        raise Refused(f"{name}: {shown!r} is not a regular file")
-                    if m.size > PROGRAM_MAX:
-                        raise Refused(f"{name}: {program} is more than the {PROGRAM_MAX} bytes a program may be")
-                    continue
-                if m.name == FOLDER or m.name.startswith(FOLDER + "/"):
-                    entries += 1
-                    if entries > PLUGIN_ENTRIES_MAX:
-                        raise Refused(f"{name} holds more than {PLUGIN_ENTRIES_MAX} entries under plugin/")
-                    if not (regular or m.isdir()):
-                        raise Refused(f"{name}: {shown!r} is not a regular file or a folder")
-                    if not plain(m.name):
-                        raise Refused(f"{name}: {shown!r} is not a plain path under plugin/: an empty part, "
-                                      f"a . or .. part or a backslash is refused, and only a folder may end in /")
-                    if m.name in seen:
-                        raise Refused(f"{name} holds {shown!r} twice")
-                    seen.add(m.name)
-                    if m.isdir():
-                        if m.size:
-                            raise Refused(f"{name}: {shown!r} is a folder that holds bytes")
-                        if m.name != FOLDER:
-                            dirs.add(m.name)
-                        continue
-                    if m.name == FOLDER:
-                        raise Refused(f"{name}: {shown!r} is a file, and plugin/ is the folder of the plugins")
-                    size += m.size
-                    if size > PLUGIN_BYTES_MAX:
-                        raise Refused(f"{name} holds more than {PLUGIN_BYTES_MAX} bytes under plugin/")
-                    files[m.name] = t.extractfile(m).read()
-                    continue
-                if not regular:
-                    raise Refused(f"{name}: {shown!r} is not a regular file")
-                raise Refused(f"{name} holds {shown!r}: besides {program} it may hold only files under plugin/")
-            rest = raw[t.offset:]
-    except tarfile.TarError as e:
-        raise Refused(f"{name} does not read as a tarball: {e}") from None
+    found, files, dirs, seen, count, size = 0, {}, set(), set(), 0, 0
+    for path, kind, body in entries(raw, name):
+        shown = path.decode("utf-8", "replace")
+        regular = kind in REGULAR
+        if path == program.encode():
+            found += 1
+            if found > 1:
+                raise Refused(f"{name} holds more than one {program}")
+            if not regular:
+                raise Refused(f"{name}: {shown!r} is an entry of type {kind.decode()}, not a regular file")
+            if len(body) > PROGRAM_MAX:
+                raise Refused(f"{name}: {program} is more than the {PROGRAM_MAX} bytes a program may be")
+            continue
+        if not path.startswith(FOLDER.encode() + b"/"):
+            raise Refused(f"{name} holds {shown!r}: besides {program} it may hold only entries under plugin/")
+        try:
+            text = path.decode("utf-8")
+        except UnicodeDecodeError:
+            raise Refused(f"{name}: {shown!r} is not a path in UTF-8") from None
+        count += 1
+        if count > PLUGIN_ENTRIES_MAX:
+            raise Refused(f"{name} holds more than {PLUGIN_ENTRIES_MAX} entries under plugin/")
+        folder = kind == FOLDER_TYPE
+        if not (regular or folder):
+            raise Refused(f"{name}: {shown!r} is an entry of type {kind.decode()}, not a regular file or a folder")
+        stripped = text[:-1] if text.endswith("/") else text
+        if not plain(stripped) or (text.endswith("/") and not folder):
+            raise Refused(f"{name}: {shown!r} is not a plain path under plugin/: an empty part, a . or .. "
+                          f"part or a backslash is refused, and only a folder may end in /")
+        if stripped in seen:
+            raise Refused(f"{name} holds {shown!r} twice")
+        seen.add(stripped)
+        if folder:
+            if body:
+                raise Refused(f"{name}: {shown!r} is a folder that holds bytes")
+            if stripped != FOLDER:
+                dirs.add(stripped)
+            continue
+        size += len(body)
+        if size > PLUGIN_BYTES_MAX:
+            raise Refused(f"{name} holds more than {PLUGIN_BYTES_MAX} bytes under plugin/")
+        files[stripped] = body
     if not found:
         raise Refused(f"{name} holds no {program}")
-    if rest.strip(b"\0") or len(rest) > PADDING_MAX + tarfile.RECORDSIZE:
-        raise Refused(f"{name} holds data after the end of its tar")
     return files, dirs
 
 
@@ -373,9 +532,12 @@ def vouch(data, name, annex, program, tag, key=None):
         if MANIFEST not in held:
             raise Refused(f"{where} holds no {MANIFEST}: every folder under plugin/ is a plugin folder")
         manifest = read_json(held[MANIFEST], f"{where}/{MANIFEST}")
-        names_skills = bool(skills_of(manifest, f"{where}/{MANIFEST}"))
+        skills = skills_of(manifest, f"{where}/{MANIFEST}")
         repo_id, commit = claims(f"{where}/{MANIFEST}", folder, manifest, annex, release)
-        root_of(where, held, tops, names_skills)
+        root_of(where, held, tops, bool(skills))
+        for s in skills:
+            if s not in held:
+                raise Refused(f"{where}/{MANIFEST} names the skill file {s}, which the root does not hold")
         digest = index(where, held)
         if first is None:
             first = (folder, repo_id, commit)
@@ -393,6 +555,24 @@ def vouch(data, name, annex, program, tag, key=None):
     return vouched
 
 
+def read_capped(path, shown, cap):
+    """The bytes of the regular file PATH, refused past CAP bytes before
+    anything is read: a FIFO, a device or a huge file reads nothing."""
+    try:
+        st = os.stat(path)
+        if not stat.S_ISREG(st.st_mode):
+            raise Refused(f"{shown} is not a regular file")
+        if st.st_size > cap:
+            raise Refused(f"{shown} is more than {cap} bytes")
+        with open(path, "rb") as f:
+            data = f.read(cap + 1)
+    except OSError as e:
+        raise Refused(f"{shown}: {e.strerror}") from None
+    if len(data) > cap:
+        raise Refused(f"{shown} is more than {cap} bytes")
+    return data
+
+
 def check(tarball, annex, program_name, tag, key=None):
     """The vouched set of the tarball at TARBALL, with its `.sha256` beside
     it, as a vouching party reads it before it vouches; the signature
@@ -404,15 +584,12 @@ def check(tarball, annex, program_name, tag, key=None):
     if name not in (tarball_name(program_name, tag, arch) for arch in ARCHES):
         raise Refused(f"{name} is not named {tarball_name(program_name, tag, '<arch>')}, <arch> one of "
                       f"{', '.join(ARCHES)}")
+    data = read_capped(tarball, name, COMPRESSED_MAX)
     try:
-        with open(tarball, "rb") as f:
-            data = f.read()
-    except OSError as e:
-        raise Refused(f"{tarball}: {e}") from None
-    try:
-        with open(tarball + ".sha256", "rb") as f:
-            line = f.read()
-    except OSError:
+        line = read_capped(tarball + ".sha256", f"{name}.sha256", 64 + 2 + len(name.encode()) + 1)
+    except Refused as e:
+        if os.path.lexists(tarball + ".sha256"):
+            raise Refused(f"{e}; it is not the line sha256sum writes") from None
         raise Refused(f"{name}.sha256: missing beside the tarball") from None
     m = re.fullmatch(rb"([0-9a-f]{64})  " + re.escape(name.encode()) + rb"\n", line)
     if not m:
@@ -423,24 +600,31 @@ def check(tarball, annex, program_name, tag, key=None):
     digest = None
     if key is not None:
         try:
-            with open(key, encoding="utf-8") as f:
-                digest = key_sha256(f.read())
-        except (OSError, UnicodeDecodeError) as e:
+            digest = key_sha256(read_capped(key, key, KEY_MAX).decode("utf-8"))
+        except UnicodeDecodeError as e:
             raise Refused(f"{key}: {e}") from None
     return vouch(data, name, annex, program_name, tag, digest)
 
 
 # The pack.
 
-def walk(base, top, where, leave_out=()):
-    """The folders and files under BASE/TOP, by their paths from BASE,
-    sorted: regular files and folders alone, no dot name, no link."""
+def walk(base, top, where):
+    """The folders and files under BASE/TOP, whole, by their paths from
+    BASE, sorted: regular files and folders alone, names in UTF-8, no dot
+    name, no link."""
     folders, files = [top], []
-    for at, subs, names in os.walk(os.path.join(base, top)):
+
+    def failed(e):
+        raise Refused(f"{where}/{os.path.relpath(e.filename, base)!r}: {e.strerror}")
+    for at, subs, names in os.walk(os.path.join(base, top), onerror=failed):
         rel = os.path.relpath(at, base)
-        subs[:] = sorted(s for s in subs if s not in leave_out)
-        for n in sorted(subs + [n for n in names if n not in leave_out]):
+        subs.sort()
+        for n in sorted(subs + names):
             path = f"{rel}/{n}"
+            try:
+                path.encode("utf-8")
+            except UnicodeEncodeError:
+                raise Refused(f"{where}/{path!r} is not a name in UTF-8, which a package path is") from None
             mode = os.lstat(os.path.join(base, path)).st_mode
             if stat.S_ISLNK(mode):
                 raise Refused(f"{where}/{path} is a link, and a package holds regular files and folders alone")
@@ -452,15 +636,15 @@ def walk(base, top, where, leave_out=()):
     return folders, files
 
 
-def dist_paths(value):
-    """Every string in the manifest that names a path under dist/."""
+def named_paths(value):
+    """Every string in the manifest that names a path under dist/ or skills/."""
     if isinstance(value, dict):
         for v in value.values():
-            yield from dist_paths(v)
+            yield from named_paths(v)
     elif isinstance(value, list):
         for v in value:
-            yield from dist_paths(v)
-    elif isinstance(value, str) and value.startswith(DIST_PATH):
+            yield from named_paths(v)
+    elif isinstance(value, str) and value.startswith(NAMED_PATHS):
         yield value
 
 
@@ -494,10 +678,7 @@ def plugin_root(base, folder, annex, release, repo_id, commit):
         raise Refused(f"{where}/dist is a link, and a package holds regular files and folders alone")
     if not os.path.isdir(os.path.join(at, "dist")):
         raise Refused(f"{where}/dist is not built: run the repository's build first")
-    dirs, files = walk(at, "dist", where, LEFT_OUT)
-    for path in dist_paths(manifest):
-        if path not in files:
-            raise Refused(f"{where}/{MANIFEST} names {path}, which is not a built file the package carries")
+    dirs, files = walk(at, "dist", where)
     has_skills = os.path.lexists(os.path.join(at, "skills"))
     if skills and not has_skills:
         raise Refused(f"{where}/{MANIFEST} names skill files and {where} holds no skills/")
@@ -506,20 +687,25 @@ def plugin_root(base, folder, annex, release, repo_id, commit):
             raise Refused(f"{where} holds skills/ though its manifest names no skill files")
         if os.path.islink(os.path.join(at, "skills")) or not os.path.isdir(os.path.join(at, "skills")):
             raise Refused(f"{where}/skills is not a folder")
-        for s in sorted(os.listdir(os.path.join(at, "skills"))):
-            if s not in skills:
-                raise Refused(f"{where}/skills/{s} is a skill folder the manifest does not name")
-        for s in skills:
-            if not os.path.isdir(os.path.join(at, "skills", s)):
-                raise Refused(f"{where}/{MANIFEST} names the skill {s}, and {where}/skills/{s} is not there")
         more_dirs, more_files = walk(at, "skills", where)
+        named = {s.split("/")[1] for s in skills}
+        for d in more_dirs + more_files:
+            parts = d.split("/")
+            if len(parts) == 2 and (d in more_files or parts[1] not in named):
+                raise Refused(f"{where}/{d} is a skill folder the manifest does not name")
         dirs, files = dirs + more_dirs, files + more_files
+    for path in named_paths(manifest):
+        if path not in files:
+            raise Refused(f"{where}/{MANIFEST} names {path}, which is not a built file the package carries")
     requires["annex"] = {annex: release}
     manifest["repo_id"], manifest["commit"] = repo_id, commit
     held = {MANIFEST: ((json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode(), False)}
     for path in files:
-        with open(os.path.join(at, path), "rb") as f:
-            held[path] = (f.read(), os.stat(os.path.join(at, path)).st_mode & 0o111 != 0)
+        try:
+            with open(os.path.join(at, path), "rb") as f:
+                held[path] = (f.read(), os.stat(os.path.join(at, path)).st_mode & 0o111 != 0)
+        except OSError as e:
+            raise Refused(f"{where}/{path}: {e.strerror}") from None
     held[INDEX] = ("".join(sum_line(held[p][0], p) for p in sorted(held, key=str.encode)).encode(), False)
     return dirs, held
 
@@ -556,14 +742,23 @@ def pack(root, program, program_name, annex, tag, arch, repo_id, commit, out):
     for at in (target, target + ".sha256"):
         if os.path.lexists(at):
             raise Refused(f"{at} is there already, and a pack never overwrites")
-    with open(program, "rb") as f:
-        program_bytes = f.read()
+    try:
+        with open(program, "rb") as f:
+            program_bytes = f.read()
+    except OSError as e:
+        raise Refused(f"{program}: {e.strerror}") from None
     base = os.path.join(root, FOLDER)
     roots = []
     if os.path.lexists(base):
         if os.path.islink(base) or not os.path.isdir(base):
             raise Refused(f"{FOLDER} is not a folder")
-        for folder in sorted(os.listdir(base), key=str.encode):
+        listed_names = sorted(os.listdir(base))
+        for folder in listed_names:
+            try:
+                folder.encode("utf-8")
+            except UnicodeEncodeError:
+                raise Refused(f"{FOLDER}/{folder!r} is not a name in UTF-8") from None
+        for folder in sorted(listed_names, key=str.encode):
             if not os.path.isdir(os.path.join(base, folder)) or os.path.islink(os.path.join(base, folder)):
                 raise Refused(f"{FOLDER}/{folder} is directly under plugin/, where only plugin folders sit")
             roots.append((folder, *plugin_root(base, folder, annex, release, repo_id, commit)))
@@ -624,6 +819,9 @@ def main(argv=None):
             print("annex_package: " + SIGNATURE_STEP.format(program=a.program_name, tag=a.tag), file=sys.stderr)
     except Refused as e:
         print(f"annex_package: {e}", file=sys.stderr)
+        return 1
+    except OSError as e:
+        print(f"annex_package: {e.filename}: {e.strerror}", file=sys.stderr)
         return 1
     return 0
 

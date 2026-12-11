@@ -324,15 +324,47 @@ class Pack(Case):
         os.symlink("built", os.path.join(at, "dist"))
         self.refused_pack("dist is a link")
 
-    def test_node_modules_prototype_and_tests_in_dist_are_left_out(self):
+    def test_dist_is_packed_whole(self):
         dist = os.path.join(self.tree, "plugin/notes/dist")
         for folder in ["node_modules/x", "prototype", "view/tests"]:
             os.makedirs(os.path.join(dist, folder))
             with open(os.path.join(dist, folder, "a.js"), "w", encoding="utf-8") as f:
                 f.write("x\n")
+        with open(os.path.join(dist, "view", "prototype"), "w", encoding="utf-8") as f:
+            f.write("x\n")
         with tarfile.open(self.pack()) as t:
-            names = t.getnames()
-        self.assertFalse([n for n in names if "node_modules" in n or "prototype" in n or "tests" in n], names)
+            names = set(t.getnames())
+        for path in ["dist/node_modules/x/a.js", "dist/prototype/a.js", "dist/view/tests/a.js", "dist/view/prototype"]:
+            self.assertIn(f"plugin/notes/{path}", names)
+
+    def test_a_file_name_not_in_utf8_is_a_named_refusal(self):
+        name = os.path.join(os.fsencode(self.tree), b"plugin/notes/dist/view/\xff.js")
+        with open(name, "wb") as f:
+            f.write(b"x")
+        self.refused_pack("UTF-8")
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root reads every file")
+    def test_an_unreadable_file_is_a_named_refusal(self):
+        at = os.path.join(self.tree, "plugin/notes/dist/view/notes.js")
+        os.chmod(at, 0)
+        self.addCleanup(os.chmod, at, 0o644)
+        self.refused_pack("notes.js")
+
+    def test_skills_null_is_no_skills(self):
+        shutil.rmtree(os.path.join(self.tree, "plugin/notes/skills"))
+        self.edit_manifest(skills=None)
+        self.check(self.pack())
+
+    def test_a_skill_path_outside_the_grammar_is_refused(self):
+        for skills in (["notes"], ["skills/notes/SKILL.md", ".."], ["skills/../x"], ["skills/./x"],
+                       ["skills/notes/SKILL.md", "skills/no tes/x"], ["skills/notes/"]):
+            with self.subTest(skills):
+                self.edit_manifest(skills=skills)
+                self.refused_pack("skill")
+
+    def test_a_named_skill_file_that_is_not_there_is_refused(self):
+        self.edit_manifest(skills=["skills/notes/SKILL.md", "skills/notes/OTHER.md"])
+        self.refused_pack("skills/notes/OTHER.md")
 
     def test_skills_must_match_the_manifest(self):
         shutil.rmtree(os.path.join(self.tree, "plugin/notes/skills"))
@@ -402,7 +434,8 @@ class Check(Case):
             ({"tehas-plugin.json": manifest(), "src/a.js": b""}, "src/"),
             ({"tehas-plugin.json": manifest(), "README.md": b""}, "README.md"),
             ({"tehas-plugin.json": manifest(), "skills/notes/SKILL.md": b""}, "skills/"),
-            ({"tehas-plugin.json": manifest(skills=["notes"])}, "skills/"),
+            ({"tehas-plugin.json": manifest(skills=["skills/notes/SKILL.md"])}, "skills/"),
+            ({"tehas-plugin.json": manifest(skills=[".."]), "skills/x": b""}, "skill"),
         ]:
             with self.subTest(said):
                 self.refused_check(self.write(package(root(files=files))), said)
@@ -490,6 +523,246 @@ class Main(Case):
         rc, out, err = self.run_main("check", at, "--annex", ANNEX, "--program-name", PROGRAM, "--tag", TAG)
         self.assertEqual((rc, out), (1, ""))
         self.assertIn("commit", err)
+
+
+# Raw tar bytes, written header by header, so a test can build what a
+# tar library would never write.
+
+USTAR, GNU, OLD = b"ustar\x0000", b"ustar  \x00", b"\x00" * 8
+
+
+def header(name, typeflag=b"0", size=0, prefix=b"", magic=USTAR, signed=False, size_field=None):
+    h = bytearray(512)
+    name = name if isinstance(name, bytes) else name.encode()
+    h[0:len(name)] = name
+    h[100:108] = b"0000644\x00"
+    h[108:116] = b"0000000\x00"
+    h[116:124] = b"0000000\x00"
+    h[124:136] = size_field if size_field is not None else f"{size:011o}\x00".encode()
+    h[136:148] = b"00000000000\x00"
+    h[156:157] = typeflag
+    h[257:265] = magic
+    h[345:345 + len(prefix)] = prefix
+    h[148:156] = b" " * 8
+    total = sum(b - 256 if signed and b > 127 else b for b in h)
+    h[148:156] = f"{total:06o}\x00 ".encode()
+    return bytes(h)
+
+
+def member(name, data=b"", typeflag=b"0", **kw):
+    kw.setdefault("size", len(data))
+    return header(name, typeflag, **kw) + data + b"\x00" * (-len(data) % 512)
+
+
+def pax(records, typeflag=b"x"):
+    body = b""
+    for k, v in records:
+        line = f" {k}={v}\n".encode()
+        n = len(line) + 1
+        n = len(str(n + len(str(n)) - 1).encode()) + len(line)
+        body += str(n).encode() + line
+    return member("././@PaxHeader", body, typeflag)
+
+
+def raw_entries(entries):
+    out = b""
+    for name, kind, data in entries:
+        if kind == "d":
+            out += member(name if name.endswith("/") else name + "/", typeflag=b"5")
+        else:
+            out += member(name, data)
+    return out
+
+
+def tar_of(*parts, end=b"\x00" * 1024):
+    return b"".join(parts) + end
+
+
+def gz(body):
+    return gzip.compress(body, mtime=0)
+
+
+class Raw(Case):
+    """Each archive form the vouching party's reader refuses, or reads
+    otherwise than a tar library does, is refused here too."""
+
+    def good(self):
+        return raw_entries(package(root()))
+
+    def test_a_raw_package_holds(self):
+        self.check(self.write(gz(tar_of(self.good()))))
+
+    def test_a_gnu_tarball_with_a_long_name_holds(self):
+        long = "plugin/notes/dist/" + "a" * 120 + ".js"
+        files = {"tehas-plugin.json": manifest(), long[len("plugin/notes/"):]: b"x"}
+        index = "".join(f"{sha(files[p])}  {p}\n" for p in sorted(files, key=str.encode)).encode()
+        body = member(PROGRAM, b"#!/bin/sh\n", magic=GNU) + member("plugin/", typeflag=b"5", magic=GNU)
+        body += member("plugin/notes/", typeflag=b"5", magic=GNU)
+        body += member("././@LongLink", long.encode() + b"\x00", b"L", magic=GNU)
+        body += member("plugin/notes/dist/" + "a" * 80, b"x", magic=GNU)
+        body += member("plugin/notes/tehas-plugin.json", files["tehas-plugin.json"], magic=GNU)
+        body += member("plugin/notes/" + annex_package.INDEX, index, magic=GNU)
+        self.check(self.write(gz(tar_of(body))))
+
+    def test_a_ustar_prefix_is_joined(self):
+        index_line = f"{sha(b'x')}  dist/x.js\n"
+        files = {"tehas-plugin.json": manifest()}
+        index = (index_line + f"{sha(files['tehas-plugin.json'])}  tehas-plugin.json\n").encode()
+        body = raw_entries(package([("plugin/notes/", "d", b"")]))
+        body += member("x.js", b"x", prefix=b"plugin/notes/dist")
+        body += member("plugin/notes/tehas-plugin.json", files["tehas-plugin.json"])
+        body += member("plugin/notes/" + annex_package.INDEX, index)
+        self.check(self.write(gz(tar_of(body))))
+
+    def refused_raw(self, body, said, **kw):
+        self.refused_check(self.write(gz(tar_of(body, **kw) if not isinstance(body, tuple) else body[0])), said)
+
+    def test_the_entry_types(self):
+        for typeflag, said in [(b"g", "type g"), (b"S", "type S"), (b"K", "type K"), (b"7", "type 7"),
+                               (b"1", "type 1"), (b"2", "type 2"), (b"3", "type 3"), (b"6", "type 6")]:
+            with self.subTest(typeflag):
+                self.refused_raw(self.good() + member("plugin/notes/dist/y", typeflag=typeflag), said)
+
+    def test_a_pax_global_header_is_refused(self):
+        self.refused_raw(pax([("comment", "x")], b"g") + self.good(), "type g")
+
+    def test_gnu_sparse_keys_in_pax_are_refused(self):
+        body = pax([("GNU.sparse.name", "plugin/notes/dist/a.js"), ("GNU.sparse.map", "10,6")])
+        self.refused_raw(self.good() + body + member("plugin/notes/dist/b", b"STORED"), "GNU.sparse.name")
+
+    def test_a_long_name_beside_a_pax_path_is_refused(self):
+        body = pax([("path", "plugin/notes/dist/a.js")])
+        body += member("././@LongLink", b"plugin/notes/dist/b.js\x00", b"L", magic=GNU)
+        body += member("short", b"x")
+        self.refused_raw(self.good() + body, "two names")
+
+    def test_two_extension_headers_of_one_kind_are_refused(self):
+        body = pax([("path", "plugin/notes/dist/a")]) + pax([("path", "plugin/notes/dist/b")]) + member("x", b"")
+        self.refused_raw(self.good() + body, "two pax headers")
+        long = member("././@LongLink", b"plugin/notes/dist/a\x00", b"L", magic=GNU)
+        self.refused_raw(self.good() + long + long + member("x", b"", magic=GNU), "two long names")
+
+    def test_an_extension_header_with_no_member_is_refused(self):
+        self.refused_raw(self.good() + pax([("path", "plugin/notes/dist/a")]), "no member")
+
+    def test_a_pax_key_outside_the_list_is_refused(self):
+        self.refused_raw(self.good() + pax([("linkpath", "x")]) + member("plugin/notes/dist/a"), "linkpath")
+        self.refused_raw(self.good() + pax([("path", "plugin/notes/dist/a"), ("path", "plugin/notes/dist/b")])
+                         + member("x"), "twice")
+
+    def test_a_malformed_pax_record_is_refused(self):
+        bad = member("././@PaxHeader", b"99 path=x\n", b"x")
+        self.refused_raw(self.good() + bad + member("plugin/notes/dist/a"), "pax record")
+        bad = pax([("size", "x1")]) + member("plugin/notes/dist/a")
+        self.refused_raw(self.good() + bad, "size")
+
+    def test_a_nul_type_entry_ending_in_a_slash_is_refused(self):
+        self.refused_raw(self.good() + member("plugin/notes/dist/extra/", typeflag=b"\x00"), "only a folder")
+
+    def test_an_empty_path_part_is_refused(self):
+        self.refused_raw(self.good() + member("plugin/notes/dist/more//", typeflag=b"5"), "plain path")
+
+    def test_a_folder_plugin_with_no_slash_is_refused(self):
+        body = member(PROGRAM, b"#!/bin/sh\n") + member("plugin", typeflag=b"5")
+        self.refused_raw(body, "besides")
+
+    def test_a_gnu_header_with_bytes_in_the_prefix_is_refused(self):
+        self.refused_raw(self.good() + member("notes.js", b"x", prefix=b"plugin/notes/dist/view", magic=GNU),
+                         "prefix")
+
+    def test_an_old_header_is_refused(self):
+        self.refused_raw(self.good() + member("plugin/notes/dist/a", b"x", magic=OLD), "ustar")
+
+    def test_a_signed_checksum_is_refused(self):
+        self.refused_raw(self.good() + member("plugin/notes/dist/\u00e9.js".encode(), b"", signed=True),
+                         "checksum")
+
+    def test_a_size_in_base_256_is_refused(self):
+        self.refused_raw(self.good() + member("plugin/notes/dist/a", size_field=b"\x80" + b"\x00" * 11),
+                         "size")
+
+    def test_a_folder_that_holds_bytes_is_refused(self):
+        self.refused_raw(self.good() + header("plugin/notes/dist/z/", b"5", size=512) + b"\x00" * 512,
+                         "holds bytes")
+
+    def test_a_path_not_in_utf8_is_refused(self):
+        self.refused_raw(self.good() + member(b"plugin/notes/dist/\xff.js", b""), "UTF-8")
+
+    def test_the_end_of_the_archive(self):
+        self.refused_raw(self.good(), "end of archive", end=b"")
+        self.refused_raw(self.good() + header("plugin/notes/dist/a", size=10), "ends inside", end=b"")
+        self.refused_raw(self.good(), "after the end", end=b"\x00" * 1024 + b"x")
+
+    def test_the_padding_is_measured_after_the_first_zero_block(self):
+        cap = annex_package.PADDING_MAX
+        self.check(self.write(gz(tar_of(self.good(), end=b"\x00" * (512 + cap)))))
+        self.refused_raw(self.good(), "padding", end=b"\x00" * (512 + cap + 1))
+
+    def test_the_bytes_are_hashed_as_stored(self):
+        # A pax size overrides the header's, as the vouching party reads it.
+        files = {"tehas-plugin.json": manifest(), "dist/a": b"AB"}
+        index = "".join(f"{sha(files[p])}  {p}\n" for p in sorted(files, key=str.encode)).encode()
+        body = raw_entries(package([("plugin/notes/", "d", b"")]))
+        body += pax([("size", "2")]) + header("plugin/notes/dist/a", size=1) + b"AB" + b"\x00" * 510
+        body += member("plugin/notes/tehas-plugin.json", files["tehas-plugin.json"])
+        body += member("plugin/notes/" + annex_package.INDEX, index)
+        self.check(self.write(gz(tar_of(body))))
+
+
+class Caps(Case):
+    def capped(self, name, value):
+        old = getattr(annex_package, name)
+        setattr(annex_package, name, value)
+        self.addCleanup(setattr, annex_package, name, old)
+
+    def test_the_program_cap(self):
+        self.capped("PROGRAM_MAX", 4)
+        self.refused_check(self.write(package(root())), "bytes a program may be")
+
+    def test_the_plugin_bytes_cap(self):
+        self.capped("PLUGIN_BYTES_MAX", 10)
+        self.refused_check(self.write(package(root())), "bytes under plugin/")
+
+    def test_the_unpacked_cap(self):
+        self.capped("UNPACKED_MAX", 2048)
+        self.refused_check(self.write(package(root())), "unpacks to more than")
+
+    def test_the_compressed_cap(self):
+        self.capped("COMPRESSED_MAX", 64)
+        self.refused_check(self.write(package(root())), "more than 64 bytes")
+
+    def test_the_sum_file_cap_and_kind(self):
+        at = self.write(package(root()))
+        with open(at + ".sha256", "a", encoding="utf-8") as f:
+            f.write("x" * 4096)
+        self.refused_check(at, ".sha256")
+        os.remove(at + ".sha256")
+        os.mkfifo(at + ".sha256")
+        self.refused_check(at, "not a regular file")
+
+    def test_a_tarball_that_is_not_a_regular_file_is_refused(self):
+        os.makedirs(os.path.join(self.out, TARBALL))
+        self.refused_check(os.path.join(self.out, TARBALL), "not a regular file")
+
+
+class Json(Case):
+    def test_what_the_vouching_partys_json_reader_refuses(self):
+        good = manifest()
+        for data, said in [(b"\xef\xbb\xbf" + good, "UTF-8"), (good.decode().encode("utf-16"), "UTF-8"),
+                           (good[:-2] + b', "x": NaN}\n', "NaN"), (good[:-2] + b', "x": Infinity}\n', "Infinity"),
+                           (good[:-2] + b', "x": -Infinity}\n', "Infinity"),
+                           (good[:-2] + b', "x": "\\ud800"}\n', "surrogate"), (b"\xff" + good, "UTF-8")]:
+            with self.subTest(said):
+                self.refused_check(self.write(package(root(files={"tehas-plugin.json": data}))), said)
+
+    def test_skills_null_is_no_skills(self):
+        files = {"tehas-plugin.json": manifest(skills=None)}
+        self.check(self.write(package(root(files=files))))
+
+    def test_the_key_lines_are_split_as_the_vouching_party_splits_them(self):
+        raw = b"Ed" + bytes(40)
+        key = f"untrusted comment: a\x0cb\x85c\n{base64.b64encode(raw).decode()}\r\n"
+        self.assertEqual(annex_package.key_sha256(key), sha(raw))
 
 
 if __name__ == "__main__":

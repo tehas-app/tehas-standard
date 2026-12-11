@@ -169,4 +169,5 @@ the repository's build command, writes the claim (`requires.annex`,
 writes the tarball and its `.sha256` the same way every time. `check`
 prints the vouched entry the tarball earns. Neither touches a signature:
 the workflow signs each tarball and the requires file with `minisign -S
--t "<program> <tag> <file>"`, and checks each with `minisign -V`.
+-t "<program> <tag> <file>"`, prehashed (never `-l`), and checks each with
+`minisign -V -H`.
