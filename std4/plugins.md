@@ -603,7 +603,8 @@ fail closed; capabilities and least authority; vet the artifact you run.
   the values the host's, §12); the `timeout` of a run; what it `asks`;
   its views; the named `actions` a view may press, each with a JSON
   Schema for its arguments; its skills, each by its folder under
-  `skills/` (§3c); each
+  `skills/` (§3c), the folder written `skills/<name>`, the path the host
+  schema's pattern takes; each
   WebAssembly module by name, the driver's apart from the view's, with an
   optional source path and build recipe; each vendor library with its
   version, upstream and per-file hashes; for a plugin that asks `http` or
@@ -615,7 +616,8 @@ fail closed; capabilities and least authority; vet the artifact you run.
   below. A host refuses at the read a manifest outside an annex package
   that names `requires.annex`, `repo_id` or `commit`:
   - `requires.annex`, a map with exactly one key: its annex's name
-    (§11) to that annex's release version. It sits under `requires`
+    (§11) to that annex's release, the `<major>.<minor>` of its release
+    tag (§11, `annex_release`). It sits under `requires`
     beside any part requirement the host's schema puts there;
   - `repo_id`, the immutable id of the repository the plugin was built
     from, and `commit`, the commit it was built from (40 hex), both
@@ -1170,8 +1172,14 @@ first.
     annex:      string   the annex name, by the annex name grammar;
                          equal to its map key, else the whole answer is refused
     tag:        string   the annex release tag the vouching party pinned
+    annex_release: string   the annex release: the `<major>.<minor>` of
+                         `tag`, `2.0` for `v2.0.0-rc.3`, what each plugin's
+                         `requires.annex` claims (below)
     key_sha256: string   sha256 of the annex release public key the
-                         release was verified with
+                         release was verified with: of the key's decoded
+                         bytes, for a minisign key the 42 bytes of its
+                         base64 line, so its comment and line endings
+                         never change it
     plugins: [ {
       name:        string   the plugin's name, its root `plugin/<name>/`
       repo_id:     string   immutable id of the plugin's repository
@@ -1181,6 +1189,12 @@ first.
     } ]
   }
   ```
+
+  A release tag is `vX.Y.Z`, with an optional `-alpha.N`, `-beta.N` or
+  `-rc.N`, and `annex_release` is derived from it alone: the vouching
+  party refuses a tag of another shape before it reads the release, and
+  refuses an entry whose `annex_release` is not its tag's. A host takes
+  the annex release from `annex_release`, never by reading `tag`.
 
   The `plugins` list holds one record per root `plugin/<name>/` in the
   annex package. `package_sha256` covers everything under the plugin's
@@ -1213,14 +1227,17 @@ first.
   standing ends when
   the vouching party stops vouching for the annex (below).
 - **The annex claim in a manifest.** An embedded plugin names its annex
-  and the annex release version in its manifest as
-  `requires.annex = { "<annex>": "<version>" }`, with exactly one key. It
+  and the annex release in its manifest as
+  `requires.annex = { "<annex>": "<major>.<minor>" }`, with exactly one
+  key, the value the vouched entry's `annex_release`: a three-part
+  version, the tag itself, a bare major and a wildcard are each refused. It
   is a claim only: the host derives no standing from it. The vouching
   party refuses a manifest whose key is not the package's annex or whose
-  version is not the release version; the host refuses a version unequal
-  to the annex release. It stays apart from any part requirement the
-  host's schema puts under `requires` (§4). The word `annex` is
-  therefore reserved and is never an annex name.
+  version is not the release's `annex_release`; the host refuses a
+  version unequal to the `annex_release` of the vouched entry. It stays
+  apart from any part requirement the host's schema puts under
+  `requires` (§4). The word `annex` is therefore reserved and is never
+  an annex name.
 - **The standing follows the annex.** An embedded annex plugin has no
   vetted list entry and no expiry of its own; an expired or unsigned
   vetted list changes nothing for it. Its standing ends when the annex is

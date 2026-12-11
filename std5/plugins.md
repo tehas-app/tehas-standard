@@ -30,6 +30,7 @@ requirement.
 - [JSON Schema 2020-12](https://json-schema.org/draft/2020-12), for the manifest and every object a run exchanges.
 - [SLSA v1.1](https://slsa.dev/spec/v1.1/), Build track, for the provenance of what a host trusts (§11).
 - The [Agent Skills specification](https://agentskills.io/specification), for a skill's folder and its `SKILL.md` (§3c).
+- The [minisign](https://jedisct1.github.io/minisign/) signature format, with its trusted comment, for an annex release's signatures (§11a).
 - [std5/coding.md](coding.md) and [std5/contracts.md](contracts.md) of this tag.
 
 ## 1. Terms
@@ -603,7 +604,8 @@ fail closed; capabilities and least authority; vet the artifact you run.
   the values the host's, §12); the `timeout` of a run; what it `asks`;
   its views; the named `actions` a view may press, each with a JSON
   Schema for its arguments; its skills, each by its folder under
-  `skills/` (§3c); each
+  `skills/` (§3c), the folder written `skills/<name>`, the path the host
+  schema's pattern takes; each
   WebAssembly module by name, the driver's apart from the view's, with an
   optional source path and build recipe; each vendor library with its
   version, upstream and per-file hashes; for a plugin that asks `http` or
@@ -615,7 +617,8 @@ fail closed; capabilities and least authority; vet the artifact you run.
   below. A host refuses at the read a manifest outside an annex package
   that names `requires.annex`, `repo_id` or `commit`:
   - `requires.annex`, a map with exactly one key: its annex's name
-    (§11) to that annex's release version. It sits under `requires`
+    (§11) to that annex's release, the `<major>.<minor>` of its release
+    tag (§11, `annex_release`). It sits under `requires`
     beside any part requirement the host's schema puts there;
   - `repo_id`, the immutable id of the repository the plugin was built
     from, and `commit`, the commit it was built from (40 hex), both
@@ -1141,10 +1144,11 @@ first.
   refused at its vouch the same way. The host never picks a winner
   itself.
 - **Who vouches for an embedded annex plugin.** The trust rests on the
-  vouching party, never on the annex's own claim. The vouching party (tehas:
-  the industry) checks the annex package against the annex's release key
-  and vouches to the host for the embedded plugins of the packages it
-  delivers. A host blesses an embedded annex plugin only when it reaches
+  vouching party, never on the annex's own claim. §11a says how an annex
+  release is packed and signed, and what the vouching party checks. The
+  vouching party (tehas: the industry) checks the annex package against
+  the annex's release key and vouches to the host for the embedded
+  plugins of the packages it delivers. A host blesses an embedded annex plugin only when it reaches
   the host on the vouching party's delivery path and is in the set the
   vouching party vouches for; it reads the plugin from its root
   `plugin/<name>/` in the vouched package and from nowhere else, its
@@ -1170,8 +1174,14 @@ first.
     annex:      string   the annex name, by the annex name grammar;
                          equal to its map key, else the whole answer is refused
     tag:        string   the annex release tag the vouching party pinned
+    annex_release: string   the annex release: the `<major>.<minor>` of
+                         `tag`, `2.0` for `v2.0.0-rc.3`, what each plugin's
+                         `requires.annex` claims (below)
     key_sha256: string   sha256 of the annex release public key the
-                         release was verified with
+                         release was verified with: of the key's decoded
+                         bytes, for a minisign key the 42 bytes of its
+                         base64 line, so its comment and line endings
+                         never change it
     plugins: [ {
       name:        string   the plugin's name, its root `plugin/<name>/`
       repo_id:     string   immutable id of the plugin's repository
@@ -1181,6 +1191,12 @@ first.
     } ]
   }
   ```
+
+  A release tag is `vX.Y.Z`, with an optional `-alpha.N`, `-beta.N` or
+  `-rc.N`, and `annex_release` is derived from it alone: the vouching
+  party refuses a tag of another shape before it reads the release, and
+  refuses an entry whose `annex_release` is not its tag's. A host takes
+  the annex release from `annex_release`, never by reading `tag`.
 
   The `plugins` list holds one record per root `plugin/<name>/` in the
   annex package. `package_sha256` covers everything under the plugin's
@@ -1213,14 +1229,17 @@ first.
   standing ends when
   the vouching party stops vouching for the annex (below).
 - **The annex claim in a manifest.** An embedded plugin names its annex
-  and the annex release version in its manifest as
-  `requires.annex = { "<annex>": "<version>" }`, with exactly one key. It
+  and the annex release in its manifest as
+  `requires.annex = { "<annex>": "<major>.<minor>" }`, with exactly one
+  key, the value the vouched entry's `annex_release`: a three-part
+  version, the tag itself, a bare major and a wildcard are each refused. It
   is a claim only: the host derives no standing from it. The vouching
   party refuses a manifest whose key is not the package's annex or whose
-  version is not the release version; the host refuses a version unequal
-  to the annex release. It stays apart from any part requirement the
-  host's schema puts under `requires` (§4). The word `annex` is
-  therefore reserved and is never an annex name.
+  version is not the release's `annex_release`; the host refuses a
+  version unequal to the `annex_release` of the vouched entry. It stays
+  apart from any part requirement the host's schema puts under
+  `requires` (§4). The word `annex` is therefore reserved and is never
+  an annex name.
 - **The standing follows the annex.** An embedded annex plugin has no
   vetted list entry and no expiry of its own; an expired or unsigned
   vetted list changes nothing for it. Its standing ends when the annex is
@@ -1369,6 +1388,147 @@ holds is refused at its vouch.
 
 *Patterns* ([patterns.md](patterns.md) §8): vet the artifact you run, defence in depth.
 
+## 11a. An annex package, from an empty repository to a vouched release
+
+One route an annex's author follows, from an empty repository to a
+release a vouching party installs. It gathers what §3a, §3c, §4, §9 and
+§11 ask of an annex and its package, in the order a release meets them,
+and adds the release's names and signatures. tehas-standard's
+`tools/annex_package.py` packs and checks a package by this section for
+any annex; it names no annex.
+
+1. **The repository.** The annex core sits at the top level, as the
+   annex's own layout has it. Each embedded plugin has its own root under
+   the top level `plugin/` folder, `<name>` its manifest name (§11):
+
+   ```
+   plugin/<name>/tehas-plugin.json   its manifest, with no claim (item 4)
+   plugin/<name>/src/                its source (§3)
+   plugin/<name>/skills/<skill>/     its skills (§3c)
+   plugin/<name>/prototype/          a UI plugin's prototype, and its oracle
+                                     in prototype/oracle/ (§9)
+   ```
+
+   Nothing else sits directly under `plugin/`. `dist/` is never tracked
+   (§3). The annex has no `skills/` of its own at its top level (§3c). The
+   prototype and its oracle stay in the repository and are never packed.
+   The repository is open source before the first release whose package
+   carries a plugin is vouched for (§3a).
+2. **The build.** The release workflow checks out the tagged commit,
+   builds the program for each architecture it ships, and builds each
+   plugin's `dist/` with the repository's one build command, from locked
+   dependencies (§3a). A release tag is `vX.Y.Z`, with an optional
+   `-alpha.N`, `-beta.N` or `-rc.N`; its annex release is its
+   `<major>.<minor>` (§11, `annex_release`).
+3. **The program tarball.** One for each architecture, named
+   `<program>-<tag>-linux-<arch>.tar.gz`, `<arch>` `x86_64` or `aarch64`,
+   `<program>` the program's name as the vouching party knows the annex
+   (tehas: the industry's registry of annexes), with its sha256 in
+   `<tarball>.sha256`, the line `sha256sum` writes. It holds:
+
+   ```
+   <program>                            the program, a regular file, mode 0755
+   plugin/<name>/tehas-plugin.json      the manifest, the claim written in
+   plugin/<name>/dist/                  the built plugin, whole
+   plugin/<name>/skills/                when the manifest names skills
+   plugin/<name>/tehas-package.sha256   the root's index (§3a)
+   ```
+
+   And nothing else: a plugin root holds what a release package holds at
+   its root (§3a), and the archive meets §3a's rules. A plugin travels
+   only inside the tarball, never as an asset of its own, so it is signed
+   with the program and cannot be taken from another build. Each
+   architecture's tarball SHOULD carry the same plugin roots, byte for
+   byte. An annex with no plugin packs the program alone.
+4. **The claim.** The release workflow writes three fields into each
+   packed manifest, from its own inputs and never from the source tree:
+   `requires.annex` `{"<annex>": "<major>.<minor>"}` of the tag (`2.0`
+   for `v2.0.0-rc.3`); `repo_id`, the repository's immutable id on its
+   code host (on GitHub, its node id); and `commit`, the tagged commit in
+   40 lower-case hex. A source manifest that names any of the three is
+   refused at the pack, as a host refuses one outside an annex package
+   (§4). The index is written after the claim, so the package digest
+   covers it. The claim gives no standing (§11).
+5. **The requires file.** Once for each release,
+   `<program>-<tag>-requires.json`: what the release needs of the vouching
+   party's API and what it serves, the program's own answer. Its shape is
+   the vouching party's (§12). The vouching party reads it before the
+   tarball, and refuses a release that does not fit it, or carries none,
+   before it downloads the tarball.
+6. **Signing.** The release workflow signs each tarball and the requires
+   file with the annex's release key, in the minisign format, each with
+   the trusted comment `<program> <tag> <file>`, `<file>` the asset's
+   full name, and checks each signature with the public half before it
+   publishes anything. Each signature is prehashed, minisign's default; a
+   legacy signature (`minisign -S -l`) is refused, and the check that
+   matches the vouching party's is `minisign -V -H -p <key> -m <file>`. The key is the annex's own: never the vouching
+   party's or another annex's. Its secret half is held only by the
+   release workflow's secrets, never in a repository, a command line or
+   a log; its password reaches the signer on standard input. The public
+   half reaches the vouching party through its own settings, never from
+   the annex.
+7. **The release.** A release of the tag on the code host carries, for
+   each architecture, the tarball, its `.sha256` and its `.minisig`, and
+   once the requires file and its `.minisig`. It SHOULD be published only
+   once every asset is on it, so no one fetches a release that lacks a
+   signature.
+8. **What a vouching party checks.** In this order, refusing the release
+   whole at the first step that fails: nothing of it is vouched for or
+   run. The files it downloaded may stay where it keeps them, and are
+   never used:
+   1. The tag is a release tag; the annex release is its `<major>.<minor>`.
+   2. The requires file's signature holds with the annex's release key,
+      and its trusted comment is `<program> <tag> <program>-<tag>-requires.json`;
+      what it requires fits the vouching party.
+   3. The tarball's `.sha256` is exactly the line `sha256sum` writes for
+      it, and its hash holds; the tarball's signature holds with the same
+      key, and its trusted comment is `<program> <tag> <tarball>`.
+   4. The archive meets §3a's rules: one gzip member (the tool below is
+      stricter here than a host that reads every member) and nothing after
+      the tar's end but zeros; every entry a regular file or a folder; paths
+      in UTF-8, plain, and no two the same; the entry count and sizes
+      under the vouching party's caps.
+   5. The program is there once, a regular file; every other entry sits
+      under `plugin/`, and no file sits directly under it.
+   6. Each folder `plugin/<name>/` is named by the host's plugin name
+      grammar and holds `tehas-plugin.json`, which holds each key once at
+      every depth and names `<name>` as its `name`.
+   7. The claim: `requires.annex` has exactly one key, the annex's name,
+      whose value is the annex release; `repo_id` is there; `commit` is 40
+      lower-case hex.
+   8. The root holds only `tehas-plugin.json`, `tehas-package.sha256`,
+      `dist/` and `skills/`, and `skills/` exactly when the manifest names
+      skills.
+   9. The index ends with a newline, each line the one `sha256sum` writes,
+      sorted by path as bytes, each path once and plain, never naming the
+      index itself; it names every other file of the root, and every
+      digest holds. The package digest is the sha256 of the index.
+   10. Every plugin of the package carries one `repo_id` and one `commit`.
+   11. The vouching party then writes the annex's entry of the vouched set
+       (§11): `annex`, `tag`, `annex_release`, `key_sha256` and one plugin
+       record for each root, with its `package_sha256`. What a host does
+       with it is §11's.
+
+*Informative:* `python3 -I tools/annex_package.py pack` writes the
+tarball and its `.sha256` from the repository, the built program and the
+claim's three inputs, the same bytes every time, and checks them before it
+writes. `python3 -I tools/annex_package.py check` runs steps 1 and 3 to 11
+on a tarball, the signatures aside, and prints the vouched entry it earns.
+It reads the tar headers itself, as the vouching party's reader does, and
+refuses each form the two could read apart, so what it takes the
+vouching party takes. It leaves the signatures to minisign:
+`minisign -V -H -p <key> -m <file>`, with the trusted comment it prints
+compared with the line above. Its tests pack a template annex of their
+own, so nothing in this route is any one annex's.
+
+*Checked:* the annex's release workflow packs with the tool, or with its
+own packer whose tarballs the tool's check takes, and runs the check on
+each tarball before it signs. The vouching party's tests show a release
+refused at each step of item 8, with nothing of it vouched for or run.
+
+*Patterns* ([patterns.md](patterns.md) §3, §8): parse, don't validate;
+fail closed; vet the artifact you run.
+
 ## 12. What a host keeps in its own spec
 
 Not in this standard; each host specifies its own and names the
@@ -1389,10 +1549,11 @@ tehas-standard version it meets:
   how it puts `dist/agent/` in a cycle's sandbox, and the settings whose
   host value wins over a product's for a cycle plugin (§2b);
 - its own extra grants and kinds;
-- for embedded annex plugins: which program is its vouching party, how
-  that party checks an annex package's signature against the annex's
-  release key and learns of a key change, the delivery path on which the
-  host takes the vouched set, and how the host learns that an annex was
+- for embedded annex plugins: which program is its vouching party, its
+  name for each annex's program (§11a), the shape of the requires file
+  and what fits, its caps on a package, how it takes the annex's release
+  key and learns of a key change, the delivery path on which the host
+  takes the vouched set, and how the host learns that an annex was
   turned off, removed or released again;
 - for views: the context's field names and their grammar, the route
   of a page view, and which of the manifest's placement fields its dock
@@ -1450,7 +1611,9 @@ tehas-standard version it meets:
       `plugin/<name>/prototype/` and its scenarios in
       `plugin/<name>/prototype/oracle/` (§9, §11); its
       annex's repository open source before the first annex release
-      whose package carries a plugin is vouched for (§3a).
+      whose package carries a plugin is vouched for (§3a); packed into
+      each architecture's program tarball with its claim and index, and
+      signed with the program, as §11a says.
 - [ ] An adapter plugin: on the vetted list or embedded in an annex,
       `kind: "adapter"`, asks `http` and nothing a view, schedule, hook,
       tool or gate needs; built as JavaScript or as one component whose
@@ -1485,6 +1648,7 @@ runs them reads those sections before §2's tests.
 | An annex whose embedded UI plugin's calls a host relays | §9, the person and the framed version | The annex's tests of a call through its bridge taken as the session's person, nothing a view sends read as the person, and a call at a framed version it does not serve answered `reload` before any read or write |
 | Every host | §10, events | A test of the event list showing no event under `plugin-` or `annex-` |
 | A host that runs our own or blessed plugins | §11, trust | The audit record and provenance of each entry, and the tests §11 lists for the vetted list, its expiry, blessing and the signing job |
+| A vouching party | §11a, what a vouching party checks | Tests refusing a release whole at each step of §11a item 8, with nothing of it vouched for or run, and the vouched entry it writes, `annex_release` included |
 | A host that runs embedded annex plugins | §11, embedded annex plugins | Tests showing an embedded plugin in a vouched annex package running with full access, the same plugin installed on its own or sideloaded refused at the read and getting none of it, a plugin whose repository id, commit or package digest differs from its vouched entry getting no standing, an annex refused whole, naming the kind and the holder, when its embedded plugin asks an answer kind another plugin holds, at turn on or at a new release's vouch, each annex carrying one refused whole, naming the kind, when two embedded plugins asking one kind would turn on together, and the standing ending with the annex |
 | A host that runs adapter plugins | §2a, adapter plugins | Tests refusing `kind: "adapter"` from a plugin that is not blessed and a request outside the routes of the port call in flight |
 | A host that loads cycle plugins | §2b, cycle plugins | Tests refusing `kind: "cycle"` from a plugin that is not blessed and `cycle:<role>` for a role that reviews, and the cycle and vetting tests §2b lists |

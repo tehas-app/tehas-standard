@@ -1,0 +1,14 @@
+{
+  "plugin": 2,
+  "name": "notes",
+  "label": "Notes",
+  "views": [
+    {
+      "id": "notes",
+      "entry": "dist/view/index.html"
+    }
+  ],
+  "skills": [
+    "skills/notes"
+  ]
+}
