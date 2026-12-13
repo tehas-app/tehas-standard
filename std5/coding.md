@@ -232,6 +232,11 @@ general-purpose runtime library: not React, not a second Solid, not
 Effect, not lodash or RxJS. A page or view that needs something the kit
 lacks asks the host for it (a plugin surface request).
 
+A plugin view is held to R11 as a page is: its view is islands, drawn
+only in render files. A view that builds its DOM by hand, with its own
+CSS beside `kit.css`, does not meet R11, and the plugin is not listed
+`vetted` (§5) until it does.
+
 *Checked* (`.tehas/architecture.toml`, each `max` 0 unless a `why` says
 otherwise):
 
@@ -246,7 +251,12 @@ otherwise):
   `document.write` outside the kit (a ratchet where it is above 0, with a
   `why`);
 - `vendor-unlisted`: a file under a vendor folder that the vendor list
-  does not name with its hash.
+  does not name with its hash;
+- `kit-dom-outside-render`: `createElement`, `createElementNS`,
+  `appendChild`, `insertBefore`, `replaceChildren`, `.append(`,
+  `.prepend(`, `.style.` or `setAttribute(` outside render files and the
+  kit, in pages and in a plugin's `src/` (a ratchet where it is above 0,
+  with a `why`).
 
 *Patterns* ([patterns.md](patterns.md) §9): islands architecture; origin isolation.
 
@@ -292,7 +302,12 @@ and a ratchet in old.
 MUST. R3 holds for JavaScript too.
 
 - An island's `<name>.model.js` is `(data, props, nowMs) -> model`. It
-  reads no DOM, Solid, network, clock or storage.
+  reads no DOM, Solid, network, clock, randomness or storage.
+- A model imports only other models and pure modules: a pure module is a
+  `<name>.pure.js` (or `.pure.ts`) file of the repository, held to the
+  same rule as a model. So a model is pure through every import, not by
+  its own text alone. Shared code a model needs is moved into a pure
+  module, never imported from a render file, an island or a shell.
 - A plugin's driver keeps its decisions in pure modules and its effects
   at the edge: the calls to the host API (`tehas.fs`, `tehas.git`,
   `tehas.model`, `tehas.wasm`, and `tehas.http` for an adapter plugin),
@@ -311,17 +326,28 @@ MUST. R3 holds for JavaScript too.
   candidate or a final runs the larger number the repository writes
   beside the test ([std5/repository.md](repository.md) §7). A failure
   prints its seed and its shrunk input.
-- A model or pure driver module that existed before the repository took
-  std5 and has no property test yet is a departure in
-  `docs/architecture.md`, naming the modules it covers first. A new one
-  has its property test from its first commit.
+- Every model and every pure module or pure driver module has its
+  property test before the repository writes `std5`. std4 let a module
+  older than the move stand without one as a departure; std5 does not.
+  A new one has its property test from its first commit.
 
-*Checked:* `model-pure`, max 0: `document`, `window`, `fetch`,
-`Date.now`, `new Date()`, `localStorage`, `solid` or a `tehas.` call in
-`*.model.js` and in the files `.tehas/architecture.toml` names as a
-plugin's core; CI runs the tests, and the release gate runs the
-property tests at their larger number; review asks for the property
-test and checks the departure ([std5/repository.md](repository.md) §5).
+*Checked:*
+
+- `model-pure`, max 0: `document`, `window`, `globalThis`, `self`,
+  `navigator`, `fetch`, `XMLHttpRequest`, `WebSocket`, `Date.now`,
+  `new Date()`, `performance.now`, `Math.random`, `crypto`,
+  `localStorage`, `sessionStorage`, `indexedDB`, `solid` or a `tehas.`
+  call in `*.model.js`, in `*.pure.js` and `*.pure.ts`, and in the files
+  `.tehas/architecture.toml` names as a plugin's core;
+- `model-imports`, max 0: an `import`, `export ... from`, `import(` or
+  `require(` in those files whose target is not a model or a pure
+  module of the repository;
+- `model-property-test`, max 0: a model or pure module that no test
+  file names beside an import of the pinned property-based testing
+  library;
+- CI runs the tests, and the release gate runs the property tests at
+  their larger number; review asks for the property test
+  ([std5/repository.md](repository.md) §5).
 
 *Patterns* ([patterns.md](patterns.md) §2, §6): functional core, imperative shell; property-based testing.
 
@@ -508,3 +534,12 @@ it does not ship a component into that page.
 | The proofs rule names Rust code | It names Rust built into a WebAssembly module too |
 | No rule for where a weighty decision lives | A permission, a record's state transition, money-like arithmetic or a limit SHOULD be decided in Rust with proofs, in the serving program or a plugin's WebAssembly module; review asks on every pull request ([std5/repository.md](repository.md) §5, §7) |
 | The proofs run in one job | The release gate MAY split them across runners; the tag waits for every one |
+
+## 9. Changes from std4
+
+| std4 | std5 |
+| --- | --- |
+| R13: a model reads no DOM, Solid, network, clock or storage, checked in its own text | R13: and no randomness; a model imports only models and pure modules (`*.pure.js`), held to the same rule, so it is pure through every import (`model-imports`); `model-pure` names more of the browser's globals |
+| R13: a module older than the move without a property test is a departure | R13: every model and pure module has its property test before the repository writes `std5` (`model-property-test`) |
+| R11: a plugin view on the kit, checked by its imports | R11: and drawn only in render files (`kit-dom-outside-render`); a view drawn by hand is not vetted |
+| A7: a part's screens reach people as views it declares | A7: a declared view is data against the industry's view schema, drawn from the renderer's catalog, one island per component, with an oracle scenario per component; what the catalog cannot express is a plugin view or a new component, never code shipped into the shell |

@@ -65,9 +65,13 @@ of `.tehas/coding-standard`; that file is read only for `v1`.
 
 The std5 line stands open as a draft (2026-12-09, the owner):
 `std5/` holds std4's text and the architecture standard's confinement
-rules A9 to A11. It is the line the cleanup wave moves to; no part
-declares it and its first stamp waits for the build gates in
-[proposals/std5-confinement.md](proposals/std5-confinement.md).
+rules A9 to A11, and four changes for front ends to the coding rules
+R11 and R13 and the architecture rule A7. No part declares it yet. Its
+first stamp is made when work on the factory's and the industry's 2.2
+starts, and 2.2 follows it; 2.1.0 freezes at a std4 stamp (owner,
+2026-12-13). How 2.2 meets A9 to A11 before their build gates in
+[proposals/std5-confinement.md](proposals/std5-confinement.md) hold is
+open.
 
 [VERSIONS.md](VERSIONS.md) says how versions are numbered (a major is a
 line, a minor a step within one: minors add and refine, removals open a
