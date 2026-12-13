@@ -47,7 +47,10 @@ requirement.
 - BCP 14: [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174), the key words.
 - [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html), for the releases of a part's external API (not for tehas-standard's own versions).
 - [JSON Schema 2020-12](https://json-schema.org/draft/2020-12) (Core and Validation), for every object schema.
+- [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110), HTTP Semantics, for every external HTTP route (C13).
+- [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457), Problem Details for HTTP APIs, for every refusal an external HTTP route answers (C7).
 - [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.1), for every external HTTP route.
+- The [HTML Standard](https://html.spec.whatwg.org/multipage/server-sent-events.html), server-sent events, for every external stream (C13).
 - [AsyncAPI 3.0](https://www.asyncapi.com/docs/reference/specification/v3.0.0), for every external event API.
 - The [Model Context Protocol specification](https://modelcontextprotocol.io/specification), at the revisions a server names, for every external MCP server.
 - The [Component Model](https://component-model.bytecodealliance.org/) and its WIT, for a plugin host API.
@@ -203,12 +206,37 @@ program with exit status 78; each public command's exit statuses are
 listed in the contract. A program that answers for another (a gate, a
 grant, a sign-in) treats no answer as no: it holds, never allows.
 
+An external HTTP route answers every refusal, a status of 400 or more,
+in one shape: `application/problem+json` (RFC 9457). Its `status` is the
+answer's status; its `title` is the refusal's sentence, as the contract
+lists it; its `type` is a URN whose last word, after the last colon,
+names the refusal's kind (`not-a-reader`, `signed-out`). A refusal MAY
+carry members of its own beside these. The contract lists each route's
+refusals with their status, kind and sentence, and the owner's OpenAPI
+document names the `Problem` schema on each. A reader decides by the
+status and the kind, never by the sentence, and takes a kind it does not
+know as unknown (C5). The one exception is an answer a supplier's
+clients read in the supplier's shape (the model gateway under a pool's
+`/v1`), which keeps that shape and names it in the contract.
+
 *Patterns* ([patterns.md](patterns.md) §3): fail closed.
 
 **C8. Identity is the caller's, said once.** A program acting for a person
 says who in one named argument (`--by <login>`) or one signed-in session;
 the owner checks it against its own allowed list. No API takes a token in
 an argument, a URL or a log.
+
+A program calling another's HTTP routes says who it is apart from the
+person it acts for. It holds one key for that seam, sent in one header
+the owner names: `Authorization: Bearer <key>` for a single caller
+(a named sender, a pool's caller of the gateway, an MCP client), and a
+named header of the owner's for a caller that also carries a person
+(an annex plant: its key in `x-industry-annex-key`, the person's session
+in `x-industry-session`). Each scheme is declared in the owner's OpenAPI
+document under `securitySchemes`, and each route names the schemes it
+takes. A key names its holder and the grants it carries; the owner
+checks the key, then the person, then the grant, and refuses at the
+first that fails (C7).
 
 **C9. Fit is tested end to end.** The released versions of the parts that
 meet at a seam are run together before a release is tagged, and the
@@ -428,6 +456,56 @@ The rest in review ([std5/repository.md](repository.md) §9).
 *Patterns* ([patterns.md](patterns.md) §5): strangler fig; feature
 toggles; branch by abstraction; parallel change.
 
+**C13. Each seam uses the transport its direction of power calls for.**
+The tehas system uses four transports, each for one kind of seam, so a
+reader knows how a seam is reached before reading its document:
+
+1. **Commands, for control of a factory.** What changes a factory (a
+   start, an answer, a limit, a drain, an order, its settings, a host
+   message) goes only through the factory API's commands, run as the
+   factory's user on its host, over a channel the host already trusts:
+   the platform's exec, or SSH. Their result is the `--json` object of
+   C10 item 5, their failures the exit statuses of C10 item 4. A factory
+   opens no network listener that changes its state; what it serves over
+   HTTP (its MCP server, the host bridge) is read only. Who may reach the
+   host is who may change the factory.
+2. **HTTP, for calls between programs over the network.** A route takes
+   and answers JSON (RFC 9110 semantics), refuses in the one shape of
+   C7, authenticates by C8, and is described in the owner's
+   `api/openapi.yaml`, tested against the router in both directions: a
+   route the router serves and the document lacks, or the other way,
+   fails the owner's tests.
+3. **Server-sent events, for a stream.** A program that pushes what
+   happens to a reader serves `text/event-stream` on a `GET` route of
+   its OpenAPI document. Each message's `event` is an event name of
+   A3 or a name the contract lists for the stream; its `data` is one
+   JSON object with its schema in `api/` (for a factory's events, the
+   event envelope). The stream is described in the owner's
+   `api/asyncapi.yaml` with its HTTP binding. Its contract says whether
+   it replays: by `id` and `Last-Event-ID`, or not at all, in which case a
+   reader reads the current state from the routes after each connect.
+   A stream that ends for a reason says so in a last event the contract
+   names (`signed_out`) before it closes.
+4. **MCP, for agents.** A tool an agent calls is served over MCP
+   (Streamable HTTP, C2's row), read only unless its contract says
+   otherwise, with the keys of C8.
+
+Two more carry a seam without a call between programs: the plugin host
+API's WIT world, inside the engine ([std5/plugins.md](plugins.md)), and
+a file one program writes and another reads, only where §2 lists it
+(the settings a factory reads, the vetted list, the kit's files). A
+seam uses no other transport (WebSockets, gRPC, a message broker, a
+shared database, a file §2 does not list) until a minor of this
+standard adds it here with its description format.
+
+*Checked:* the OpenAPI and AsyncAPI documents' tests against the router
+in the owner's CI; in review, a new listener, a stream outside the
+OpenAPI document, or a transport this rule does not name
+([std5/repository.md](repository.md) §5).
+
+*Patterns* ([patterns.md](patterns.md) §3, §7): fail closed; problem
+details; pull first; rule of composition.
+
 ## 2. The seams
 
 Each row is an external API. Its document and schemas are the owner's; this
@@ -436,23 +514,28 @@ table says what crosses, which way, and where the reader looks.
 Public: the factory API, factory settings, factory events, the factory's
 MCP server, the host bridge, the plugin host API, the vetted list, the kit,
 the UI layer's view contract and a plugin surface request. Private: the
-industry API, the model gateway and an annex's wire.
+industry API, the annex door, the model gateway and an annex's wire.
 
-| Seam | Owner | Readers | What crosses | Document | Schemas |
-| --- | --- | --- | --- | --- | --- |
-| **The factory API** | the factory (tehas) | the industry, annexes, people, scripts | commands, flags and exit statuses; `--json` objects (`status`, `history`, `question`, `start`, `answer`, `limit`, `drain`, `order`, ...); `tehas api --json`, the index of the rest | tehas `host/docs/contract.md`, `host/docs/api.md` | tehas `api/*.schema.json`, `api/commands.txt`, `api/surface-<v>.txt` |
-| **Factory settings** | the factory | the industry (which writes them), people | the settings and their values, by the knob rule | tehas `host/docs/contract.md` | tehas `api/settings-rules.json` |
-| **Factory events** | the factory | the industry, plugins, annexes | the event names and each event's object, pull first (each is also a fact the factory API prints) | tehas `docs/specs/<date>-events.md` | tehas `api/event.schema.json`, `api/event-<name>.schema.json`, `api/events.txt` |
-| **The factory's MCP server** | the factory | agents, the work cycle | tools, their arguments and answers | tehas `host/docs/mcp-server.md` (protocol revisions `2026-07-28` and `2025-11-25`) | each tool's input and output schema in tehas's `api/` (not yet written; the schemas live in the code today) |
-| **The host bridge** | the factory (its side) | the industry, which answers it | `/host/bridge.json` on the factory's origin: data the dashboard draws natively. Frozen under A7: it gains nothing, and goes with the factory's dashboard at the factory's next major | tehas `host/docs/api.md`, the host bridge | tehas `api/host-bridge.schema.json` |
-| **The industry API** | the industry | its operator, annexes, the factories' pages, end-to-end tests | its commands and `--json` objects, its routes, its settings, the events it raises from its polls | the industry's `docs/contract.md`, `docs/mcp.md` | the industry's `api/*.schema.json`, `api/surface-<v>.txt` |
-| **The model gateway** | the industry | factories, annex plants | a model call in a supported shape (`openai-completions`, `anthropic-messages`) with the caller's budget; an endpoint's address from the industry's settings | the industry's gateway document | the shapes are the suppliers' published APIs; budgets in the industry's settings schema |
-| **An annex's wire** | the annex | its plugin, the industry that runs its plant | the types between the plant and its plugin, and the plant's routes the industry fronts | the annex's `docs/contract.md` | the annex's `api/` |
-| **The plugin host API** | the plugin host (the factory today) | plugins | the manifest, the grants, the host functions, `ctx`, a run's outputs, a gate's answer, the view's frame contract | [std5/plugins.md](plugins.md); the host's plugin spec | the host's `api/` WIT world `tehas:plugin`, `plugin-manifest`, `plugin-context`, `gate-answer`, `plugin-review` schemas. Specified, not built (2026-11-25) |
-| **The vetted list** | the plugins' list | hosts | entries (repo, commit, release tag, package digest, grants, state), its serial, expiry and signature | [std5/plugins.md](plugins.md) §11 | the list's own schema (not yet written) |
-| **The kit** | the factory | pages of every part, plugin views | the kit's files and exports at `kit <n>`, its `.d.ts` | tehas `host/docs/frontend.md` | `solid.d.ts` (and `kit.d.ts` once the kit ships it), the kit's `MANIFEST` |
-| **The UI layer's view contract** | the industry (A7) | parts, annex plants and plugins that declare views; plugin builders | the views a part declares (A2UI surfaces, plugin views), its list of views, and how the industry's shell draws and frames them | this standard's [std5/plugins.md](plugins.md) §9 for plugin views; the rest not yet written (see Open) | the A2UI schemas at the version the industry names; the view list's schema (not yet written) |
-| **A plugin surface request** | the host | plugin builders | an issue form asking the host for a surface a plugin lacks | the host's `plugin-surface` issue template (not yet added) | none |
+The transport column names C13's: commands, HTTP, SSE, MCP, WIT or a
+listed file; a plugin surface request is an issue form, not a
+transport.
+
+| Seam | Owner | Readers | Transport | What crosses | Document | Schemas |
+| --- | --- | --- | --- | --- | --- | --- |
+| **The factory API** | the factory (tehas) | the industry, annexes, people, scripts | commands | commands, flags and exit statuses; `--json` objects (`status`, `history`, `question`, `start`, `answer`, `limit`, `drain`, `order`, ...); `tehas api --json`, the index of the rest | tehas `host/docs/contract.md`, `host/docs/api.md` | tehas `api/*.schema.json`, `api/commands.txt`, `api/surface-<v>.txt` |
+| **Factory settings** | the factory | the industry (which writes them), people | files, written by commands | the settings and their values, by the knob rule | tehas `host/docs/contract.md` | tehas `api/settings-rules.json` |
+| **Factory events** | the factory | the industry, plugins, annexes | commands (pull) | the event names and each event's object, pull first (each is also a fact the factory API prints) | tehas `docs/specs/<date>-events.md` | tehas `api/event.schema.json`, `api/event-<name>.schema.json`, `api/events.txt` |
+| **The factory's MCP server** | the factory | agents, the work cycle | MCP | tools, their arguments and answers | tehas `host/docs/mcp-server.md` (protocol revisions `2026-07-28` and `2025-11-25`) | each tool's input and output schema in tehas's `api/` (not yet written; the schemas live in the code today) |
+| **The host bridge** | the factory (its side) | the industry, which answers it | HTTP | `/host/bridge.json` on the factory's origin: data the dashboard draws natively. Frozen under A7: it gains nothing, and goes with the factory's dashboard at the factory's next major | tehas `host/docs/api.md`, the host bridge | tehas `api/host-bridge.schema.json` |
+| **The industry API** | the industry | its operator, annexes, the factories' pages, end-to-end tests | commands; HTTP; SSE; MCP | its commands and `--json` objects, its routes, its settings, the events it raises from its polls | the industry's `docs/contract.md`, `docs/mcp.md` | the industry's `api/*.schema.json`, `api/surface-<v>.txt` |
+| **The annex door** | the industry | annex plants | HTTP; SSE | the industry's routes an annex plant calls, under `/annex/<name>/`: reads of a factory's queue, tickets and releases, a person's presses, the stream, each by the grant the annex's key carries; the plant's key and the person's session (C8) | the industry's `docs/contract.md` | the industry's `api/openapi.yaml`, `api/asyncapi.yaml` (not yet written), `api/*.schema.json` |
+| **The model gateway** | the industry | factories, annex plants | HTTP | a model call in a supported shape (`openai-completions`, `anthropic-messages`) with the caller's budget; an endpoint's address from the industry's settings | the industry's gateway document | the shapes are the suppliers' published APIs; budgets in the industry's settings schema |
+| **An annex's wire** | the annex | its plugin, the industry that runs its plant | HTTP; SSE | the types between the plant and its plugin, and the plant's routes the industry fronts | the annex's `docs/contract.md` | the annex's `api/` |
+| **The plugin host API** | the plugin host (the factory today) | plugins | WIT | the manifest, the grants, the host functions, `ctx`, a run's outputs, a gate's answer, the view's frame contract | [std5/plugins.md](plugins.md); the host's plugin spec | the host's `api/` WIT world `tehas:plugin`, `plugin-manifest`, `plugin-context`, `gate-answer`, `plugin-review` schemas. Specified, not built (2026-11-25) |
+| **The vetted list** | the plugins' list | hosts | files | entries (repo, commit, release tag, package digest, grants, state), its serial, expiry and signature | [std5/plugins.md](plugins.md) §11 | the list's own schema (not yet written) |
+| **The kit** | the factory | pages of every part, plugin views | files, served over HTTP | the kit's files and exports at `kit <n>`, its `.d.ts` | tehas `host/docs/frontend.md` | `solid.d.ts` (and `kit.d.ts` once the kit ships it), the kit's `MANIFEST` |
+| **The UI layer's view contract** | the industry (A7) | parts, annex plants and plugins that declare views; plugin builders | HTTP | the views a part declares (A2UI surfaces, plugin views), its list of views, and how the industry's shell draws and frames them | this standard's [std5/plugins.md](plugins.md) §9 for plugin views; the rest not yet written (see Open) | the A2UI schemas at the version the industry names; the view list's schema (not yet written) |
+| **A plugin surface request** | the host | plugin builders | an issue form | an issue form asking the host for a surface a plugin lacks | the host's `plugin-surface` issue template (not yet added) | none |
 
 Rules for each seam:
 
@@ -470,7 +553,14 @@ Rules for each seam:
   factory's event list.
 - **An annex reaches factories only through the industry** and the
   factory API. It shows in a factory or the industry only as a plugin,
-  under the plugin standard.
+  under the plugin standard. Its plant calls the industry only through
+  the annex door, under its own name, and never through another
+  annex's routes.
+- **A factory's data reaches an annex only as the factory API prints
+  it.** The industry fetches it with the factory's command (an
+  analytics copy, a status) and carries it to the plant; the plant reads
+  it against the factory's schema at a pinned release (A2) and states
+  the schema versions it takes, refusing the rest (C7).
 - **A plugin reaches its host only through the plugin host API.** Nothing
   else exists inside the engine.
 - **A third party writes against these documents alone.** A plugin or a
@@ -481,7 +571,7 @@ Rules for each seam:
 
 Before a new external API ships, its owner has:
 
-1. the document (C1), its readers named;
+1. the document (C1), its readers named, and its transport (C13);
 2. the schemas and samples, tested against the writer, and its route or
    event entries in `api/openapi.yaml` or `api/asyncapi.yaml` (C2);
 3. the names on the current minor's surface list, or marked building
@@ -526,9 +616,14 @@ is tagged into tehas-standard only when it has:
   into `api/` and its surface list when it moves to v3. An industry or
   annex plant that serves MCP does the same; a part that is only an MCP
   client has nothing to record.
-- **The two description documents are new.** No part has an
-  `api/openapi.yaml` or `api/asyncapi.yaml` yet (2026-11-25). Each part writes them when it moves to v3, from the schemas it already
-  has.
+- **The two description documents.** On 2026-12-13 one part, the
+  industry, has `api/openapi.yaml`, tested against its router both ways,
+  with the one error shape of C7; no part has `api/asyncapi.yaml`,
+  though the industry serves streams. A part that moves to std5 writes
+  both from the schemas it already has, for every route and stream it
+  serves; until then each missing one is a departure in its
+  `docs/architecture.md`. The host bridge, frozen under A7, takes an
+  OpenAPI entry and nothing more.
 - **CloudEvents.** The tehas events envelope is the host's own, frozen for
   2.x. A mapping to the CloudEvents 1.0.2 attributes (`id`, `source`,
   `type`, `specversion`, `time`, `data`) MAY be added in a minor as an
