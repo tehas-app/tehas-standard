@@ -171,6 +171,26 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   that what its check takes the vouching party takes too. Its tests
   pack a template annex, `tools/testdata/annex-template/`,
   so nothing in the route is one annex's.
+- Transports, errors and callers between programs (std5/contracts.md
+  C7, C8, C13, §2, §3 and Open; patterns §3; RFC 9110, RFC 9457 and
+  server-sent events as normative references). C13 names the four
+  transports and the seam each serves: the factory API's commands for
+  control of a factory, run on its host, with no listener on a factory
+  that changes its state; HTTP for calls between programs, described in
+  OpenAPI and tested against the router both ways; server-sent events
+  for a stream, described in AsyncAPI, saying whether it replays; MCP
+  for agents. Any other transport waits for a minor that adds it. C7
+  takes the one error shape the industry already answers: every refusal
+  of an HTTP route is `application/problem+json`, its kind the last word
+  of its `type`, read by status and kind, never by sentence. C8 adds
+  identity for a calling program: one key in one named header per seam,
+  declared in `securitySchemes`, beside the person's session. §2 gains a
+  transport column and a row for the annex door, and says a factory's
+  data reaches an annex only as the factory API prints it. Open records
+  that one part has `api/openapi.yaml` and none `api/asyncapi.yaml`; a
+  part moving to std5 writes both, each missing one a departure until
+  then. C13 follows C12, moving a feature between parts
+  (tehas-app/tehas-standard#130).
 
 ## std4.4
 

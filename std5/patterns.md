@@ -53,6 +53,7 @@ for the reader; the wording here is ours, not quoted.
 | **Parse, don't validate** | Alexis King (2019) | Outside data is parsed into our types where it enters; past the adapter nothing untyped travels | R4 |
 | **Make illegal states unrepresentable** | Yaron Minsky | Types are shaped so a wrong state can't be built, where the language allows | R4 |
 | **Fail closed** | security practice | Malformed input, settings or answers are refused, never guessed at; no answer from a gate is no | R4, C7, plugin guarantees 3 and 10 |
+| **Problem details** | RFC 9457, Problem Details for HTTP APIs (2023) | Every refusal of an HTTP route is one `application/problem+json` object; a reader decides by its status and kind, never by its sentence | C7 |
 | **Tolerant reader** | Martin Fowler (2011), after Postel's robustness principle | A reader ignores a field it does not know and treats an unknown value as unknown. Writers stay strict | C5 |
 | **Schema first** | JSON Schema, OpenAPI, AsyncAPI, WIT practice | The contract is a schema in its owner's `api/`; readers' types are generated from it; a WIT world is the source of its bindings | C2, A2 |
 | **Single source of truth** | data-modelling practice; schema-first and code-first generation | A contract's knowledge has one source inside its owner, the schema or the types; the other side is generated from it and drift-tested, never kept by hand | C2, A2 |
