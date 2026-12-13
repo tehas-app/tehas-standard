@@ -42,6 +42,15 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 
 ## std5 (draft)
 
+- A rule for moving a feature between parts (std5/contracts.md C12) and
+  the steps for doing it (std5/repository.md §9): the new part's record
+  names the feature it replaces; a feature a person sees is offered by
+  exactly one part in a release set, with no default-off twin; the old
+  part's code is purged in the set where the new one ships on; names only
+  the set calls may change with the move as departures, with no alias,
+  redirect or stub; the move starts as a copy that keeps behaviour, is
+  brought up to date from the old part's newest release tag first, and
+  only then diverges. A release-set check enforces the pairs.
 - The std5 line opens as a draft on main (owner, 2026-12-09), seeded
   from std4 and carrying the confinement rules the owner ruled the same
   day. It is the line the cleanup wave moves to: the 2.x lines, v2.5

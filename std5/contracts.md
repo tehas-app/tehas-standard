@@ -374,6 +374,60 @@ own tests run it with a non-boolean flag (status 78), an unknown flag
 *Patterns* ([patterns.md](patterns.md) §5): feature toggles; branch by
 abstraction; ratchet.
 
+**C12. A feature that moves between parts.** A feature often moves
+from one part to another: out of a core into a plugin, an annex or
+another core. The part that offers it today is the old part, the one
+that takes it over the new part. The move follows these rules, so it is
+done in steps a tool can check and a person never meets the feature
+twice:
+
+1. **The pair is recorded.** The new part's record entry for the
+   feature (C11 item 1) names what it replaces:
+   `replaces = "<repository>:<feature>"`, the old part's feature name in
+   its record. A feature the old part never recorded is first recorded
+   there as `shipped` with `default = true` (C11 item 9). A feature
+   replaces at most one feature, and a feature is replaced by at most
+   one.
+2. **Once for a person.** In a release set, a feature a person sees or
+   uses is offered by exactly one part. The new part's feature stays
+   `building`, and so off in every release, until the set in which it
+   ships on by default. In that same set the old part's feature is gone.
+   A new feature MUST NOT ship with `default = false` beside the old one
+   still on, as a twin a person could choose. A backend function no
+   person sees MAY exist in both parts while the new one is building.
+3. **The purge.** When the new part's feature ships on by default, or
+   its flag retires, the old part deletes what it replaces in the same
+   release set: the code at the seam's branch, its templates and files,
+   its tests and its names on the surface list. Tooling SHOULD write the
+   purge as a pull request on the old part, not only report it.
+4. **Names only the set calls.** A public name the move changes (a
+   route, a setting, a field) whose only callers are parts released in
+   the same set MAY change with the move, in a minor of the old part, as
+   an exception to C4: the old part lists each in its departures file
+   beside the surface list, `api/surface-<major>.<minor>-departures.txt`,
+   with the reason, and the callers move in the same set. No alias,
+   redirect or stub is kept only to hold such a name. A name an outside
+   caller uses (a plugin, a model client, a person at the command line,
+   a host's settings) keeps C4.
+5. **Copy first, then change.** The first step of a move is a copy that
+   keeps behaviour: the new part takes the old part's code as it is,
+   behind a `building` feature. The copy is brought up to date from the
+   old part's newest release tag as the first task of the release that
+   ships it, and only then do the two diverge. A check SHOULD report the
+   files of the copy that differ from the old part at each of the old
+   part's tags, so the update stays mechanical.
+
+*Checked:* a release-set check, run at each tag attempt of the set (C9),
+reads every part's record at the tags the set pins and fails when a
+feature with `replaces` is on by default while its pair is still present
+in the old part, when neither is offered, or when a feature a person
+sees ships `default = false` while its pair is on. Each part's surface
+step (C3) accepts a removed name only when its departures file names it.
+The rest in review ([std5/repository.md](repository.md) §9).
+
+*Patterns* ([patterns.md](patterns.md) §5): strangler fig; feature
+toggles; branch by abstraction; parallel change.
+
 ## 2. The seams
 
 Each row is an external API. Its document and schemas are the owner's; this
