@@ -81,6 +81,18 @@ as views it declares, an A2UI surface or a plugin view
 shell: the industry keeps the shell and the renderer, the part keeps its
 views beside its API.
 
+A declared view is data, never code: a document checked against the view
+schema the industry owns in its `api/` ([std5/contracts.md](contracts.md),
+schema first), naming only components of the renderer's catalog. The
+renderer draws each catalog component as one kit island under coding
+rule R11, with a pure model under R13, so the shell grows by catalog
+components, not by screens. A screen the catalog cannot express is a
+plugin view, framed ([std5/plugins.md](plugins.md) §9), or a new catalog
+component in the industry; never code a part ships into the shell. Each
+catalog component has an oracle scenario of the shell's prototype
+(coding rule R15), run on the renderer, and each part's declared views are
+checked against the schema in the part's own CI.
+
 Outside this rule: the products a factory builds and their previews, the
 code host's own pages, terminals (the CLI, a session over SSH), and a
 static site of documentation.
@@ -89,7 +101,9 @@ A page a part served before it moved to v3 MAY stay until that part's
 next major release. It takes no new features, and the seam it rests on
 (the host bridge) is frozen ([std5/contracts.md](contracts.md) §2).
 
-*Checked:* in review ([std5/repository.md](repository.md) §5).
+*Checked:* in review ([std5/repository.md](repository.md) §5); the
+industry's `oracle` job runs a scenario for each catalog component, and a
+part's CI validates its declared views against the view schema.
 
 *Patterns* ([patterns.md](patterns.md) §9): micro frontends in one
 application shell; islands architecture.

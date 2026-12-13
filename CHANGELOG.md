@@ -56,14 +56,38 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   ([proposals/std5-confinement.md](proposals/std5-confinement.md),
   tehas-app/tehas-standard#113). "These eight rules" becomes "these
   eleven rules".
-- The coding standard begins as std4's text unchanged, R1 to R16. The
-  cleanup wave moves it.
-- Counts that move in this version: none; the architecture script does
-  not change.
+- The coding standard begins as std4's text, R1 to R16, with four
+  changes for front ends (std5/coding.md §9):
+  - R13: a model reads no randomness either, and imports only models and
+    pure modules (`*.pure.js`), held to the same rule, so it is pure
+    through every import, not by its own text alone (`model-imports`).
+    `model-pure` names more of the browser's globals.
+  - R13: std4's departure for an older model without a property test
+    goes. Every model and pure module has its property test before a
+    repository writes `std5` (`model-property-test`).
+  - R11: a plugin view is drawn only in render files, as a page is
+    (`kit-dom-outside-render`); a view drawn by hand is not vetted.
+  - A7: a declared view is data against the view schema the industry
+    owns, drawn from the renderer's catalog, one kit island per
+    component, each with an oracle scenario; a screen the catalog cannot
+    express is a plugin view or a new catalog component, never code a
+    part ships into the shell.
+- Counts that move in this version: the three new checks,
+  `model-imports`, `model-property-test` and `kit-dom-outside-render`,
+  start where a repository stands, as ratchets with a `why`, and are at 0
+  when it writes `std5`. The architecture script learns std5 and the new
+  checks before the line's first stamp; until then it refuses `std5` by
+  name.
 - The line is a draft: no stamp until the build gates of the proposal
   hold (the runner port built as the runtime port in 2.3, the gateway
   behind flags in 2.2, the `cycle` class in 2.4; the snapshot-pool gate
   ran 2026-12-09, tehas-app/tehas-standard#114).
+- The timing moves (owner, 2026-12-13): the factory's and the
+  industry's 2.1.0 freeze at a std4 stamp, and std5's first stamp is
+  made when work on 2.2 starts, which then follows std5. This replaces
+  "the 2.x lines stay on std4" above for 2.2 and later, and the wait for
+  the build gates before the first stamp. How 2.2 meets A9 to A11 before
+  the runtime port (2.3) and the `cycle` class (2.4) are built is open.
 - The oracle setting of std4.4 (draft) holds here in the same words:
   `prototype/oracle/enforcement`, `enforced` or `disabled`, absent
   meaning `disabled` (coding R15, plugins §9, repository §2, §3, §5).
