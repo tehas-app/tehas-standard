@@ -476,3 +476,39 @@ may be tagged at any grade, but no band may fall below the last grade's.
   provenance or better: signed, from a hosted build platform.
 - Secrets, tokens, private host names and client names never enter a
   repository, a log or an issue.
+
+## 9. Moving a feature between parts
+
+A move of a feature from one part to another
+([contracts.md](contracts.md) C12) is planned and done in these steps.
+Each step is a pull request, or a set of them, green on its own.
+
+1. **The plan.** The new part's repository holds a plan under
+   `docs/plans/` that lists, per piece: what moves, what stays, the
+   feature and its `replaces` pair, the seam, the release set it ships
+   in, and every surface name it changes, marked as a name only the set
+   calls or as one an outside caller uses.
+2. **The copy.** The new part takes the code as it is, behind a
+   `building` feature, with its tests. Nothing in a release reaches it.
+   This step MAY run before the release that ships it, in the new
+   part's own prereleases, without touching the old part.
+3. **The update.** The first task of the release that ships the move
+   brings the copy up to date from the old part's newest release tag.
+4. **The seam.** Where the moved code read the old part's internals, it
+   reads plain data instead: the old part fills a model the new part
+   draws, or the new part calls the old part's API. The new part never
+   depends on the old part's internal modules.
+5. **The hand-over.** In one release set the new part's feature ships on
+   by default, the old part's code is purged, the departures file lists
+   the changed names, and the callers of those names move. The
+   release-set check of C12 passes.
+6. **The retirement.** The new part's flag retires (C11 item 8) once the
+   feature is simply how the program works; a shipped flag retires in
+   the part's next major.
+
+Work that changes behaviour (a new design, a router built from
+registrations, a new internal API) is its own features beside the copy,
+each with its own flag and pair, so it runs in parallel with the move and
+lands in any minor. How it is checked: the release-set check and the
+surface step (C12); review checks the plan and that each pull request
+keeps to one step.
