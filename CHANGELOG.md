@@ -72,10 +72,18 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
     component, each with an oracle scenario; a screen the catalog cannot
     express is a plugin view or a new catalog component, never code a
     part ships into the shell.
-- Counts that move in this version: the three new checks,
-  `model-imports`, `model-property-test` and `kit-dom-outside-render`,
-  start where a repository stands, as ratchets with a `why`, and are at 0
-  when it writes `std5`. The architecture script learns std5 and the new
+- R12: unsafe Rust is denied for the whole workspace
+  (std5/coding.md §9). The root `Cargo.toml` sets `unsafe_code` to
+  `deny` (or `forbid`) and every member crate inherits it; an allowance
+  sits on the smallest item, each unsafe site says why it is sound in a
+  `// SAFETY:` comment, and outside test code an allowance is a
+  departure a person approves. `deny`, not `forbid`, is the floor, so
+  test code that needs unsafe (a counting allocator, a C callback) can
+  allow it where it stands. New check: `rs-unsafe-lint`.
+- Counts that move in this version: the four new checks,
+  `rs-unsafe-lint`, `model-imports`, `model-property-test` and
+  `kit-dom-outside-render`, start where a repository stands, as
+  ratchets with a `why`, and are at 0 when it writes `std5`. The architecture script learns std5 and the new
   checks before the line's first stamp; until then it refuses `std5` by
   name.
 - The line is a draft: no stamp until the build gates of the proposal

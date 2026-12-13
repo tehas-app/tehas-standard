@@ -286,6 +286,26 @@ before its first use. The source of a plugin's WebAssembly module may be
 in any language its toolchain supports; a language outside the table is
 allowed for a third-party plugin and refused for our own.
 
+**Unsafe Rust.** MUST. A Rust workspace denies unsafe code: its root
+`Cargo.toml` sets `[workspace.lints.rust] unsafe_code = "deny"` (or
+`"forbid"`), and every member crate inherits it with `[lints]
+workspace = true`, so no crate falls outside the lint. A single crate
+outside a workspace sets the same lint in its own `[lints.rust]`. Where
+unsafe code is needed, it is allowed on the smallest item that holds
+it, with `#[allow(unsafe_code)]`. Each `unsafe` block and impl
+carries a `// SAFETY:` comment that says why it is sound, and each
+`unsafe fn` a `# Safety` section in its documentation: the workspace
+sets clippy's `undocumented_unsafe_blocks` and `missing_safety_doc` to
+warn, so `-D warnings` fails without them. In test code that allowance is enough. Outside test code it is a
+departure, recorded with its `why` and approved by a person's review
+before it lands. A repository that needs no unsafe code MAY use
+`"forbid"`, which no allowance can lift.
+
+*Checked:* `rs-unsafe-lint`: the workspace lint is `deny` or `forbid`
+and no member crate leaves out `[lints] workspace = true`, a ratchet
+at 0 when the repository writes `std5`;
+`rs-escape` counts each `#[allow(unsafe_code)]` like any other allow.
+
 **Strict, and when.** New code is strict from its first commit. A
 repository with code already is checked at once, and its strict error
 count is a ratchet (`ts-strict`, and its twins for other languages) that
@@ -543,3 +563,4 @@ it does not ship a component into that page.
 | R13: a module older than the move without a property test is a departure | R13: every model and pure module has its property test before the repository writes `std5` (`model-property-test`) |
 | R11: a plugin view on the kit, checked by its imports | R11: and drawn only in render files (`kit-dom-outside-render`); a view drawn by hand is not vetted |
 | A7: a part's screens reach people as views it declares | A7: a declared view is data against the industry's view schema, drawn from the renderer's catalog, one island per component, with an oracle scenario per component; what the catalog cannot express is a plugin view or a new component, never code shipped into the shell |
+| R12: no rule for unsafe Rust; an `#[allow(` is counted, and a crate may forbid `unsafe_code` on its own | R12: every Rust workspace denies `unsafe_code` and every member inherits it (`rs-unsafe-lint`); an allowance sits on the smallest item with a `// SAFETY:` comment, and outside test code it is a departure a person approves |
