@@ -229,6 +229,7 @@ larger one, planned from the diff of the two version directories (see
 | `.tehas/architecture.toml` | the repository's checks: scope and counts (§1.3) |
 | `.tehas/checks/<profile>.toml` | a check library, vendored byte for byte from the tag (§1.3) |
 | `.tehas/features.toml` | the feature record: every feature with its state and default, the removed flags, the ratchet of features without a seam ([std5/contracts.md](contracts.md) C11) |
+| `.tehas/jigs/` | optional: the repository's jigs, their specs' folders, `jigs.toml` and the lock `lock.toml` (§10) |
 | `AGENTS.md` | first, the standard and its exact version ("This repository follows tehas-standard std5 (`.tehas/tehas.toml`)" and a link to `std5/` at the line's head, `tehas-standard/tree/std5/std5`, or at the frozen stamp, `tehas-standard/tree/<date tag>/std5`), so an agent reads it before anything else; then an architecture section: the rules in short and every departure the repository takes. The architecture script checks that the version named matches `[standard] version`. Style stays the repository's own |
 | `docs/architecture.md` | the repository's architecture description (§2.1): the knowledge map (each piece of knowledge, its owner, where else it is known, with counts); the ports with their adapters and fakes; the departures with their reasons; the table of grades, appended, never rewritten |
 | `docs/adr/` | decision records, one per decision, `NNNN-<slug>.md`, in the MADR 4.0 template, each with its status (§2.3) |
@@ -323,6 +324,7 @@ network:
 | `plugin` | for a plugin: builds `dist/` fresh, fails on a tracked `dist/`, runs the host's `dist/` checks and the tests in the engine, and packs the release package and checks its index ([std5/plugins.md](plugins.md) §3a) |
 | `oracle` | for a repository with pages, or a plugin with a view, that keeps the oracle (recommended): the scenarios of `prototype/oracle/` (or `plugin/<name>/prototype/oracle/` for an embedded UI plugin) on the prototype and on the built pages or the built view; the job reads `prototype/oracle/enforcement` (or `plugin/<name>/prototype/oracle/enforcement`), and fails on a difference only when it says `enforced` (coding standard R15) |
 | the surface check | for a repository with an external API: the surface list is what the generator writes, nothing listed is gone, nothing retired is back |
+| `jigs` | for a repository with `.tehas/jigs/`: the pinned program's `check` (§10) |
 
 ## 4. The architecture test
 
@@ -369,6 +371,7 @@ answers what is mechanical; a review never re-checks it by hand.
 | C10 | Does a command now print its help, version, wrong usage, errors, prompts or files other than the common way, or use an exit status outside the table? |
 | §2.2, §2.3 | Does a new or changed page under `docs/` lack its `Kind:` line? Does the change rename, move or delete a dated record, or leave a plan's, spec's or decision record's status line saying what is no longer so? |
 | C11 | Does a feature now turn on or off other than by its flag in the record, is a flag read outside the shell or tested at more than one place, does a building feature pass its `retire-by` without a reason, or does a retired flag's branch stay in the code? |
+| §10 | Does the change edit a file a jig writes other than through its spec or the jig? (`check` answers it for generated files and regions; review asks it for a scaffold copied by hand.) |
 
 ## 6. Grading
 
@@ -512,3 +515,52 @@ each with its own flag and pair, so it runs in parallel with the move and
 lands in any minor. How it is checked: the release-set check and the
 surface step (C12); review checks the plan and that each pull request
 keeps to one step.
+
+## 10. Generated files and jigs
+
+A repository MAY keep jigs: a template and the schema of its spec, for
+one shape it repeats (a program's C10 test, a schema and its sample, a
+feature's entry, a dated record, a port), so an agent or a person writes
+the spec and the program writes the shape. The jigs live in
+`.tehas/jigs/<name>/` (`jig.toml`, `spec.schema.toml`, `templates/`),
+listed in `.tehas/jigs/jigs.toml` with where each one's specs are. A jig
+this standard defines is vendored byte for byte from
+[`std5/jigs/<name>/`](jigs/) at the stamp the repository follows,
+`source = "std5"`; a repository's own jig is `source = "own"`.
+
+1. **The program.** Jigs are applied by
+   [tehas-jig](https://github.com/tehas-app/tehas-jig) (Apache-2.0):
+   `list`, `show`, `new`, `apply`, `check`. A repository that keeps jigs
+   pins it in `.tehas/tehas.toml`, table `[jigs]`: `program`,
+   `version` and the `sha256` of the release binary. The same spec, jig
+   and program give the same bytes on any host.
+2. **Three kinds of output.** A *generated* file carries, in its first
+   lines, a marker line naming its spec and jig, and is never edited by
+   hand: its spec or its jig is changed and the program run. A *region*
+   is a block between `@jig:begin <name>` and `@jig:end <name>` lines in
+   a hand-written file, written from all of a jig's specs; the block is
+   never edited by hand, the rest of the file is. A *scaffold* is
+   written once and is then the author's.
+3. **The record.** `.tehas/jigs/lock.toml`, written by the program,
+   holds the hash of each generated file and region. The generated
+   files are listed as `linguist-generated` in `.gitattributes`, in a
+   block the program keeps.
+4. **The check.** CI runs the program's `check` (job `jigs`, §3). It
+   fails on a generated file or region that is missing, stale or
+   edited by hand; a generated file whose spec is gone; a scaffold that
+   still holds `TODO(jig)`; and a stale lock or `.gitattributes` block.
+5. **Formatters.** What a jig writes is already as the repository's
+   pinned formatter writes it, so running the formatter never makes a
+   hand edit. The jig's own tests hold this.
+6. **Review.** A generated file or a region is reviewed through its
+   spec's diff, and the jig's diff where the jig changed.
+7. **Adoption.** A repository adopts a jig in a pull request that
+   changes no product code: the jig regenerates the repository's
+   existing instances of its shape, with only their marker lines added.
+8. **Codemods.** A change of this line that moves a shape SHOULD ship a
+   codemod beside the rule it carries out, in
+   [`std5/codemods/<name>/`](codemods/), with before and after samples
+   as its tests. The first is `status-line`, for §2.3.
+
+How it is checked: the CI job `jigs`, the program's tests of each jig
+it ships, and the review question of §5.
