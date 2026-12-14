@@ -40,7 +40,7 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
-## std5 (draft)
+## std5.0
 
 - The architecture script becomes std5's (`# tehas-standard std5`): it
   knows the line `std5` and its stamps, files a check under R1 to R16,
