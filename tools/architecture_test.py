@@ -785,10 +785,16 @@ class Standards(unittest.TestCase):
             "test/c.test.js": 'import { c } from "../web/c.model.js";\n',
             # fast-check, in a file that is no test
             "web/d.helper.js": 'import fc from "fast-check"; // d.model.js\n',
+            # a vendored wrapper of fast-check, as the factory keeps it
+            "web/e.model.js": "export const e = 5;\n",
+            "test/e_props_test.mjs": 'import fc, { check } from "./fast_check.mjs";\nimport { e } from "../web/e.model.js";\n',
+            # a comment naming fast-check is no import
+            "web/f.model.js": "export const f = 6;\n",
+            "test/f.test.js": '// fast-check would help\nimport { f } from "../web/f.model.js";\n',
         }
         entry = {"standard": "js-property-test", "files": ["web/*.model.js", "web/*.pure.js"],
-                 "only": ["test/**/*.test.js"]}
-        self.assertEqual(hits(entry, files), [("web/c.model.js", 1), ("web/d.model.js", 1)])
+                 "only": ["test/**/*.test.js", "test/**/*_test.mjs"]}
+        self.assertEqual(hits(entry, files), [("web/c.model.js", 1), ("web/d.model.js", 1), ("web/f.model.js", 1)])
 
     def test_cargo_deps_is_an_allowlist_by_package(self):
         files = {"c/Cargo.toml": "\n".join([

@@ -40,6 +40,12 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
+## std5.2
+
+- `js-property-test` reads fast-check imported by a specifier that names
+  a vendored copy or a wrapper of it (`./fast_check.mjs`), as well as by
+  its package name; a comment that names it is no import.
+
 ## std5.1
 
 - The architecture script counts `model-property-test` with a standard

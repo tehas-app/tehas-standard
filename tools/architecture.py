@@ -984,7 +984,8 @@ def js_property_test(path, text, entry, read=None, files=()):
     `model-property-test`): one place, at its first line, unless a file
     matching the check's `only` globs (the test files) names the module's
     file name and imports the pinned property-based testing library,
-    fast-check."""
+    fast-check: by its package name, or by a specifier naming a vendored
+    copy or a wrapper of it (`./fast_check.mjs`)."""
     tests = [glob_re(g) for g in entry["only"]]
     name = posixpath.basename(path)
     stem = name.split(".")[0]
@@ -992,7 +993,7 @@ def js_property_test(path, text, entry, read=None, files=()):
         if f == path or not matches_any(f, tests):
             continue
         t = read(f) if read else None
-        if t and re.search(r"""["']fast-check["']""", t) and (name in t or re.search(rf"\b{re.escape(stem)}\.(model|pure)\b", t)):
+        if t and re.search(r"""(from|import|require\s*\()\s*\(?\s*["'][^"']*fast[-_]check[^"']*["']""", t) and (name in t or re.search(rf"\b{re.escape(stem)}\.(model|pure)\b", t)):
             return []
     return [(1, text.split("\n", 1)[0])]
 
