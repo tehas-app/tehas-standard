@@ -123,6 +123,8 @@ KIT_CONFIG = f"{ORACLE}/oracle.config.js"
 KIT_LIST = "tools/oracle.sha256"
 KIT_HASHES = f"{ORACLE}/kit.sha256"
 KIT_NAME = r"[A-Za-z0-9_-][A-Za-z0-9_.-]*"
+JIGS = f"{DOT}/jigs"  # the repository's jigs (repository.md §10)
+JIG_PROGRAM = f"{JIGS}/program.toml"  # the tehas-jig the stamp's jigs need
 KIT_LINE = re.compile(rf"([0-9a-f]{{64}})  kit/({KIT_NAME})")
 COUNTED = ("pattern", "standard", "mode", "comment", "start", "end")
 DEFINED = ("rule", "what") + COUNTED
@@ -176,6 +178,14 @@ class Standard:
         """The bytes of `path` at the commit, or None."""
         r = subprocess.run(["git", "show", f"{self.commit}:{path}"], cwd=self.tmp.name, capture_output=True)
         return r.stdout if r.returncode == 0 else None
+
+    def files(self, folder):
+        """Every file under `folder` at the commit, relative to it."""
+        r = subprocess.run(["git", "ls-tree", "-r", "--name-only", self.commit, "--", f"{folder}/"],
+                           cwd=self.tmp.name, capture_output=True)
+        if r.returncode != 0:
+            return []
+        return [f[len(folder) + 1:] for f in r.stdout.decode("utf-8").splitlines() if f.startswith(f"{folder}/")]
 
     def profiles(self, version):
         out = git("ls-tree", "--name-only", f"{self.commit}:{version}/checks", cwd=self.tmp.name)
@@ -309,6 +319,41 @@ def source_of(path, version):
         return KIT_LIST
     raise Refused(f"{path}: pinned, and not a file this tool vendors ({LIBRARY_DIR}/<profile>.toml, "
                   f"scripts/{{{','.join(SCRIPTS)}}}, {KIT}/<file>)")
+
+
+def shared_jigs(root, directory):
+    """The jigs `.tehas/jigs/jigs.toml` takes from the line `directory`
+    (`source = "std5"`), sorted; a repository's own are not ours."""
+    path = os.path.join(root, JIGS, "jigs.toml")
+    if not os.path.isfile(path):
+        return []
+    with open(path, "rb") as f:
+        try:
+            doc = tomllib.load(f)
+        except tomllib.TOMLDecodeError as e:
+            raise Refused(f"{JIGS}/jigs.toml: not valid TOML: {e}")
+    return sorted(n for n, e in (doc.get("jigs") or {}).items()
+                  if isinstance(e, dict) and e.get("source") == directory)
+
+
+def jigs_of(standard, directory, names, version):
+    """The standard's jigs `names` and the program file, {vendored path:
+    bytes}, or {} when none is named."""
+    if not names:
+        return {}
+    out = {}
+    for n in names:
+        files = standard.files(f"{directory}/jigs/{n}")
+        if not files:
+            raise Refused(f"{JIGS}/jigs.toml: jig {n} comes from {directory}, and the standard at {version} "
+                          f"has no {directory}/jigs/{n}/")
+        for f in files:
+            out[f"{JIGS}/{n}/{f}"] = standard.read(f"{directory}/jigs/{n}/{f}")
+    program = standard.read(f"{directory}/jigs/program.toml")
+    if program is None:
+        raise Refused(f"the standard at {version} has no {directory}/jigs/program.toml")
+    out[JIG_PROGRAM] = program
+    return out
 
 
 def kit_folder(root, paths):
@@ -590,7 +635,7 @@ def sync(root, version, standard, directory, stamp, follow=False):
     # the files to take: the pinned scripts, and the libraries unless the
     # repository follows the line (it then reads them from the head)
     libs = {f"{LIBRARY_DIR}/{p}.toml" for p in profiles}
-    wanted = {p for p in sums if not p.startswith(f"{ORACLE}/") and p not in libs}
+    wanted = {p for p in sums if not p.startswith(f"{ORACLE}/") and not p.startswith(f"{JIGS}/") and p not in libs}
     if not follow:
         wanted |= libs
     new = {}
@@ -603,7 +648,16 @@ def sync(root, version, standard, directory, stamp, follow=False):
     for p, data in sorted((kit or {}).items()):
         write(root, p, data)
         new[p] = sha(data)
-    gone = [p for p in sorted({*pinned_kit, *(libs if follow else ())}) if p not in new]
+    # the standard's jigs (repository.md §10): a frozen repository vendors
+    # and pins them, a follower reads them from the line and keeps none
+    pinned_jigs = sorted(p for p in sums if p.startswith(f"{JIGS}/"))
+    if not follow:
+        for p, data in sorted(jigs_of(standard, directory, shared_jigs(root, directory), version).items()):
+            if os.path.islink(os.path.join(root, p)):
+                raise Refused(f"{p}: a symlink; a vendored file is the file itself")
+            write(root, p, data)
+            new[p] = sha(data)
+    gone = [p for p in sorted({*pinned_kit, *pinned_jigs, *(libs if follow else ())}) if p not in new]
     for p in gone:
         git("rm", "-q", "-f", "--ignore-unmatch", "--", p, cwd=root)
         if os.path.exists(os.path.join(root, p)):

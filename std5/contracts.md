@@ -310,6 +310,10 @@ needs it, and stripped out once it is simply how the program works:
    was `added` and in a `description` what it does. A feature with no
    table, or without `default = true`, is off. The record is the one
    source of what features the repository has; nothing else lists them
+   by hand. A repository MAY write the record's `[features.<name>]`
+   tables from one spec per feature with the `feature` jig
+   ([repository.md](repository.md) §10); the specs are then the one
+   source, and the tables between the region's anchors are not edited
    by hand.
 2. **The registry.** The repository generates its registry from the
    record for each language it is written in (Rust, JavaScript,

@@ -906,5 +906,71 @@ class TurnedLiving(unittest.TestCase):
         self.assertIn("v2 frozen at 2026-12-04; the line's head is 2026-12-06", out)
 
 
+class Jigs(unittest.TestCase):
+    """The standard's jigs (repository.md §10), served as the libraries are:
+    a frozen repository vendors and pins them, a follower keeps none."""
+
+    def setUp(self):
+        self.s = stamped_standard()
+        self.s.write("std4/jigs/program.toml", 'version = "0.4.0"\n')
+        self.s.write("std4/jigs/note/jig.toml", 'name = "note"\nversion = "1"\n')
+        self.s.write("std4/jigs/note/templates/note.md.j2", "# {{ name }}\n")
+        self.s.write("std4/jigs/other/jig.toml", 'name = "other"\nversion = "1"\n')
+        self.s.commit()
+        stamp(self.s, "std4.1", "2026-12-05")
+        self.r = repository()
+        code, out = run("migrate", "--version", "std4", "--root", self.r.root, "--from", self.s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        self.r.write(".tehas/jigs/jigs.toml",
+                     '[jigs.note]\nsource = "std4"\n\n[jigs.mine]\nsource = "own"\n')
+        self.r.write(".tehas/jigs/mine/jig.toml", 'name = "mine"\nversion = "1"\n')
+        self.r.commit()
+
+    def sync(self, *more):
+        code, out = run("sync", "--version", "std4", *more, "--root", self.r.root, "--from", self.s.root,
+                        "--no-run")
+        self.assertEqual(code, 0, out)
+        return tomllib.loads(self.r.read(".tehas/tehas.toml").decode())["sha256"]
+
+    def test_a_stamp_vendors_and_pins_the_jigs_the_repository_names(self):
+        pins = self.sync("--stamp", "2026-12-05")
+        for p, want in ((".tehas/jigs/note/jig.toml", b'name = "note"\nversion = "1"\n'),
+                        (".tehas/jigs/note/templates/note.md.j2", b"# {{ name }}\n"),
+                        (".tehas/jigs/program.toml", b'version = "0.4.0"\n')):
+            self.assertEqual(self.r.read(p), want)
+            self.assertEqual(pins[p], hashlib.sha256(want).hexdigest())
+        self.assertFalse(self.r.exists(".tehas/jigs/other"), "only the jigs jigs.toml names")
+        self.assertNotIn(".tehas/jigs/mine/jig.toml", pins, "the repository's own jig is its own")
+        self.assertTrue(self.r.exists(".tehas/jigs/mine/jig.toml"))
+
+    def test_following_again_takes_the_vendored_jigs_out(self):
+        self.sync("--stamp", "2026-12-05")
+        self.r.commit()
+        pins = self.sync()
+        self.assertFalse([p for p in pins if p.startswith(".tehas/jigs/")])
+        self.assertFalse(self.r.exists(".tehas/jigs/note/jig.toml"))
+        self.assertFalse(self.r.exists(".tehas/jigs/program.toml"))
+        self.assertTrue(self.r.exists(".tehas/jigs/mine/jig.toml"))
+
+    def test_a_new_stamp_replaces_the_vendored_jig(self):
+        self.sync("--stamp", "2026-12-05")
+        self.r.commit()
+        self.s.write("std4/jigs/note/jig.toml", 'name = "note"\nversion = "2"\n')
+        self.s.commit()
+        stamp(self.s, "std4.2", "2026-12-06")
+        pins = self.sync("--stamp", "2026-12-06")
+        self.assertEqual(self.r.read(".tehas/jigs/note/jig.toml"), b'name = "note"\nversion = "2"\n')
+        self.assertEqual(pins[".tehas/jigs/note/jig.toml"],
+                         hashlib.sha256(b'name = "note"\nversion = "2"\n').hexdigest())
+
+    def test_a_jig_the_standard_does_not_have_is_refused(self):
+        self.r.write(".tehas/jigs/jigs.toml", '[jigs.nope]\nsource = "std4"\n')
+        self.r.commit()
+        code, out = run("sync", "--version", "std4", "--stamp", "2026-12-05", "--root", self.r.root,
+                        "--from", self.s.root, "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn("has no std4/jigs/nope/", out)
+
+
 if __name__ == "__main__":
     unittest.main()

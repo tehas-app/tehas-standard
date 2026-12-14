@@ -42,6 +42,22 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 
 ## std5 (draft)
 
+- Generated files and jigs (std5/repository.md §10): a repository MAY
+  keep jigs, a template and its spec schema per shape it repeats, applied
+  by tehas-jig. The standard's jigs (`std5/jigs/`: `binary` for C10,
+  `contract` for C2, `feature` for C11, `record` for §2.3, `port` for a
+  port's trait, its `Faulty` wrapper and its laws, and `jig` for a
+  repository's own jigs) are served as the check libraries are: a
+  follower reads them at the line's latest stamp through the same cache,
+  a frozen repository vendors and pins them, and `tools/dot_tehas.py
+  sync` writes and removes them. `std5/jigs/program.toml` names the
+  tehas-jig the stamp's jigs need. Generated files carry a marker line
+  and are never edited by hand; regions are blocks between `@jig:begin`
+  and `@jig:end`; scaffolds are written once, and `update` merges a
+  jig's next version into them. A new CI job `jigs` runs `check`, a
+  review question asks after hand edits, and C11's record MAY be written
+  from one spec per feature. The first codemod, `status-line` for §2.3,
+  is in `std5/codemods/`.
 - A rule for moving a feature between parts (std5/contracts.md C12) and
   the steps for doing it (std5/repository.md §9): the new part's record
   names the feature it replaces; a feature a person sees is offered by
