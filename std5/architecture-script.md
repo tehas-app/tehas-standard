@@ -23,11 +23,16 @@ tehas-standard and a minor or a major, by the size of the step. Repositories tak
 
 ## What std5 changes
 
-std5 adds no mechanical check: its rules are run by the release gate and
-the tagging tool (the proofs, the property tests at their larger
-number) and asked in review. The std5 script knows the line `std5` and its
-stamps as the v3 script knows `v3`, holds a repository at `std5` to every
-check it holds one at `v3` to, and refuses `std5` by name.
+std5 adds three mechanical checks, required where they apply as v3's are
+(at any `max`, with a `why` above 0): `kit-dom-outside-render` (R11) where
+the repository has pages or views, and `model-imports` and
+`model-property-test` (R13) where it has pages, views or a plugin's core
+([coding.md](coding.md) R11, R13). Its other rules are run by the release
+gate and the tagging tool (the proofs, the property tests at their
+larger number) and asked in review. A check may be filed under R1 to
+R16. The std5 script knows the line `std5` and its stamps as the v3
+script knows `v3`, holds a repository at `std5` to every check it holds
+one at `v3` to and these three, and refuses `std6` by name.
 
 From std4 a major is named `stdN`, so a version of the standard is never
 read as a release of a product (`v2.2.0`). The majors before it keep
