@@ -1,9 +1,10 @@
 # std5 jigs
 
 The jigs this line defines (repository.md §10), each a folder of
-`jig.toml`, `spec.schema.toml` and `templates/`. A repository vendors
-one byte for byte into `.tehas/jigs/<name>/` and lists it in
-`.tehas/jigs/jigs.toml` with `source = "std5"`.
+`jig.toml`, `spec.schema.toml` and `templates/`. A repository names one in
+`.tehas/jigs/jigs.toml` with `source = "std5"`. A follower reads it here,
+at the line's latest stamp; a frozen repository vendors it with
+`tools/dot_tehas.py sync`, pinned in `[sha256]`.
 
 | Jig | Writes | Rule |
 | --- | --- | --- |
@@ -12,8 +13,9 @@ one byte for byte into `.tehas/jigs/<name>/` and lists it in
 | `feature` | the `[features.<name>]` tables of `.tehas/features.toml` (region) | C11 |
 | `record` | a dated plan or spec with its status line (scaffold) | repository.md §2.3 |
 | `port` | a Rust port's trait, its `Faulty` wrapper and `run_laws` (generated); the module and the law stubs (scaffolds) | coding.md R5 to R7 |
+| `jig` | a new jig of the repository's own, listed in `jigs.toml` by a region | repository.md §10 |
 
-They are the reference jigs of tehas-jig v0.1.0, byte for byte. Their
-tests, fixtures and the program are in
-[tehas-app/tehas-jig](https://github.com/tehas-app/tehas-jig) at that
-tag. A minor of this line that changes a jig changes its `version`.
+`program.toml` names the tehas-jig release these jigs need. The jigs'
+tests and fixtures, and the program, are in
+[tehas-app/tehas-jig](https://github.com/tehas-app/tehas-jig). A stamp that
+changes a jig changes its `version`.
