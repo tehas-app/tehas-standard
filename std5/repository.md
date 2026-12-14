@@ -530,7 +530,9 @@ this standard defines is vendored byte for byte from
 
 1. **The program.** Jigs are applied by
    [tehas-jig](https://github.com/tehas-app/tehas-jig) (Apache-2.0):
-   `list`, `show`, `new`, `apply`, `check`. A repository that keeps jigs
+   `list`, `show`, `new`, `apply`, `check`, and `update` to take a jig's
+   next version (it merges the change into each scaffold, three-way,
+   and leaves a conflict for a person). A repository that keeps jigs
    pins it in `.tehas/tehas.toml`, table `[jigs]`: `program`,
    `version` and the `sha256` of the release binary. The same spec, jig
    and program give the same bytes on any host.
