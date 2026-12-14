@@ -40,7 +40,20 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
+## std5.1
+
+- The architecture script counts `model-property-test` with a standard
+  counter, `js-property-test`: a model or pure module that no test file
+  (the check's `only`) names beside an import of fast-check. `model-imports`
+  is counted by `js-inward` with the models and pure modules as its `only`
+  (std5/architecture-script.md).
+
 ## std5.0
+
+Stamped as `2026-12-14` at 24af353, not verified: no released reference
+declares std5 yet. The head `std5` sits there. A repository follows it
+with `version = "std5"`, or freezes at it with `version = "std5"`,
+`stamp = "2026-12-14"`.
 
 - The architecture script becomes std5's (`# tehas-standard std5`): it
   knows the line `std5` and its stamps, files a check under R1 to R16,

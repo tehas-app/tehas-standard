@@ -30,7 +30,13 @@ the repository has pages or views, and `model-imports` and
 ([coding.md](coding.md) R11, R13). Its other rules are run by the release
 gate and the tagging tool (the proofs, the property tests at their
 larger number) and asked in review. A check may be filed under R1 to
-R16. The std5 script knows the line `std5` and its stamps as the v3
+R16. Two of the three are counted by the script's standard counters,
+named with `standard` as `rust-inward` and the others are: `model-imports`
+by `js-inward`, its `only` the models and pure modules
+(`**/*.model.js`, `**/*.pure.js`, `**/*.pure.ts`), and
+`model-property-test` by `js-property-test`, one place for each model or
+pure module that no file matching its `only` (the test files) names
+beside an import of fast-check. The std5 script knows the line `std5` and its stamps as the v3
 script knows `v3`, holds a repository at `std5` to every check it holds
 one at `v3` to and these three, and refuses `std6` by name.
 

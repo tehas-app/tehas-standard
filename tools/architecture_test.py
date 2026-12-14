@@ -771,6 +771,25 @@ class Standards(unittest.TestCase):
         entry = {"standard": "js-inward", "only": ["a/app-text.js", "a/app-route.js", "a/*.model.js"]}
         self.assertEqual(hits(entry, files), [("a/x.model.js", 4), ("a/x.model.js", 5)])
 
+    def test_js_property_test_names_a_model_no_property_test_covers(self):
+        files = {
+            "web/a.model.js": "export const a = 1;\n",
+            "web/b.pure.js": "export const b = 2;\n",
+            "web/c.model.js": "export const c = 3;\n",
+            "web/d.model.js": "export const d = 4;\n",
+            # a property test: names a.model.js and imports fast-check
+            "test/a.test.js": 'import fc from "fast-check";\nimport { a } from "../web/a.model.js";\n',
+            # names b by its stem, with fast-check
+            "test/b.test.js": 'import * as fc from "fast-check";\nimport { b } from "../web/b.pure.js";\n',
+            # names c, without a property-based library: not a property test
+            "test/c.test.js": 'import { c } from "../web/c.model.js";\n',
+            # fast-check, in a file that is no test
+            "web/d.helper.js": 'import fc from "fast-check"; // d.model.js\n',
+        }
+        entry = {"standard": "js-property-test", "files": ["web/*.model.js", "web/*.pure.js"],
+                 "only": ["test/**/*.test.js"]}
+        self.assertEqual(hits(entry, files), [("web/c.model.js", 1), ("web/d.model.js", 1)])
+
     def test_cargo_deps_is_an_allowlist_by_package(self):
         files = {"c/Cargo.toml": "\n".join([
             "[package]",

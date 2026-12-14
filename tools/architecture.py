@@ -979,6 +979,24 @@ def cargo_deps(path, text, entry, read=None):
     return hits
 
 
+def js_property_test(path, text, entry, read=None, files=()):
+    """A model or pure module that no test names (std5 R13,
+    `model-property-test`): one place, at its first line, unless a file
+    matching the check's `only` globs (the test files) names the module's
+    file name and imports the pinned property-based testing library,
+    fast-check."""
+    tests = [glob_re(g) for g in entry["only"]]
+    name = posixpath.basename(path)
+    stem = name.split(".")[0]
+    for f in files:
+        if f == path or not matches_any(f, tests):
+            continue
+        t = read(f) if read else None
+        if t and re.search(r"""["']fast-check["']""", t) and (name in t or re.search(rf"\b{re.escape(stem)}\.(model|pure)\b", t)):
+            return []
+    return [(1, text.split("\n", 1)[0])]
+
+
 STANDARD_PATTERNS = {
     "rust-untyped-signature": {"count": rust_untyped_signature},
     "rust-untyped-field": {"count": rust_untyped_field},
@@ -986,6 +1004,7 @@ STANDARD_PATTERNS = {
     "rust-inward": {"count": rust_inward, "only": True},
     "js-inward": {"count": js_inward, "only": True},
     "cargo-deps": {"count": cargo_deps, "only": True},
+    "js-property-test": {"count": js_property_test, "only": True, "files": True},
 }
 
 
@@ -1006,8 +1025,9 @@ def count(entry, files, read):
         if by_list:
             # shown as written, not as the standard read it
             lines = text.split("\n")
+            found = by_list(path, text, entry, read, files) if std.get("files") else by_list(path, text, entry, read)
             hits += [(path, n, shown((lines[n - 1] if 0 < n <= len(lines) else line).strip()))
-                     for n, line in by_list(path, text, entry, read)]
+                     for n, line in found]
             continue
         for n, line in units(text, entry):
             if pattern.search(line):
