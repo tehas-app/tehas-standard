@@ -3,23 +3,27 @@
 # SPDX-License-Identifier: Apache-2.0
 """Pack an annex release's program tarball, and check one as a vouching party does.
 
-    annex_package.py pack  --root DIR --program FILE --program-name NAME --annex NAME
-                           --tag TAG --arch ARCH --repo-id ID --commit SHA --out DIR
-    annex_package.py check TARBALL --annex NAME --program-name NAME --tag TAG [--key FILE]
+    annex_package.py pack  --root DIR --program FILE --repository NAME --program-name NAME
+                           --annex NAME --tag TAG --arch ARCH --repo-id ID --commit SHA --out DIR
+    annex_package.py check TARBALL --annex NAME --repository NAME --program-name NAME --tag TAG [--key FILE]
 
 The plugin standard (std5/plugins.md §11a, and §3a, §4 and §11) says what
 an annex package is. This tool is the same for every annex: it knows no
 annex, no program and no repository.
 
-`pack` writes `<program>-<tag>-linux-<arch>.tar.gz` in `--out`, and its
-`.sha256` in the `sha256sum` format. The tarball holds the program at the
-top, as `--program-name`, mode 0755, and one root `plugin/<name>/` for each
+`pack` writes `<repository>-<tag>-linux-<arch>.tar.gz` in `--out`, and its
+`.sha256` in the `sha256sum` format. The tarball is one top folder
+`<repository>-<tag>/`, holding `VERSION` (the tag on its one line),
+`COMMIT` (the commit the release is built from) and `LICENSE` (the
+repository's own, read from its root) at its top, the program in `bin/`
+as `--program-name`, mode 0755, and one root `plugin/<name>/` for each
 plugin folder of the repository `--root`: its `tehas-plugin.json`, its
 built `dist/` whole and its `skills/` when the manifest names skills, and
-the index `tehas-package.sha256`. Source, tests, the prototype and its
-oracle stay in the repository, outside `dist/`. A link, a dot file, a name
-not in UTF-8 or anything but a regular file or a folder in what is packed,
-the manifest and the program included, is refused. Under the repository
+the index `tehas-package.sha256`; nothing else. Source, tests, the
+prototype and its oracle stay in the repository, outside `dist/`. A link,
+a dot file, a name not in UTF-8 or anything but a regular file or a folder
+in what is packed, the manifest, the program and the licence included, is
+refused. Under the repository
 pack reads one way only: `plugin/`, each plugin folder, its manifest, and
 every folder and file under `dist/` and `skills/` is opened from its
 parent's descriptor, one part of the path at a time, without following a
@@ -33,7 +37,8 @@ and capped in the check of the packed bytes. The manifest names each
 skill by its folder, `skills/<name>`, or by a file in it,
 `skills/<name>/<file>`; each named folder must hold `SKILL.md`, and each
 folder under `skills/` must be named. A repository with no `plugin/` packs
-the program alone.
+the program alone, under the same top folder; its root must hold a
+`LICENSE` either way.
 
 The claim is written into each packed manifest from the arguments, never
 from the source tree: `requires.annex` as `{"<annex>": "<major>.<minor>"}`
@@ -42,9 +47,10 @@ of `--tag`, `repo_id` from `--repo-id` (the repository's immutable id) and
 three is refused. The release workflow passes them: the commit it checked
 out and its code host's id for the repository.
 
-The tarball is written the same way every time: entries sorted by path as
-bytes after the program, owner and group 0, time 0, mode 0644 or 0755, one
-gzip member with no name and time 0. The pack then checks its own bytes as
+The tarball is written the same way every time: the top folder and the
+program are written first, the rest as entries sorted by path as bytes,
+owner and group 0, time 0, mode 0644 or 0755, one gzip member with no
+name and time 0. The pack then checks its own bytes as
 `check` does before it writes anything, and never overwrites a file.
 
 `check` reads a packed tarball as a vouching party does before it vouches
@@ -52,8 +58,10 @@ gzip member with no name and time 0. The pack then checks its own bytes as
 the tar headers itself, 512 bytes at a time, as that reader does, and
 refuses every form it cannot read the same way: anything `check` takes,
 the vouching party takes. It checks the file's name,
-its `.sha256` beside it, the archive's rules, the program once, every other
-entry a regular file or a folder under `plugin/`, each plugin root holding
+its `.sha256` beside it, the archive's rules, the one top folder
+`<repository>-<tag>/` holding `VERSION`, `COMMIT` and `LICENSE` at its top
+and the program once under `bin/`, every other entry a regular file or a
+folder under `plugin/`, each plugin root holding
 what a release package holds, its index complete and holding, and each
 manifest's claim of this annex at this release, with one repository id and
 one commit for the whole package. It prints the vouched set the package
@@ -63,7 +71,7 @@ key file) and `plugins`.
 
 Signatures are not this tool's. The release workflow signs the tarball and
 the release's requires file with the annex's release key, each with the
-trusted comment `<program> <tag> <file>`, prehashed (minisign's default;
+trusted comment `<repository> <tag> <file>`, prehashed (minisign's default;
 a legacy signature, `minisign -S -l`, is refused), and the vouching party
 checks each before it reads the bytes: `minisign -V -H -p <key> -m <file>`,
 and the trusted comment it prints compared with that line. signify carries
@@ -94,6 +102,8 @@ import zlib
 MANIFEST = "tehas-plugin.json"
 INDEX = "tehas-package.sha256"
 FOLDER = "plugin"
+BIN = "bin"
+TOP_FILES = ("VERSION", "COMMIT", "LICENSE")
 ROOT_FOLDERS = ("dist", "skills")
 ARCHES = ("x86_64", "aarch64")
 CLAIM = ("repo_id", "commit")
@@ -130,7 +140,7 @@ HEX64 = re.compile(rb"[0-9a-f]{64}")
 NAMED_PATHS = ("dist/",)
 SIGNATURE_STEP = ("signatures are not checked here: check the tarball and the requires file each with "
                   "minisign -V -H -p <the annex's release key> -m <file>, prehashed, its trusted comment "
-                  "\"{program} {tag} <file>\"")
+                  "\"{repository} {tag} <file>\"")
 
 
 class Refused(Exception):
@@ -159,11 +169,20 @@ def annex_name(name):
 
 
 def program_named(name):
-    """The program's file name at the top of the tarball: the annex name
+    """The program's name under `bin/` of the top folder: the annex name
     grammar, and never `plugin`, the folder beside it."""
     if not (len(name) <= 64 and NAME.fullmatch(name)) or name == FOLDER:
         raise Refused(f"{name!r} is no program name: lower-case letters, digits and single hyphens, "
                       f"a letter first, and never {FOLDER}")
+    return name
+
+
+def repository_named(name):
+    """The repository's own name: it names the release's file, its one top
+    folder and the first word of each signature's trusted comment."""
+    if not (len(name) <= 64 and NAME.fullmatch(name)):
+        raise Refused(f"{name!r} is no repository name: 1 to 64 lower-case letters, digits and single "
+                      f"hyphens, a letter first and no hyphen last")
     return name
 
 
@@ -189,8 +208,8 @@ def key_sha256(text):
     return hashlib.sha256(raw).hexdigest()
 
 
-def tarball_name(program, tag, arch):
-    return f"{program}-{tag}-linux-{arch}.tar.gz"
+def tarball_name(repository, tag, arch):
+    return f"{repository}-{tag}-linux-{arch}.tar.gz"
 
 
 def sum_line(data, name):
@@ -437,9 +456,13 @@ def entries(raw, name):
         yield path, kind, data
 
 
-def contents(data, name, program):
-    """The files and folders under `plugin/` of the tarball DATA, every
-    archive rule checked; nothing is written."""
+def contents(data, name, repository, tag, program):
+    """The files and folders under the top folder of the tarball DATA,
+    every archive rule checked; nothing is written. The package is one
+    top folder `<repository>-<tag>/` holding VERSION, COMMIT and LICENSE
+    at its top, the program under bin/ and every other entry under
+    `plugin/`; the files and folders are given back by their path below
+    the top folder."""
     unpacked = zlib.decompressobj(wbits=16 + zlib.MAX_WBITS)
     try:
         raw = unpacked.decompress(data, UNPACKED_MAX + 1)
@@ -451,11 +474,38 @@ def contents(data, name, program):
         raise Refused(f"{name} does not read as gzip: it ends inside its member")
     if unpacked.unused_data:
         raise Refused(f"{name} holds more than one gzip member, or bytes after it")
-    found, files, dirs, seen, count, size = 0, {}, set(), set(), 0, 0
+    top = f"{repository}-{tag}/"
+    program_path = f"{BIN}/{program}"
+    found, files, dirs, seen, tops = 0, {}, set(), set(), {}
+    count, size = 0, 0
     for path, kind, body in entries(raw, name):
         shown = path.decode("utf-8", "replace")
         regular = kind in REGULAR
-        if path == program.encode():
+        folder = kind == FOLDER_TYPE
+        if not (regular or folder):
+            raise Refused(f"{name}: {shown!r} is an entry of type {kind.decode()}, not a regular file or a folder")
+        if not path.startswith(top.encode()):
+            raise Refused(f"{name} holds {shown!r}: the package is one top folder {top[:-1]}, and this "
+                          f"entry is not under it")
+        try:
+            rest = path.decode("utf-8")[len(top):]
+        except UnicodeDecodeError:
+            raise Refused(f"{name}: {shown!r} is not a path in UTF-8") from None
+        if rest == "":
+            if not folder:
+                raise Refused(f"{name}: {shown!r} is not a plain path under {top[:-1]}: only a folder may "
+                              f"end in /")
+            if body:
+                raise Refused(f"{name}: {shown!r} is a folder that holds bytes")
+            if rest in seen:
+                raise Refused(f"{name} holds {shown!r} twice")
+            seen.add(rest)
+            continue
+        if rest.endswith("/") and not folder:
+            raise Refused(f"{name}: {shown!r} is not a plain path under {top[:-1]}: only a folder may "
+                          f"end in /")
+        rest_name = rest[:-1] if rest.endswith("/") else rest
+        if rest_name == program_path:
             found += 1
             if found > 1:
                 raise Refused(f"{name} holds more than one {program}")
@@ -464,20 +514,34 @@ def contents(data, name, program):
             if len(body) > PROGRAM_MAX:
                 raise Refused(f"{name}: {program} is more than the {PROGRAM_MAX} bytes a program may be")
             continue
-        if not path.startswith(FOLDER.encode() + b"/"):
-            raise Refused(f"{name} holds {shown!r}: besides {program} it may hold only entries under plugin/")
-        try:
-            text = path.decode("utf-8")
-        except UnicodeDecodeError:
-            raise Refused(f"{name}: {shown!r} is not a path in UTF-8") from None
+        if rest_name == BIN or rest_name.startswith(BIN + "/"):
+            if rest_name != BIN or not folder or body:
+                raise Refused(f"{name} holds {shown!r}: {BIN}/ holds the program {program} alone")
+            if rest in seen:
+                raise Refused(f"{name} holds {shown!r} twice")
+            seen.add(rest)
+            continue
+        if rest_name in TOP_FILES:
+            if not regular:
+                raise Refused(f"{name}: {shown!r} is an entry of type {kind.decode()}, not a regular file")
+            if rest_name in tops:
+                raise Refused(f"{name} holds {shown!r} twice")
+            tops[rest_name] = body
+            if rest == "VERSION" and body != (tag + "\n").encode():
+                raise Refused(f"{name}: VERSION is not the release's tag {tag}")
+            if rest == "COMMIT" and not (len(body) == 41 and body.endswith(b"\n")
+                                         and COMMIT.fullmatch(body[:40].decode("ascii", "replace"))):
+                raise Refused(f"{name}: COMMIT is not the commit the release is built from: 40 lower-case "
+                              f"hex digits and a newline")
+            continue
+        if not rest.startswith(FOLDER + "/"):
+            raise Refused(f"{name} holds {shown!r}: under the top folder it may hold {program} in {BIN}/, "
+                          f"{', '.join(TOP_FILES)} at its top, and nothing but entries under {FOLDER}/")
         count += 1
         if count > PLUGIN_ENTRIES_MAX:
             raise Refused(f"{name} holds more than {PLUGIN_ENTRIES_MAX} entries under plugin/")
-        folder = kind == FOLDER_TYPE
-        if not (regular or folder):
-            raise Refused(f"{name}: {shown!r} is an entry of type {kind.decode()}, not a regular file or a folder")
-        stripped = text[:-1] if text.endswith("/") else text
-        if not plain(stripped) or (text.endswith("/") and not folder):
+        stripped = rest[:-1] if rest.endswith("/") else rest
+        if not plain(stripped) or (rest.endswith("/") and not folder):
             raise Refused(f"{name}: {shown!r} is not a plain path under plugin/: an empty part, a . or .. "
                           f"part or a backslash is refused, and only a folder may end in /")
         if stripped in seen:
@@ -494,7 +558,10 @@ def contents(data, name, program):
             raise Refused(f"{name} holds more than {PLUGIN_BYTES_MAX} bytes under plugin/")
         files[stripped] = body
     if not found:
-        raise Refused(f"{name} holds no {program}")
+        raise Refused(f"{name} holds no {program_path}")
+    for top_file in TOP_FILES:
+        if top_file not in tops:
+            raise Refused(f"{name} holds no {top_file} at the top of its top folder")
     return files, dirs
 
 
@@ -600,10 +667,10 @@ def index(where, held):
     return hashlib.sha256(data).hexdigest()
 
 
-def vouch(data, name, annex, program, tag, key=None):
+def vouch(data, name, annex, repository, program, tag, key=None):
     """The vouched set the tarball DATA, named NAME, earns, or Refused."""
     release = annex_release(tag)
-    files, dirs = contents(data, name, program)
+    files, dirs = contents(data, name, repository, tag, program)
     plugins, first = [], None
     for folder, (held, tops) in folders(name, files, dirs).items():
         where = f"{name}: plugin/{folder}"
@@ -674,16 +741,17 @@ def read_capped(path, shown, cap, follow=True):
     return data
 
 
-def check(tarball, annex, program_name, tag, key=None):
+def check(tarball, annex, repository, program_name, tag, key=None):
     """The vouched set of the tarball at TARBALL, with its `.sha256` beside
     it, as a vouching party reads it before it vouches; the signature
     aside. KEY is the annex's minisign public key file, for `key_sha256`."""
     program_named(program_name)
+    repository_named(repository)
     annex_name(annex)
     annex_release(tag)
     name = os.path.basename(tarball)
-    if name not in (tarball_name(program_name, tag, arch) for arch in ARCHES):
-        raise Refused(f"{name} is not named {tarball_name(program_name, tag, '<arch>')}, <arch> one of "
+    if name not in (tarball_name(repository, tag, arch) for arch in ARCHES):
+        raise Refused(f"{name} is not named {tarball_name(repository, tag, '<arch>')}, <arch> one of "
                       f"{', '.join(ARCHES)}")
     data = read_capped(tarball, name, COMPRESSED_MAX)
     try:
@@ -704,7 +772,7 @@ def check(tarball, annex, program_name, tag, key=None):
             digest = key_sha256(read_capped(key, key, KEY_MAX).decode("utf-8"))
         except UnicodeDecodeError as e:
             raise Refused(f"{key}: {e}") from None
-    return vouch(data, name, annex, program_name, tag, digest)
+    return vouch(data, name, annex, repository, program_name, tag, digest)
 
 
 # The pack.
@@ -911,11 +979,12 @@ def entry(name, data=None, executable=False):
     return info
 
 
-def pack(root, program, program_name, annex, tag, arch, repo_id, commit, out):
+def pack(root, program, program_name, repository, annex, tag, arch, repo_id, commit, out):
     """Pack the annex repository ROOT's release for ARCH into OUT, and
     return the tarball's path. Everything is read and checked before
     anything is written."""
     program_named(program_name)
+    repository_named(repository)
     annex_name(annex)
     release = annex_release(tag)
     if arch not in ARCHES:
@@ -926,7 +995,7 @@ def pack(root, program, program_name, annex, tag, arch, repo_id, commit, out):
         raise Refused(f"commit {commit!r} is not 40 lower-case hex digits: the commit the release is built from")
     if not os.path.lexists(program):
         raise Refused(f"no program at {program}")
-    name = tarball_name(program_name, tag, arch)
+    name = tarball_name(repository, tag, arch)
     target = os.path.join(out, name)
     for at in (target, target + ".sha256"):
         if os.path.lexists(at):
@@ -939,25 +1008,34 @@ def pack(root, program, program_name, annex, tag, arch, repo_id, commit, out):
         raise Refused(f"{root}: {e.strerror}") from None
     try:
         roots = plugin_roots(top, annex, release, repo_id, commit)
+        if kind_at(top, "LICENSE", "LICENSE") != "file":
+            raise Refused(f"{root}: the release carries the repository's licence, and no LICENSE regular "
+                          f"file is at its root")
+        licence = read_at(top, "LICENSE", f"{root}/LICENSE")[0]
     finally:
         os.close(top)
+    folder = f"{repository}-{tag}"
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w", format=tarfile.PAX_FORMAT) as t:
-        t.addfile(entry(program_name, program_bytes, True), io.BytesIO(program_bytes))
-        listed = []
+        t.addfile(entry(f"{folder}/", None))
+        t.addfile(entry(f"{folder}/{BIN}/{program_name}", program_bytes, True), io.BytesIO(program_bytes))
+        listed = [(f"{folder}/VERSION", (tag + "\n").encode(), False),
+                  (f"{folder}/COMMIT", (commit + "\n").encode(), False),
+                  (f"{folder}/LICENSE", licence, False)]
         if roots:
-            listed.append((FOLDER, None, False))
-        for folder, dirs, held in roots:
-            listed.append((f"{FOLDER}/{folder}", None, False))
-            listed += [(f"{FOLDER}/{folder}/{d}", None, False) for d in dirs]
-            listed += [(f"{FOLDER}/{folder}/{p}", data, x) for p, (data, x) in held.items()]
+            listed.append((f"{folder}/{FOLDER}", None, False))
+        for sub, dirs, held in roots:
+            base = f"{folder}/{FOLDER}/{sub}"
+            listed.append((base, None, False))
+            listed += [(f"{base}/{d}", None, False) for d in dirs]
+            listed += [(f"{base}/{p}", data, x) for p, (data, x) in held.items()]
         for path, data, x in sorted(listed, key=lambda e: e[0].encode()):
             t.addfile(entry(path, data, x), None if data is None else io.BytesIO(data))
     packed = io.BytesIO()
     with gzip.GzipFile(filename="", mode="wb", fileobj=packed, mtime=0, compresslevel=9) as z:
         z.write(raw.getvalue())
     data = packed.getvalue()
-    vouch(data, name, annex, program_name, tag)
+    vouch(data, name, annex, repository, program_name, tag)
     os.makedirs(out, exist_ok=True)
     for at, body in ((target, data), (target + ".sha256", sum_line(data, name).encode())):
         fd, tmp = tempfile.mkstemp(dir=out, prefix=".pack-")
@@ -986,16 +1064,20 @@ def main(argv=None):
     c.add_argument("--key", help="the annex's minisign public key file, for key_sha256")
     for s in (p, c):
         s.add_argument("--annex", required=True, help="the annex's name")
-        s.add_argument("--program-name", required=True, help="the program's name at the top of the tarball")
+        s.add_argument("--repository", required=True,
+                       help="the repository's own name: it names the release file and its one top folder")
+        s.add_argument("--program-name", required=True, help="the program's name under bin/ of the top folder")
         s.add_argument("--tag", required=True, help="the release tag, vX.Y.Z with an optional prerelease")
     a = ap.parse_args(argv)
     try:
         if a.command == "pack":
-            print(pack(a.root, a.program, a.program_name, a.annex, a.tag, a.arch, a.repo_id, a.commit, a.out))
+            print(pack(a.root, a.program, a.program_name, a.repository, a.annex, a.tag, a.arch, a.repo_id,
+                       a.commit, a.out))
         else:
-            vouched = check(a.tarball, a.annex, a.program_name, a.tag, a.key)
+            vouched = check(a.tarball, a.annex, a.repository, a.program_name, a.tag, a.key)
             print(json.dumps(vouched, indent=2))
-            print("annex_package: " + SIGNATURE_STEP.format(program=a.program_name, tag=a.tag), file=sys.stderr)
+            print("annex_package: " + SIGNATURE_STEP.format(repository=a.repository, tag=a.tag),
+                  file=sys.stderr)
     except Refused as e:
         print(f"annex_package: {e}", file=sys.stderr)
         return 1

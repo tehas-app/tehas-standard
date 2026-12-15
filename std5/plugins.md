@@ -1464,25 +1464,30 @@ any annex; it names no annex.
    `-alpha.N`, `-beta.N` or `-rc.N`; its annex release is its
    `<major>.<minor>` (§11, `annex_release`).
 3. **The program tarball.** One for each architecture, named
-   `<program>-<tag>-linux-<arch>.tar.gz`, `<arch>` `x86_64` or `aarch64`,
-   `<program>` the program's name as the vouching party knows the annex
-   (tehas: the industry's registry of annexes), with its sha256 in
-   `<tarball>.sha256`, the line `sha256sum` writes. It holds:
+   `<repository>-<tag>-linux-<arch>.tar.gz`, `<arch>` `x86_64` or `aarch64`,
+   `<repository>` the repository's own name and `<program>` the
+   program's own name, what a person runs from `bin/`, with its sha256
+   in `<tarball>.sha256`, the line `sha256sum` writes. Everything in it
+   is under one top folder `<repository>-<tag>/`. At its top it holds,
+   and nothing else:
 
    ```
-   <program>                            the program, a regular file, mode 0755
+   VERSION                              the tag, the one line
+   COMMIT                               the commit the release is built from, 40 lower-case hex
+   LICENSE                              the licence
+   bin/<program>                        the program, a regular file, mode 0755
    plugin/<name>/tehas-plugin.json      the manifest, the claim written in
    plugin/<name>/dist/                  the built plugin, whole
    plugin/<name>/skills/                when the manifest names skills
    plugin/<name>/tehas-package.sha256   the root's index (§3a)
    ```
 
-   And nothing else: a plugin root holds what a release package holds at
-   its root (§3a), and the archive meets §3a's rules. A plugin travels
-   only inside the tarball, never as an asset of its own, so it is signed
-   with the program and cannot be taken from another build. Each
-   architecture's tarball SHOULD carry the same plugin roots, byte for
-   byte. An annex with no plugin packs the program alone.
+   A plugin root holds what a release package holds at its root (§3a),
+   and the archive meets §3a's rules. A plugin travels only inside the
+   tarball, never as an asset of its own, so it is signed with the
+   program and cannot be taken from another build. Each architecture's
+   tarball SHOULD carry the same plugin roots, byte for byte. An annex
+   with no plugin packs the program alone, under the same top folder.
 4. **The claim.** The release workflow writes three fields into each
    packed manifest, from its own inputs and never from the source tree:
    `requires.annex` `{"<annex>": "<major>.<minor>"}` of the tag (`2.0`
@@ -1493,14 +1498,14 @@ any annex; it names no annex.
    (§4). The index is written after the claim, so the package digest
    covers it. The claim gives no standing (§11).
 5. **The requires file.** Once for each release,
-   `<program>-<tag>-requires.json`: what the release needs of the vouching
+   `<repository>-<tag>-requires.json`: what the release needs of the vouching
    party's API and what it serves, the program's own answer. Its shape is
    the vouching party's (§12). The vouching party reads it before the
    tarball, and refuses a release that does not fit it, or carries none,
    before it downloads the tarball.
 6. **Signing.** The release workflow signs each tarball and the requires
    file with the annex's release key, in the minisign format, each with
-   the trusted comment `<program> <tag> <file>`, `<file>` the asset's
+   the trusted comment `<repository> <tag> <file>`, `<file>` the asset's
    full name, and checks each signature with the public half before it
    publishes anything. Each signature is prehashed, minisign's default; a
    legacy signature (`minisign -S -l`) is refused, and the check that
@@ -1521,18 +1526,22 @@ any annex; it names no annex.
    never used:
    1. The tag is a release tag; the annex release is its `<major>.<minor>`.
    2. The requires file's signature holds with the annex's release key,
-      and its trusted comment is `<program> <tag> <program>-<tag>-requires.json`;
+      and its trusted comment is
+      `<repository> <tag> <repository>-<tag>-requires.json`;
       what it requires fits the vouching party.
    3. The tarball's `.sha256` is exactly the line `sha256sum` writes for
       it, and its hash holds; the tarball's signature holds with the same
-      key, and its trusted comment is `<program> <tag> <tarball>`.
+      key, and its trusted comment is `<repository> <tag> <tarball>`.
    4. The archive meets §3a's rules: one gzip member (the tool below is
       stricter here than a host that reads every member) and nothing after
       the tar's end but zeros; every entry a regular file or a folder; paths
       in UTF-8, plain, and no two the same; the entry count and sizes
       under the vouching party's caps.
-   5. The program is there once, a regular file; every other entry sits
-      under `plugin/`, and no file sits directly under it.
+   5. Every entry sits under one top folder `<repository>-<tag>/`. Under
+      it `VERSION` is there, the tag on its one line, and `COMMIT` and
+      `LICENSE` are there, each a regular file; the program is there
+      once, a regular file under `bin/`; every other entry sits under
+      `plugin/`, and no file sits directly under it.
    6. Each folder `plugin/<name>/` is named by the host's plugin name
       grammar and holds `tehas-plugin.json`, which holds each key once at
       every depth and names `<name>` as its `name`.
@@ -1553,9 +1562,10 @@ any annex; it names no annex.
        with it is §11's.
 
 *Informative:* `python3 -I tools/annex_package.py pack` writes the
-tarball and its `.sha256` from the repository, the built program and the
-claim's three inputs, the same bytes every time, and checks them before it
-writes. `python3 -I tools/annex_package.py check` runs steps 1 and 3 to 11
+tarball named for the repository, with its top folder and the three
+files at its top, and its `.sha256`, from the repository, the built
+program and the claim's three inputs, the same bytes every time, and
+checks them before it writes. `python3 -I tools/annex_package.py check` runs steps 1 and 3 to 11
 on a tarball, the signatures aside, and prints the vouched entry it earns.
 It reads the tar headers itself, as the vouching party's reader does, and
 refuses each form the two could read apart, so what it takes the
