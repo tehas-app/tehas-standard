@@ -25,9 +25,10 @@ import annex_package  # noqa: E402
 
 TEMPLATE = os.path.join(HERE, "testdata", "annex-template")
 MANIFEST_NAME = "tehas-plugin.json"
-ANNEX, PROGRAM, TAG = "template", "tehas-template", "v1.2.0-rc.3"
+ANNEX, REPOSITORY, PROGRAM, TAG = "template", "tehas-annex-template", "tehas-template", "v1.2.0-rc.3"
 REPO_ID, COMMIT = "R_kgDOTemplate", "0123456789abcdef0123456789abcdef01234567"
-TARBALL = f"{PROGRAM}-{TAG}-linux-x86_64.tar.gz"
+TOP = f"{REPOSITORY}-{TAG}"
+TARBALL = f"{REPOSITORY}-{TAG}-linux-x86_64.tar.gz"
 # The files the template's plugin root holds in its package, the index aside.
 PACKED = ["dist/view/index.html", "dist/view/notes.js", "skills/notes/SKILL.md", "tehas-plugin.json"]
 
@@ -90,9 +91,17 @@ def root(name="notes", files=None, index=None, folder=None):
 
 
 def package(*roots, program=b"#!/bin/sh\n"):
-    entries = [(PROGRAM, "f", program), ("plugin/", "d", b"")]
+    """The entries of a whole release tarball: the one top folder with
+    VERSION, COMMIT, LICENSE and the program in bin/, and the plugin
+    roots under plugin/."""
+    entries = [(f"{TOP}/", "d", b""),
+               (f"{TOP}/VERSION", "f", (TAG + "\n").encode()),
+               (f"{TOP}/COMMIT", "f", (COMMIT + "\n").encode()),
+               (f"{TOP}/LICENSE", "f", b"Apache-2.0\n"),
+               (f"{TOP}/bin/{PROGRAM}", "f", program),
+               (f"{TOP}/plugin/", "d", b"")]
     for r in roots:
-        entries += r
+        entries += [(f"{TOP}/{path}", kind, data) for path, kind, data in r]
     return entries
 
 
@@ -102,6 +111,8 @@ class Case(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp)
         self.tree = os.path.join(self.tmp, "tree")
         shutil.copytree(TEMPLATE, self.tree)
+        with open(os.path.join(self.tree, "LICENSE"), "w", encoding="utf-8") as f:
+            f.write("Apache-2.0\n")
         build(self.tree)
         self.program = os.path.join(self.tmp, "program")
         with open(self.program, "wb") as f:
@@ -109,8 +120,8 @@ class Case(unittest.TestCase):
         self.out = os.path.join(self.tmp, "out")
 
     def pack(self, **over):
-        args = dict(root=self.tree, program=self.program, program_name=PROGRAM, annex=ANNEX,
-                    tag=TAG, arch="x86_64", repo_id=REPO_ID, commit=COMMIT, out=self.out)
+        args = dict(root=self.tree, program=self.program, program_name=PROGRAM, repository=REPOSITORY,
+                    annex=ANNEX, tag=TAG, arch="x86_64", repo_id=REPO_ID, commit=COMMIT, out=self.out)
         args.update(over)
         return annex_package.pack(**args)
 
@@ -132,7 +143,7 @@ class Case(unittest.TestCase):
         return at
 
     def check(self, at, **over):
-        args = dict(annex=ANNEX, program_name=PROGRAM, tag=TAG)
+        args = dict(annex=ANNEX, repository=REPOSITORY, program_name=PROGRAM, tag=TAG)
         args.update(over)
         return annex_package.check(at, **args)
 
@@ -153,6 +164,13 @@ class Release(unittest.TestCase):
                     "v1.2.0-rc.1.2", "v1.2.0+build"]:
             with self.assertRaises(annex_package.Refused, msg=tag):
                 annex_package.annex_release(tag)
+
+    def test_the_repository_name_grammar(self):
+        for name in ["tehas-annex-obeya", "a", "template", "a-b", "a1-b2", "annex", "x" * 64]:
+            annex_package.repository_named(name)
+        for name in ["", "1a", "-a", "a-", "a--b", "A", "a_b", "x" * 65]:
+            with self.assertRaises(annex_package.Refused, msg=name):
+                annex_package.repository_named(name)
 
     def test_the_annex_name_grammar(self):
         for name in ["obeya", "a", "template", "a-b", "a1-b2", "x" * 64]:
@@ -184,26 +202,33 @@ class Pack(Case):
         with tarfile.open(at) as t:
             members = t.getmembers()
             names = [m.name for m in members]
-            self.assertEqual(names[0], PROGRAM, "the program comes first")
-            want = ["plugin", "plugin/notes", "plugin/notes/dist", "plugin/notes/dist/view",
-                    "plugin/notes/skills", "plugin/notes/skills/notes"]
-            want += [f"plugin/notes/{p}" for p in PACKED + [annex_package.INDEX]]
-            self.assertEqual(sorted(names[1:]), sorted(want))
+            self.assertEqual(names[0], TOP, "the one top folder comes first")
+            self.assertEqual(names[1], f"{TOP}/bin/{PROGRAM}", "the program comes next")
+            want = [TOP, f"{TOP}/VERSION", f"{TOP}/COMMIT", f"{TOP}/LICENSE", f"{TOP}/bin/{PROGRAM}"]
+            want += [f"{TOP}/plugin", f"{TOP}/plugin/notes", f"{TOP}/plugin/notes/dist",
+                     f"{TOP}/plugin/notes/dist/view", f"{TOP}/plugin/notes/skills",
+                     f"{TOP}/plugin/notes/skills/notes"]
+            want += [f"{TOP}/plugin/notes/{p}" for p in PACKED + [annex_package.INDEX]]
+            self.assertEqual(sorted(names), sorted(want))
             self.assertFalse([n for n in names if "/src" in n or "prototype" in n],
                              "source and the prototype stay in the repository")
             for m in members:
                 self.assertEqual((m.uid, m.gid, m.mtime), (0, 0, 0), m.name)
-            self.assertEqual(t.getmember(PROGRAM).mode, 0o755)
+            self.assertEqual(t.getmember(f"{TOP}/bin/{PROGRAM}").mode, 0o755)
             files = {m.name: t.extractfile(m).read() for m in members if m.isreg()}
-        packed = json.loads(files["plugin/notes/tehas-plugin.json"])
+        self.assertEqual(files[f"{TOP}/VERSION"], (TAG + "\n").encode())
+        self.assertEqual(files[f"{TOP}/COMMIT"], (COMMIT + "\n").encode())
+        self.assertEqual(files[f"{TOP}/LICENSE"], b"Apache-2.0\n")
+        packed = json.loads(files[f"{TOP}/plugin/notes/tehas-plugin.json"])
         self.assertEqual(packed["requires"], {"annex": {ANNEX: "1.2"}})
         self.assertEqual((packed["repo_id"], packed["commit"]), (REPO_ID, COMMIT))
         with open(os.path.join(TEMPLATE, "plugin/notes/tehas-plugin.json"), encoding="utf-8") as f:
             source = json.load(f)
         self.assertEqual({k: v for k, v in packed.items() if k not in ("requires", "repo_id", "commit")},
                          source, "the claim is all the pack adds to the manifest")
-        index = files[f"plugin/notes/{annex_package.INDEX}"]
-        self.assertEqual(index.decode(), "".join(f"{sha(files['plugin/notes/' + p])}  {p}\n" for p in PACKED))
+        index = files[f"{TOP}/plugin/notes/{annex_package.INDEX}"]
+        self.assertEqual(index.decode(),
+                         "".join(f"{sha(files[f'{TOP}/plugin/notes/{p}'])}  {p}\n" for p in PACKED))
         said = self.check(at)
         self.assertEqual(said, {"annex": ANNEX, "tag": TAG, "annex_release": "1.2", "plugins": [
             {"name": "notes", "repo_id": REPO_ID, "commit": COMMIT, "package_sha256": sha(index)}]})
@@ -224,7 +249,8 @@ class Pack(Case):
         key = os.path.join(self.tmp, "release.pub")
         with open(key, "w", encoding="utf-8") as f:
             f.write(f"untrusted comment: minisign public key\n{base64.b64encode(raw).decode()}\n")
-        said = annex_package.check(self.pack(), annex=ANNEX, program_name=PROGRAM, tag=TAG, key=key)
+        said = annex_package.check(self.pack(), annex=ANNEX, repository=REPOSITORY, program_name=PROGRAM,
+                                   tag=TAG, key=key)
         self.assertEqual(list(said), ["annex", "tag", "annex_release", "key_sha256", "plugins"],
                          "the fields in the vouching party's order")
         self.assertEqual(said["key_sha256"], sha(raw))
@@ -233,12 +259,13 @@ class Pack(Case):
         shutil.rmtree(os.path.join(self.tree, "plugin"))
         at = self.pack()
         with tarfile.open(at) as t:
-            self.assertEqual(t.getnames(), [PROGRAM])
+            self.assertEqual(t.getnames(), [TOP, f"{TOP}/bin/{PROGRAM}", f"{TOP}/COMMIT",
+                                            f"{TOP}/LICENSE", f"{TOP}/VERSION"])
         self.assertEqual(self.check(at)["plugins"], [])
 
     def test_the_aarch64_pack_is_named_for_it(self):
         at = self.pack(arch="aarch64")
-        self.assertEqual(os.path.basename(at), f"{PROGRAM}-{TAG}-linux-aarch64.tar.gz")
+        self.assertEqual(os.path.basename(at), f"{REPOSITORY}-{TAG}-linux-aarch64.tar.gz")
         self.check(at)
 
     def test_bad_inputs_are_refused(self):
@@ -252,7 +279,13 @@ class Pack(Case):
         self.refused_pack("repo_id", repo_id="R" * 65)
         self.refused_pack("program name", program_name="plugin")
         self.refused_pack("program name", program_name="../x")
+        self.refused_pack("repository name", repository="Annex")
+        self.refused_pack("repository name", repository="")
         self.refused_pack("no program", program=os.path.join(self.tmp, "missing"))
+
+    def test_a_repository_without_a_licence_is_refused(self):
+        os.remove(os.path.join(self.tree, "LICENSE"))
+        self.refused_pack("LICENSE")
 
     def test_a_program_that_is_a_link_is_refused(self):
         link = os.path.join(self.tmp, "link")
@@ -498,7 +531,7 @@ class Pack(Case):
         with tarfile.open(self.pack()) as t:
             names = set(t.getnames())
         for path in ["dist/node_modules/x/a.js", "dist/prototype/a.js", "dist/view/tests/a.js", "dist/view/prototype"]:
-            self.assertIn(f"plugin/notes/{path}", names)
+            self.assertIn(f"{TOP}/plugin/notes/{path}", names)
 
     def test_a_file_name_not_in_utf8_is_a_named_refusal(self):
         name = os.path.join(os.fsencode(self.tree), b"plugin/notes/dist/view/\xff.js")
@@ -570,6 +603,61 @@ class Check(Case):
         said = self.check(at)
         self.assertEqual([p["name"] for p in said["plugins"]], ["notes"])
 
+    # The law of the top folder: one folder of the release's name, the
+    # program in bin/, VERSION, COMMIT and LICENSE at its top, plugin/
+    # below, and nothing else.
+
+    def test_a_flat_package_is_refused(self):
+        flat = [(PROGRAM, "f", b"#!/bin/sh\n"), ("plugin/", "d", b"")] + root()
+        self.refused_check(self.write(flat), "top folder")
+
+    def test_another_top_folder_is_refused(self):
+        entries = [(p.replace(f"{TOP}/", "tehas-other-v1.2.0/", 1), kind, data)
+                   for p, kind, data in package(root())]
+        self.refused_check(self.write(entries), "top folder")
+
+    def test_a_second_thing_beside_the_top_folder_is_refused(self):
+        self.refused_check(self.write(package(root()) + [("other/", "d", b"")]), "top folder")
+
+    def test_a_file_beside_the_four_at_the_top_is_refused(self):
+        self.refused_check(self.write(package(root()) + [(f"{TOP}/README", "f", b"")]), "may hold")
+
+    def test_a_second_program_in_bin_is_refused(self):
+        self.refused_check(self.write(package(root()) + [(f"{TOP}/bin/other", "f", b"")]), "bin/ holds")
+
+    def test_the_top_files_are_required(self):
+        for missing in annex_package.TOP_FILES:
+            with self.subTest(missing):
+                entries = [e for e in package(root()) if e[0] != f"{TOP}/{missing}"]
+                self.refused_check(self.write(entries), f"holds no {missing}")
+
+    def test_a_top_file_that_is_a_folder_is_refused(self):
+        for kind_entry in annex_package.TOP_FILES:
+            with self.subTest(kind_entry):
+                entries = [(p, "d" if p == f"{TOP}/{kind_entry}" else kind, b"" if p == f"{TOP}/{kind_entry}"
+                           else data) for p, kind, data in package(root())]
+                self.refused_check(self.write(entries), "not a regular file")
+
+    def test_a_VERSION_that_is_not_the_tag_is_refused(self):
+        for body in [b"", b"v9.9.9\n", TAG.encode(), (TAG + "\n").encode() + b"\n"]:
+            with self.subTest(body):
+                entries = [(p, kind, body if p == f"{TOP}/VERSION" else data)
+                           for p, kind, data in package(root())]
+                self.refused_check(self.write(entries), "VERSION")
+
+    def test_a_COMMIT_that_is_not_a_commit_is_refused(self):
+        for body in [b"", b"nope\n", COMMIT.encode(), (COMMIT + "\n").encode() + b"\n",
+                    (COMMIT.upper() + "\n").encode()]:
+            with self.subTest(body):
+                entries = [(p, kind, body if p == f"{TOP}/COMMIT" else data)
+                           for p, kind, data in package(root())]
+                self.refused_check(self.write(entries), "COMMIT")
+
+    def test_a_top_file_held_twice_is_refused(self):
+        for twice in annex_package.TOP_FILES:
+            with self.subTest(twice):
+                self.refused_check(self.write(package(root()) + [(f"{TOP}/{twice}", "f", b"")]), "twice")
+
     def test_a_skill_folder_the_manifest_does_not_name_is_refused(self):
         files = {"tehas-plugin.json": manifest(skills=["skills/notes"]), "skills/notes/SKILL.md": b"---\n",
                  "skills/other/SKILL.md": b"---\n"}
@@ -604,15 +692,16 @@ class Check(Case):
 
     def test_the_archive_rules(self):
         cases = [
-            (package(root()) + [("plugin/notes/dist/x", "l", "/etc/passwd")], "not a regular file or a folder"),
-            (package(root()) + [("plugin/notes/dist/../x", "f", b"")], "plain path"),
-            (package(root()) + [("plugin/notes/dist//x", "f", b"")], "plain path"),
-            (package(root()) + [("plugin/notes/dist\\x", "f", b"")], "plain path"),
-            (package(root()) + [("plugin/notes/dist/view/index.html", "f", b"")], "twice"),
-            (package(root()) + [("README", "f", b"")], "besides"),
-            ([("plugin/", "d", b"")] + root(), "holds no"),
-            (package(root()) + [(PROGRAM, "f", b"")], "more than"),
-            ([(PROGRAM, "l", "/bin/sh")], "not a regular file"),
+            (package(root()) + [(f"{TOP}/plugin/notes/dist/x", "l", "/etc/passwd")],
+             "not a regular file or a folder"),
+            (package(root()) + [(f"{TOP}/plugin/notes/dist/../x", "f", b"")], "plain path"),
+            (package(root()) + [(f"{TOP}/plugin/notes/dist//x", "f", b"")], "plain path"),
+            (package(root()) + [(f"{TOP}/plugin/notes/dist\\x", "f", b"")], "plain path"),
+            (package(root()) + [(f"{TOP}/plugin/notes/dist/view/index.html", "f", b"")], "twice"),
+            (package(root()) + [(f"{TOP}/README", "f", b"")], "may hold"),
+            ([(f"{TOP}/plugin/", "d", b"")] + [(f"{TOP}/{p}", k, d) for p, k, d in root()], "holds no"),
+            (package(root()) + [(f"{TOP}/bin/{PROGRAM}", "f", b"")], "more than"),
+            ([(f"bin/{PROGRAM}", "l", "/bin/sh")], "not a regular file"),
         ]
         for entries, said in cases:
             with self.subTest(said):
@@ -642,7 +731,8 @@ class Check(Case):
         self.refused_check(self.write(package([("plugin/empty/", "d", b"")])), "holds no tehas-plugin.json")
         self.refused_check(self.write(package(root(folder="other"))), "plugin/<name>")
         self.refused_check(self.write(package(root(folder="Notes", name="Notes"))), "plugin name")
-        self.refused_check(self.write(package() + [("plugin/x.json", "f", b"")]), "directly under plugin/")
+        self.refused_check(self.write(package() + [(f"{TOP}/plugin/x.json", "f", b"")]),
+                           "directly under plugin/")
 
     def test_the_index(self):
         files = {"tehas-plugin.json": manifest(), "dist/a": b"a", "dist/b": b"b"}
@@ -689,7 +779,7 @@ class Check(Case):
         self.refused_check(self.write(package(root(), root("rooms", files=other))), "one commit")
 
     def test_the_caps(self):
-        many = [(f"plugin/notes/dist/{i}", "f", b"") for i in range(annex_package.PLUGIN_ENTRIES_MAX)]
+        many = [(f"{TOP}/plugin/notes/dist/{i}", "f", b"") for i in range(annex_package.PLUGIN_ENTRIES_MAX)]
         self.refused_check(self.write(package(root()) + many), "entries under plugin/")
 
     def test_a_tag_that_is_not_the_tarballs_is_refused(self):
@@ -705,20 +795,24 @@ class Main(Case):
 
     def test_pack_then_check_from_the_command_line(self):
         rc, out, err = self.run_main("pack", "--root", self.tree, "--program", self.program,
-                                     "--program-name", PROGRAM, "--annex", ANNEX, "--tag", TAG,
+                                     "--repository", REPOSITORY, "--program-name", PROGRAM,
+                                     "--annex", ANNEX, "--tag", TAG,
                                      "--arch", "x86_64", "--repo-id", REPO_ID, "--commit", COMMIT,
                                      "--out", self.out)
         self.assertEqual(rc, 0, err)
         at = os.path.join(self.out, TARBALL)
         self.assertEqual(out.strip(), at)
-        rc, out, err = self.run_main("check", at, "--annex", ANNEX, "--program-name", PROGRAM, "--tag", TAG)
+        rc, out, err = self.run_main("check", at, "--annex", ANNEX, "--repository", REPOSITORY,
+                                     "--program-name", PROGRAM, "--tag", TAG)
         self.assertEqual(rc, 0, err)
         self.assertEqual(json.loads(out)["annex_release"], "1.2")
         self.assertIn("minisign", err, "the signature step is named, and left to minisign")
+        self.assertIn(f'"{REPOSITORY} {TAG} <file>"', err, "the trusted comment names the release")
 
     def test_a_refusal_exits_1_and_names_why(self):
         at = self.write(package(root(files={"tehas-plugin.json": manifest(commit="x")})))
-        rc, out, err = self.run_main("check", at, "--annex", ANNEX, "--program-name", PROGRAM, "--tag", TAG)
+        rc, out, err = self.run_main("check", at, "--annex", ANNEX, "--repository", REPOSITORY,
+                                     "--program-name", PROGRAM, "--tag", TAG)
         self.assertEqual((rc, out), (1, ""))
         self.assertIn("commit", err)
 
@@ -791,15 +885,20 @@ class Raw(Case):
         self.check(self.write(gz(tar_of(self.good()))))
 
     def test_a_gnu_tarball_with_a_long_name_holds(self):
-        long = "plugin/notes/dist/" + "a" * 120 + ".js"
-        files = {"tehas-plugin.json": manifest(), long[len("plugin/notes/"):]: b"x"}
+        rel = "dist/" + "a" * 120 + ".js"
+        long = f"{TOP}/plugin/notes/{rel}"
+        files = {"tehas-plugin.json": manifest(), rel: b"x"}
         index = "".join(f"{sha(files[p])}  {p}\n" for p in sorted(files, key=str.encode)).encode()
-        body = member(PROGRAM, b"#!/bin/sh\n", magic=GNU) + member("plugin/", typeflag=b"5", magic=GNU)
-        body += member("plugin/notes/", typeflag=b"5", magic=GNU)
+        body = member(f"{TOP}/VERSION", (TAG + "\n").encode(), magic=GNU)
+        body += member(f"{TOP}/COMMIT", (COMMIT + "\n").encode(), magic=GNU)
+        body += member(f"{TOP}/LICENSE", b"Apache-2.0\n", magic=GNU)
+        body += member(f"{TOP}/bin/{PROGRAM}", b"#!/bin/sh\n", magic=GNU)
+        body += member(f"{TOP}/plugin/", typeflag=b"5", magic=GNU)
+        body += member(f"{TOP}/plugin/notes/", typeflag=b"5", magic=GNU)
         body += member("././@LongLink", long.encode() + b"\x00", b"L", magic=GNU)
-        body += member("plugin/notes/dist/" + "a" * 80, b"x", magic=GNU)
-        body += member("plugin/notes/tehas-plugin.json", files["tehas-plugin.json"], magic=GNU)
-        body += member("plugin/notes/" + annex_package.INDEX, index, magic=GNU)
+        body += member(f"{TOP}/plugin/notes/dist/" + "a" * 48, b"x", magic=GNU)
+        body += member(f"{TOP}/plugin/notes/tehas-plugin.json", files["tehas-plugin.json"], magic=GNU)
+        body += member(f"{TOP}/plugin/notes/" + annex_package.INDEX, index, magic=GNU)
         self.check(self.write(gz(tar_of(body))))
 
     def test_a_ustar_prefix_is_joined(self):
@@ -807,9 +906,9 @@ class Raw(Case):
         files = {"tehas-plugin.json": manifest()}
         index = (index_line + f"{sha(files['tehas-plugin.json'])}  tehas-plugin.json\n").encode()
         body = raw_entries(package([("plugin/notes/", "d", b"")]))
-        body += member("x.js", b"x", prefix=b"plugin/notes/dist")
-        body += member("plugin/notes/tehas-plugin.json", files["tehas-plugin.json"])
-        body += member("plugin/notes/" + annex_package.INDEX, index)
+        body += member("x.js", b"x", prefix=f"{TOP}/plugin/notes/dist".encode())
+        body += member(f"{TOP}/plugin/notes/tehas-plugin.json", files["tehas-plugin.json"])
+        body += member(f"{TOP}/plugin/notes/" + annex_package.INDEX, index)
         self.check(self.write(gz(tar_of(body))))
 
     def refused_raw(self, body, said, **kw):
@@ -819,14 +918,14 @@ class Raw(Case):
         for typeflag, said in [(b"g", "type g"), (b"S", "type S"), (b"K", "type K"), (b"7", "type 7"),
                                (b"1", "type 1"), (b"2", "type 2"), (b"3", "type 3"), (b"6", "type 6")]:
             with self.subTest(typeflag):
-                self.refused_raw(self.good() + member("plugin/notes/dist/y", typeflag=typeflag), said)
+                self.refused_raw(self.good() + member(f"{TOP}/plugin/notes/dist/y", typeflag=typeflag), said)
 
     def test_a_pax_global_header_is_refused(self):
         self.refused_raw(pax([("comment", "x")], b"g") + self.good(), "type g")
 
     def test_gnu_sparse_keys_in_pax_are_refused(self):
         body = pax([("GNU.sparse.name", "plugin/notes/dist/a.js"), ("GNU.sparse.map", "10,6")])
-        self.refused_raw(self.good() + body + member("plugin/notes/dist/b", b"STORED"), "GNU.sparse.name")
+        self.refused_raw(self.good() + body + member(f"{TOP}/plugin/notes/dist/b", b"STORED"), "GNU.sparse.name")
 
     def test_a_long_name_beside_a_pax_path_is_refused(self):
         body = pax([("path", "plugin/notes/dist/a.js")])
@@ -851,7 +950,7 @@ class Raw(Case):
     def program_with_pax(self, records, header_size, data):
         """The program entry behind a pax header whose size the vouching
         party may read otherwise; the rest a good package."""
-        body = records + header(PROGRAM, size=header_size) + data + b"\x00" * (-len(data) % 512)
+        body = records + header(f"{TOP}/bin/{PROGRAM}", size=header_size) + data + b"\x00" * (-len(data) % 512)
         return body + raw_entries([("plugin/", "d", b"")] + root())
 
     def test_a_newline_in_a_pax_value_is_refused(self):
@@ -893,14 +992,15 @@ class Raw(Case):
         self.refused_raw(self.good() + bad, "size")
 
     def test_a_nul_type_entry_ending_in_a_slash_is_refused(self):
-        self.refused_raw(self.good() + member("plugin/notes/dist/extra/", typeflag=b"\x00"), "only a folder")
+        self.refused_raw(self.good() + member(f"{TOP}/plugin/notes/dist/extra/", typeflag=b"\x00"),
+                         "only a folder")
 
     def test_an_empty_path_part_is_refused(self):
-        self.refused_raw(self.good() + member("plugin/notes/dist/more//", typeflag=b"5"), "plain path")
+        self.refused_raw(self.good() + member(f"{TOP}/plugin/notes/dist/more//", typeflag=b"5"), "plain path")
 
     def test_a_folder_plugin_with_no_slash_is_refused(self):
-        body = member(PROGRAM, b"#!/bin/sh\n") + member("plugin", typeflag=b"5")
-        self.refused_raw(body, "besides")
+        body = member(f"{TOP}/bin/{PROGRAM}", b"#!/bin/sh\n") + member(f"{TOP}/plugin", typeflag=b"5")
+        self.refused_raw(body, "may hold")
 
     def test_a_gnu_header_with_bytes_in_the_prefix_is_refused(self):
         self.refused_raw(self.good() + member("notes.js", b"x", prefix=b"plugin/notes/dist/view", magic=GNU),
@@ -918,11 +1018,12 @@ class Raw(Case):
                          "size")
 
     def test_a_folder_that_holds_bytes_is_refused(self):
-        self.refused_raw(self.good() + header("plugin/notes/dist/z/", b"5", size=512) + b"\x00" * 512,
+        self.refused_raw(self.good() + header(f"{TOP}/plugin/notes/dist/z/", b"5", size=512) + b"\x00" * 512,
                          "holds bytes")
 
     def test_a_path_not_in_utf8_is_refused(self):
-        self.refused_raw(self.good() + member(b"plugin/notes/dist/\xff.js", b""), "UTF-8")
+        self.refused_raw(self.good() + member((TOP + "/plugin/notes/dist/").encode() + b"\xff.js", b""),
+                         "UTF-8")
 
     def test_the_end_of_the_archive(self):
         self.refused_raw(self.good(), "end of archive", end=b"")
@@ -939,9 +1040,9 @@ class Raw(Case):
         files = {"tehas-plugin.json": manifest(), "dist/a": b"AB"}
         index = "".join(f"{sha(files[p])}  {p}\n" for p in sorted(files, key=str.encode)).encode()
         body = raw_entries(package([("plugin/notes/", "d", b"")]))
-        body += pax([("size", "2")]) + header("plugin/notes/dist/a", size=1) + b"AB" + b"\x00" * 510
-        body += member("plugin/notes/tehas-plugin.json", files["tehas-plugin.json"])
-        body += member("plugin/notes/" + annex_package.INDEX, index)
+        body += pax([("size", "2")]) + header(f"{TOP}/plugin/notes/dist/a", size=1) + b"AB" + b"\x00" * 510
+        body += member(f"{TOP}/plugin/notes/tehas-plugin.json", files["tehas-plugin.json"])
+        body += member(f"{TOP}/plugin/notes/" + annex_package.INDEX, index)
         self.check(self.write(gz(tar_of(body))))
 
 
