@@ -40,6 +40,18 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
+## std5.3
+
+- Trust levels for our own plugins (std5/plugins.md §11): `critical`,
+  `standard` or `light`, set by a person in a gate file, say how much
+  testing a release needs before the audit signs its entry. `light` needs
+  the automatic audit alone; `critical` needs an end to end run on the
+  exact commit and a release candidate. A minimum follows from what the
+  plugin can break: an adapter plugin is `critical`; a cycle plugin, a
+  skill with scripts and a plugin that holds work are at least
+  `standard`. The level gives no grant and changes no blessing. The audit
+  itself is unchanged and runs at every level.
+
 ## std5.2
 
 - `js-property-test` reads fast-check imported by a specifier that names

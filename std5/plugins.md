@@ -48,6 +48,7 @@ requirement.
 | a module | An ES module (a file of `dist/`) or a WebAssembly module (`dist/wasm/<name>.wasm`). Never a name for a plugin |
 | our own plugins | Plugins on the host's signed vetted list, annexes' plugins included, and embedded annex plugins, which need no entry of their own on the list (§11) |
 | a blessed plugin | One of our own that the owner blesses, or an embedded annex plugin, blessed with its annex: trusted like the host's own code, the truth of its answers included (§11) |
+| a trust level | `critical`, `standard` or `light`: how much testing a release of one of our own plugins needs before the audit signs its entry, set by a person (§11). It gives no grant and no blessing |
 | an embedded annex plugin | A plugin whose items all sit in its own root `plugin/<name>/` under the top level `plugin/` folder of an annex, the same root in its repository and in its annex package; an annex carries one or more; installed, updated and removed only with the annex, never on its own (§11) |
 | a vouching party | The program that checks an annex package against the annex's release key and vouches to a host for the embedded annex plugins it delivers (tehas: the industry) (§11) |
 | a UI plugin | A plugin with a view (§9), embedded in an annex or not |
@@ -1097,10 +1098,47 @@ first.
   no person approves it.
 - **The vetted list.** Each entry names the repository, commit, release
   tag, package digest (§3a), manifest hash, vendor and module hashes, the most grants it may
-  have, and its `state`: `building`, `vetted`, `refused` or `revoked`. The
+  have, its trust level and the evidence for it (below), and its `state`: `building`, `vetted`, `refused` or `revoked`. The
   list carries an increasing `serial` and an `expires` date; a host
   refuses a lower serial, and an expired or unsigned list turns
   auto-approval off. A host trusts the list only through its signature.
+- **Trust levels.** Each plugin on the vetted list has a trust level,
+  which a person sets: how much its releases are tested before the audit
+  signs an entry. The level decides testing only. What a plugin may do
+  stays with its grants (§5), and who may hold adapters or cycle plugins
+  stays with the blessing (below), whatever the level.
+
+  | Level | For example | What a release needs |
+  | --- | --- | --- |
+  | `critical` | The adapter plugin of the code host | The audit; a release candidate before a final; and, for each release, an end to end run on the exact commit, green, with the host and every other part the plugin works with |
+  | `standard` | A cycle plugin, a gate before a cycle | The audit, and one real run of what the plugin is for: a cycle plugin in a real cycle, a gate on a real event it holds |
+  | `light` | A widget, a view, a skill that is text only | The audit alone. No end to end run, release candidate or wait is asked |
+
+  - **Set by a person, never by the plugin.** The owner, or whoever the
+    owner names, sets the level in a gate file kept with the source of
+    the vetted list. A manifest that states a level is refused.
+  - **A minimum by what it can break.** An adapter plugin is `critical`.
+    A cycle plugin, a plugin with a skill that holds `scripts/` (§3c) and
+    a plugin that asks `hook:before:<event>`, `phase:<id>` or
+    `answer:<kind>` are at least `standard`. A level may be set above the
+    minimum for any reason, and never below it.
+  - **`standard` until set.** A plugin with no level is `standard`, or its
+    minimum where that is higher.
+  - **A release past its level stops.** When a commit's manifest or
+    package raises the minimum above the level set, the audit signs no
+    entry for it until a person raises the level. The last vetted commit
+    keeps running.
+  - **The entry says it.** A vetted entry names the level it was signed
+    at and the evidence the level asked for. The signing job signs
+    nothing when a piece of it is missing or is for another commit.
+  - **The host carries its half.** A `light` release rests on the host's
+    guarantees (§2), so the tests of those guarantees run on every host
+    release. Before a host release, the audit's fixture run SHOULD be
+    repeated on it for each vetted plugin, and a plugin that fails is
+    named in the release's notes.
+  - **Where it does not apply.** An embedded annex plugin has no level: it
+    is tested with its annex's release. A third-party plugin has none: it
+    is the admin's approval and the admin's risk (below).
 - **Blessed plugins.** The owner may bless some of our own plugins, and
   only those may hold adapters or cycle plugins. Blessed code is trusted like the host's
   own, the truth of its answers included. It changes only at a host
@@ -1321,7 +1359,7 @@ first.
   the host's own repository, so its protection is rules, not habit: the
   default branch has an active branch ruleset that requires a pull request
   before any merge, blocks deletion and force-push, and names no bypass
-  actor; the gate files (the blessing, the default-entry file, the signing
+  actor; the gate files (the blessing, the trust levels, the default-entry file, the signing
   identities, the reviewing account, the audit pipeline, the release
   workflow and the checker of these very rules) each have a code owner,
   and need the reviewing account's code-owner approval where the host
@@ -1358,7 +1396,12 @@ refused when it is not on the protected branch, when its manifest asks
 beyond its blessing, and when the repository is not the blessed id; the
 signing job's tests show a tree mismatch and a push without a pull
 request left unsigned and, where a reviewing account is named, an approval
-by any other account left unsigned. The settings check's own tests show it
+by any other account left unsigned. For trust levels, the signing job's
+tests show an entry left unsigned when the level's evidence is missing or
+is for another commit, when the level set is below the plugin's minimum,
+and when a new commit raises the minimum above the level; a plugin with no
+level held to `standard` or its minimum; and a manifest that states a
+level refused. The settings check's own tests show it
 failing on a disabled ruleset, on a bypass actor, on a setting it cannot
 read, and on a gate file with no code owner.
 
@@ -1618,6 +1661,8 @@ tehas-standard version it meets:
       `kind: "adapter"`, asks `http` and nothing a view, schedule, hook,
       tool or gate needs; built as JavaScript or as one component whose
       imports are exactly the adapter world.
+- [ ] Our own: each release has the evidence its trust level asks for
+      (§11), and its manifest states no level.
 - [ ] A cycle plugin: on the vetted list and blessed for `kind: "cycle"`,
       or embedded in an annex; asks only `cycle:<role>` and never for a
       role that reviews;
