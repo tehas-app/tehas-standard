@@ -45,13 +45,15 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 - One name and one shape for release files (std5/repository.md §7): a
   release file is named for its repository, its tag and its platform;
   its digest and its signature stand beside it; the archive holds one
-  top folder named the same way, with the version, the commit and the
+  top folder named for its repository and its tag, without the platform
+  element, with the version, the commit and the
   licence at its top and what a person runs under `bin/`.
 - An annex's program tarball carries that top folder and those files
   (std5/plugins.md §11a); the requires file is named for the repository
   too, and the trusted comment names the repository as its first word.
   The packer `tools/annex_package.py` takes the repository's name and
-  holds the shape: entries outside the one top folder, extra files at
+  the program's and holds the shape: entries outside the one top folder,
+  extra files at
   its top, a second program, a wrong version or commit, duplicates of a
   top file, a missing licence and a name that is not a release name are
   each refused with a line that says what is wrong; the tool's tests
