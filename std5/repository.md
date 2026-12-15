@@ -466,6 +466,23 @@ may be tagged at any grade, but no band may fall below the last grade's.
   build, so review weighs that cost against what the proof buys, on
   every pull request, whoever reviews it. How it is checked: in review,
   §5's proofs question. Patterns: [patterns.md](patterns.md) §2, §6.
+- **One name and one shape for release files.** A part that releases a
+  program publishes, for each architecture it ships, a file
+  `<repository>-<tag>-linux-<arch>.tar.gz`: `<repository>` is the
+  repository's own name and `<tag>` the release's tag. Its `.sha256`
+  and its `.minisig` sit beside it. Everything in the tarball MUST be
+  under one top folder `<repository>-<tag>/`, with `VERSION`, `COMMIT`
+  and `LICENSE` at its top and what a person runs under `bin/`. The
+  signature's trusted comment MUST be `<repository> <tag> <file>`,
+  `<file>` the asset's full name, and a reader MUST compare it whole.
+  A plugin's release package keeps its own shape
+  ([plugins.md](plugins.md) §3a). An annex's program tarball and its
+  requires file carry the same name and the same top folder, as
+  [plugins.md](plugins.md) §11a gives them. How it is checked: the
+  release workflow writes the names and compares the comment whole,
+  and the tool `tools/annex_package.py` holds an annex's tarball to
+  the shape (§11a); what no checker can reach is asked in review (§5).
+  Patterns: [patterns.md](patterns.md) §8.
 
 ## 8. Commits and pull requests
 
