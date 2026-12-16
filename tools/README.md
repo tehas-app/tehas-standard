@@ -16,6 +16,12 @@
 - `dot_tehas.py`: moves a repository to `.tehas/` (`migrate`) and takes a
   version (`sync`), with its tests in `dot_tehas_test.py`
   ([v2/coding.md](../v2/coding.md) §4.4).
+- `release_notes.py`: checks a part's release notes file against the
+  one shape of the standard (the opening line, the Changes and Known
+  headings, each change's own pull request cited, the counted red
+  tests, the compare link), with its tests in `release_notes_test.py`
+  ([std5/repository.md](../std5/repository.md) §7). Its good cases are
+  the real notes in `testdata/release-notes/`.
 - `oracle/`: the oracle kit, which runs a product's scenarios on its
   prototype and on its built pages, with a starter template and the kit's
   own tests. Its hashes are in `oracle.sha256`.
