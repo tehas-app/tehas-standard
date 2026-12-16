@@ -25,7 +25,9 @@ that the compare link names the previous tag and the tag, and that no
 sentence carries dash punctuation. A bullet may end with its citation in
 parentheses followed by at most a full stop. A hyphen inside a word, a
 name or a tag is not a punctuation dash; an em dash, an en dash and a
-dash standing between words are.
+dash standing between words are. A number range inside a sentence is
+that sentence's own numbering; only a range standing for the whole
+bullet reads as a train title.
 
 The opening line's line sentence, its audience for a prerelease and its
 install line are the repository's own and read the same in every release
@@ -48,9 +50,14 @@ CITATION = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+#\d+")
 # A bullet's end: its citation in parentheses, at most a full stop after.
 CITATION_AT_END = re.compile(r" \((?:[A-Za-z0-9._-]+/[A-Za-z0-9._-]+#\d+)\)\.?$")
 # A merge title: a line that names a merge or a set of pull requests
-# rather than one change. A bare number range (147-146) is a train title.
-MERGE_TITLE = re.compile(r"(?:^\s*merge\b|\bmerge (?:of|pull request)\b|\d+-\d+|🚂|\btrain\b)",
+# rather than one change.
+MERGE_TITLE = re.compile(r"(?:^\s*merge\b|\bmerge (?:of|pull request)\b|🚂|\btrain\b)",
                          re.IGNORECASE)
+# A number range standing for the whole bullet, with at most its
+# citation after it, is a train title. A number range inside the
+# sentence is the sentence's own numbering, not a merge.
+NUMBER_RANGE_TITLE = re.compile(
+    r"\A\d+-\d+(?:\s+\([A-Za-z0-9._-]+/[A-Za-z0-9._-]+#\d+\)\.?)?\s*\Z")
 # A version bump: the release's own version change, never a change line.
 VERSION_BUMP = re.compile(r"\bbumps?\b|\bbumped\b|\bversion bump\b", re.IGNORECASE)
 # A test name: an underscored identifier, or a path with ::.
@@ -106,7 +113,7 @@ def change_bullet_faults(number, text, repo):
     """The faults of one bullet under Changes, as lines."""
     faults = []
     body = text[2:].strip() if text.startswith("- ") else text
-    if MERGE_TITLE.search(body):
+    if MERGE_TITLE.search(body) or NUMBER_RANGE_TITLE.match(body):
         faults.append(f"line {number}: bullet under Changes reads as a merge title: \"{short(body)}\"")
     elif VERSION_BUMP.search(body):
         faults.append(f"line {number}: bullet under Changes reads as a version bump: \"{short(body)}\"")
@@ -155,7 +162,13 @@ def check(text, tag, previous, repo):
             known_at = at
             break
     if changes_at is None:
-        faults.append(f"heading missing: \"### Changes since {previous}\"")
+        standing = next((line.strip() for line in lines
+                         if line.strip().startswith("### Changes since ")), None)
+        if standing is not None:
+            faults.append(f"the Changes heading does not name the previous tag {previous}: "
+                          f"\"{standing}\", expected \"### Changes since {previous}\"")
+        else:
+            faults.append(f"heading missing: \"### Changes since {previous}\"")
     if known_at is None:
         faults.append("heading missing: \"### Known in this release\" or its prerelease "
                       "variant (\"### Known in this alpha\", \"### Known in this beta\")")
@@ -174,8 +187,9 @@ def check(text, tag, previous, repo):
             faults += known_line_faults(number, stripped)
     faults += compare_faults(text, repo, previous, tag)
     for number, line in enumerate(text.splitlines(), 1):
-        if DASH.search(line):
-            faults.append(f"line {number}: dash punctuation in a sentence: \"{short(line.strip())}\"")
+        for sentence in re.split(r"(?<=[.!?])\s+", line):
+            if DASH.search(sentence):
+                faults.append(f"line {number}: dash punctuation in a sentence: \"{short(sentence.strip())}\"")
     return faults
 
 
