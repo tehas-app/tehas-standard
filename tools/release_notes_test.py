@@ -119,12 +119,46 @@ class SeededFaults(unittest.TestCase):
             "Pull requests run a light check that stops at the first failure",
             "Pull requests run a light check - they stop at the first failure")
         self.assert_fault(text, "dash punctuation")
+        text = mutate(
+            "- Nothing is known to be broken in this alpha.",
+            "- Nothing is known to be broken in this alpha."
+            " - a line that stands by itself")
+        self.assert_fault(text, "dash punctuation")
 
     def test_empty_file(self):
         rc, err = self.base_run("")
         self.assertEqual(rc, 1)
         self.assertIn("opening line does not name the tag", err)
         self.assertIn("heading missing", err)
+
+    def test_wrong_previous_tag(self):
+        text = mutate("### Changes since v2.1.0\n", "### Changes since v2.0.9\n")
+        self.assert_fault(text, "the Changes heading does not name the previous tag v2.1.0")
+
+    def test_citation_outside_parentheses(self):
+        text = mutate(
+            "- Pull requests run a light check that stops at the first failure"
+            " (tehas-app/tehas-industry#2938)\n",
+            "- Pull requests run a light check that stops at the first failure"
+            " tehas-app/tehas-industry#2938\n")
+        self.assert_fault(text, "lacks exactly one tehas-app/tehas-industry#N citation")
+
+    def test_bare_number_range_bullet(self):
+        text = mutate(
+            "- Pull requests run a light check that stops at the first failure"
+            " (tehas-app/tehas-industry#2938)\n",
+            "- 147-146 (tehas-app/tehas-industry#2938)\n")
+        self.assert_fault(text, "reads as a merge title")
+
+    def test_number_range_inside_bullet_passes(self):
+        text = mutate(
+            "- The session tests wait up to a minute for a reply, not ten seconds"
+            " (tehas-app/tehas-industry#2951)",
+            "- The session tests wait for replies on rows 10-20 of the board,"
+            " not ten seconds (tehas-app/tehas-industry#2951)")
+        rc, err = self.base_run(text)
+        self.assertEqual(rc, 0)
+        self.assertEqual(err, "")
 
 
 if __name__ == "__main__":

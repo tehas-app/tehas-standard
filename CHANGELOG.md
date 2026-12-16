@@ -73,6 +73,13 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   checks a notes file against the shape and names each fault; its
   tests cover the real notes of six releases and the seeded faults
   (tehas-app/tehas-standard#151).
+- Three wordings of that shape from the read that approved it
+  (tehas-app/tehas-standard#153): the rules text names the parenthesis
+  form the checker holds, a Changes heading naming the wrong previous
+  tag is faulted by that name rather than as missing, and the dash
+  scan reads sentences, where a number range inside a sentence is its
+  own numbering and only a range standing for the whole bullet reads
+  as a merge title. The tests carry a case for each.
 
 ## std5.3
 

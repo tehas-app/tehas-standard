@@ -163,17 +163,24 @@ before it signs (plugins std5 §11a):
 
 ```
 python3 -I annex_package.py pack --root <repository> --program <built program> \
-  --program-name <program> --annex <annex> --tag <tag> --arch <x86_64|aarch64> \
-  --repo-id <the repository's immutable id> --commit <the tagged commit> --out <dist>
-python3 -I annex_package.py check <dist>/<program>-<tag>-linux-<arch>.tar.gz \
-  --program-name <program> --annex <annex> --tag <tag> [--key <release key .pub>]
+  --repository <repository name> --program-name <program> --annex <annex> --tag <tag> \
+  --arch <x86_64|aarch64> --repo-id <the repository's immutable id> \
+  --commit <the tagged commit> --out <dist>
+python3 -I annex_package.py check <dist>/<repository>-<tag>-linux-<arch>.tar.gz \
+  --repository <repository name> --program-name <program> --annex <annex> --tag <tag> \
+  [--key <release key .pub>]
 ```
 
-`pack` takes the plugin roots from `<repository>/plugin/`, built first by
-the repository's build command, writes the claim (`requires.annex`,
-`repo_id`, `commit`) into each packed manifest from its arguments, and
-writes the tarball and its `.sha256` the same way every time. `check`
-prints the vouched entry the tarball earns. Neither touches a signature:
-the workflow signs each tarball and the requires file with `minisign -S
--t "<program> <tag> <file>"`, prehashed (never `-l`), and checks each with
-`minisign -V -H`.
+Both subcommands take the repository's own name, which names the release
+file and its one top folder: the file is the repository's name with the
+tag and the platform, and the archive holds one top folder named for the
+repository and the tag, with the version, the commit and the licence at
+its top and the program under its `bin/`. `pack` takes the plugin roots
+from `<repository>/plugin/`, built first by the repository's build
+command, writes the claim (`requires.annex`, `repo_id`, `commit`) into
+each packed manifest from its arguments, and writes the tarball and its
+`.sha256` the same way every time. `check` prints the vouched entry the
+tarball earns. Neither touches a signature: the workflow signs each
+tarball and the requires file with `minisign -S
+-t "<repository> <tag> <file>"`, prehashed (never `-l`), and checks each
+with `minisign -V -H`.

@@ -497,8 +497,11 @@ reads the same way.
   in every release of a line.
 - A heading `### Changes since <previous tag>` follows. Under it, one
   plain sentence per landed change, each ending with that change's own
-  pull request cited as `owner/repo#N`. A bullet MUST NOT merge several
-  changes into one sentence, and MUST NOT be the version bump.
+  pull request cited as `owner/repo#N`: the citation stands in
+  parentheses at the line end, with at most a full stop after it. A
+  bullet MUST NOT merge several changes into one sentence, and MUST NOT
+  be the version bump. A number range inside a sentence is that
+  sentence's own numbering, not a merge title.
 - A heading `### Known in this release` follows, or its prerelease
   variant, `### Known in this alpha` or `### Known in this beta`. Under
   it, what does not work yet, as behaviour, with the issue that cures
