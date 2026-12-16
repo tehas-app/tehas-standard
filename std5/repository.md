@@ -484,6 +484,40 @@ may be tagged at any grade, but no band may fall below the last grade's.
   the shape (§11a); what no checker can reach is asked in review (§5).
   Patterns: [patterns.md](patterns.md) §8.
 
+### Release notes
+
+A part's release notes have one shape, so every release of every part
+reads the same way.
+
+- The opening line names the program, the tag and which release of its
+  line it is. It carries one sentence about the line, the same sentence
+  in every release of that line, the audience of a prerelease, and how
+  to install it, by naming the tag. The part's repository names its own
+  line sentence and its own install line, so the opening reads the same
+  in every release of a line.
+- A heading `### Changes since <previous tag>` follows. Under it, one
+  plain sentence per landed change, each ending with that change's own
+  pull request cited as `owner/repo#N`. A bullet MUST NOT merge several
+  changes into one sentence, and MUST NOT be the version bump.
+- A heading `### Known in this release` follows, or its prerelease
+  variant, `### Known in this alpha` or `### Known in this beta`. Under
+  it, what does not work yet, as behaviour, with the issue that cures
+  it. Red tests are counted, never listed by name. When nothing is
+  known, the section holds one line saying nothing is known.
+- A line `**Full changelog**:` ends the file, with the compare link
+  from the previous tag to this one.
+
+How it is checked: `tools/release_notes.py --tag T --previous P --repo
+owner/repo FILE` reads one notes file against this shape and fails,
+naming each fault: the opening line does not name the tag; a heading is
+missing or out of order, or the Changes heading does not name the
+previous tag; a Changes bullet lacks exactly one `owner/repo#N`
+citation at its end, or reads as a merge title or a version bump; a
+line under Known reads as a test name; the compare link does not name
+the previous tag and the tag; a sentence carries dash punctuation. The
+wording a script cannot reach, the line sentence and the install line
+above all, is asked in review (§5).
+
 ## 8. Commits and pull requests
 
 - Plain messages that say what changed and why. No tool-generated trailers,
