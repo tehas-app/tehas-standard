@@ -58,6 +58,21 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   top file, a missing licence and a name that is not a release name are
   each refused with a line that says what is wrong; the tool's tests
   cover all of them.
+- The release notes of a part have one shape (std5/repository.md §7):
+  the opening line names the program, the tag and its place in the
+  line, carries the line sentence that stays the same across the line,
+  the prerelease audience and the install line by the tag; the heading
+  `### Changes since <previous tag>` holds one plain sentence per
+  landed change, each ending with that change's own pull request cited
+  as `owner/repo#N`, never a merge of several changes and never the
+  version bump; the heading `### Known in this release` or its
+  prerelease variant holds what does not work yet with the issue that
+  cures it, red tests counted and never listed by name, or one line
+  saying nothing is known; a full-changelog line carries the compare
+  link from the previous tag to this one. `tools/release_notes.py`
+  checks a notes file against the shape and names each fault; its
+  tests cover the real notes of six releases and the seeded faults
+  (tehas-app/tehas-standard#151).
 
 ## std5.3
 
