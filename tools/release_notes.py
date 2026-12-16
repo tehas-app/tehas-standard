@@ -27,7 +27,7 @@ parentheses followed by at most a full stop. A hyphen inside a word, a
 name or a tag is not a punctuation dash; an em dash, an en dash and a
 dash standing between words are. A number range inside a sentence is
 that sentence's own numbering; only a range standing for the whole
-bullet reads as a train title.
+bullet reads as a merge title.
 
 The opening line's line sentence, its audience for a prerelease and its
 install line are the repository's own and read the same in every release
@@ -54,8 +54,8 @@ CITATION_AT_END = re.compile(r" \((?:[A-Za-z0-9._-]+/[A-Za-z0-9._-]+#\d+)\)\.?$"
 MERGE_TITLE = re.compile(r"(?:^\s*merge\b|\bmerge (?:of|pull request)\b|🚂|\btrain\b)",
                          re.IGNORECASE)
 # A number range standing for the whole bullet, with at most its
-# citation after it, is a train title. A number range inside the
-# sentence is the sentence's own numbering, not a merge.
+# citation after it, reads as a merge title. A number range inside
+# the sentence is the sentence's own numbering, not a merge.
 NUMBER_RANGE_TITLE = re.compile(
     r"\A\d+-\d+(?:\s+\([A-Za-z0-9._-]+/[A-Za-z0-9._-]+#\d+\)\.?)?\s*\Z")
 # A version bump: the release's own version change, never a change line.
@@ -187,7 +187,7 @@ def check(text, tag, previous, repo):
             faults += known_line_faults(number, stripped)
     faults += compare_faults(text, repo, previous, tag)
     for number, line in enumerate(text.splitlines(), 1):
-        for sentence in re.split(r"(?<=[.!?])\s+", line):
+        for sentence in re.split(r"(?<=[.!?])(?=\s)", line):
             if DASH.search(sentence):
                 faults.append(f"line {number}: dash punctuation in a sentence: \"{short(sentence.strip())}\"")
     return faults

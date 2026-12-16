@@ -119,6 +119,11 @@ class SeededFaults(unittest.TestCase):
             "Pull requests run a light check that stops at the first failure",
             "Pull requests run a light check - they stop at the first failure")
         self.assert_fault(text, "dash punctuation")
+        text = mutate(
+            "- Nothing is known to be broken in this alpha.",
+            "- Nothing is known to be broken in this alpha."
+            " - a line that stands by itself")
+        self.assert_fault(text, "dash punctuation")
 
     def test_empty_file(self):
         rc, err = self.base_run("")
