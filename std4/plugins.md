@@ -178,6 +178,39 @@ the core's own code, delivered apart.
   - The credential the host attaches SHOULD be narrowed to what the port
     call needs, where the outside system allows it (its permissions and
     the one target).
+- **The credential port.** An adapter plugin MAY implement a credential
+  port: the credential calls of its outside system, what its account is
+  and what it may do, a token for one target at a time, a person's
+  sign-in, and the making of new long-lived credentials, as exports of
+  the adapter world. Each export takes no argument: the host fills every
+  value into the vetted routes of the call. The port is asked the way
+  `http` is (§5): its ask in the manifest and its grant in the vetted
+  entry go together, and a credential route without one of the two is
+  refused at load. An adapter with no credential routes answers the port
+  refused.
+- **No function returns a signature.** No host import takes bytes and
+  returns a signature, and no host function hands the plugin a key, an
+  assertion, a client secret or a token. The one host function that signs
+  is `http.request` (§6): asked on a route whose credential the vetted
+  entry marks for signing, the host signs the request as it sends it.
+  Nothing the plugin can ask takes bytes to sign, so the plugin holds no
+  signing oracle.
+- **The plugin never holds key material.** A key, an assertion, a client
+  secret or a token never enters the engine: not in an argument, not in a
+  return, not in an answer the plugin reads. Where an answer carries a
+  secret, the host takes it out before the plugin sees the answer and
+  gives it to the caller beside the plugin's own result. The making of
+  new long-lived credentials keeps the rule: the plugin never holds the
+  new key.
+- **The host renders, attaches and takes out.** On a route that carries a
+  credential, the host renders the path and the body from the vetted
+  route, attaches the route's credential, sends the request, takes the
+  secrets out of the answer, and shows the plugin only what is left. A
+  route that takes a secret names the members of the answer the plugin
+  may see; the rest is gone. Where the host sends through an upstream
+  (§14), the upstream does these, as the last trusted program of the
+  system to hold the request before it leaves; on that road the host
+  itself sees no key, assertion, secret or token either.
 - **A release may ship a default entry.** Guarantee 2's "on no host
   release" binds ordinary plugins. A host release may ship a default
   vetted-list entry for our own adapter plugin, so a host that has chosen
@@ -203,7 +236,12 @@ the core's own code, delivered apart.
 *Checked:* the host refuses `kind: "adapter"` from a plugin that is not
 blessed; its request gate refuses a request outside the routes of the port
 call in flight, and its tests show both. The component's imports are listed
-from the binary at vetting.
+from the binary at vetting. For the credential port the tests show no host
+import that takes bytes and returns a signature, a credential export that
+takes no argument, and a secret of an answer taken out by the host before
+the plugin sees it while it reaches the caller; a manifest that asks the
+port without a credential route, or names one without the ask, is refused
+at load.
 
 *Patterns* ([patterns.md](patterns.md) §2, §8): ports and adapters, anti-corruption layer, capabilities
 and least authority.
@@ -757,7 +795,10 @@ more keeps the last commit that fits running.
   the credential, which the plugin never sees, sends the request to an
   allowed origin (or through the host's configured upstream), and returns
   the status, the headers it allows and the body. A redirect off the
-  allowed origins is refused.
+  allowed origins is refused. On a route of a credential call (§2a) the
+  host renders the request from its vetted route, takes every secret out
+  of the answer before it returns, and shows the plugin only the members
+  the route names.
 - **Paths** keep the mount names (`/work`, `/out`, `/state`, `/product`,
   ...). No links, no `..`; a path outside a granted root is refused.
 - **`run(ctx)`** is the entry; `ctx` carries the run's context, under the
