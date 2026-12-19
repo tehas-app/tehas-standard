@@ -406,8 +406,9 @@ may be tagged at any grade, but no band may fall below the last grade's.
 ## 7. Releases of a part
 
 - A part's version is its own: the standard defines the part's
-  structure, not its function or the order of its releases. It names the tehas-standard version it
-  follows in `.tehas/tehas.toml`, not in its version number, and the
+  structure and what the stages of its release mean (below), not its
+  function, nor what a release holds or when it comes. It names the
+  tehas-standard version it follows in `.tehas/tehas.toml`, not in its version number, and the
   two never imply each other ([../VERSIONS.md](../VERSIONS.md)): a
   part at `v2.2.0` may follow std5, and a part at `v3.0.0` may still
   follow std5. A part's number moves by its own external API
@@ -483,6 +484,49 @@ may be tagged at any grade, but no band may fall below the last grade's.
   and the tool `tools/annex_package.py` holds an annex's tarball to
   the shape (§11a); what no checker can reach is asked in review (§5).
   Patterns: [patterns.md](patterns.md) §8.
+
+### The stages of a release
+
+A minor or a major goes through stages, in this order, and each stage has
+one purpose. The stages say what a tag means to a reader; how many tags a
+stage takes, and when, is the release's own plan.
+
+| Stage | Tag | Purpose | Moves on when |
+| --- | --- | --- | --- |
+| Pre-alpha | `vX.Y.0-alpha.0.N` | Experiment and build: the code may be in pieces, and the API changes freely | the core function works from a new install to one finished piece of work |
+| Alpha | `vX.Y.0-alpha.N` | Test the core and settle the API; features may be missing | every planned feature is in and the API has settled ([contracts.md](contracts.md) C15) |
+| Beta | `vX.Y.0-beta.N` | Real use on the frozen API | every feature is complete, and no known fault breaks a feature, an upgrade, security or the release procedure |
+| Release candidate | `vX.Y.0-rc.N` | Final verification, alone and with the releases it ships beside | the whole verification has passed on that commit, and no such fault is open |
+| Final | `vX.Y.0` | The release | |
+
+- **In order, never back.** N starts at 1 in each stage and goes up by one,
+  and no tag of a stage follows a tag of a later one. A release MAY leave
+  out the pre-alphas. A stage left out, or begun again because the API has
+  to change, is the owner's decision, written in the release's plan.
+- **A pre-alpha is a git tag alone.** It is an annotated tag on a commit
+  whose checks passed, and its message says what works now. It is no
+  release: it has no page, no assets and no notes, no release workflow
+  starts on it, and nothing pins or installs it. It is written `alpha.0.N`
+  because Semantic Versioning sorts that before `alpha.1`, and a
+  `pre-alpha.N` after every beta.
+- **What may land narrows.** A feature lands up to the last beta, which is
+  feature complete. A release candidate takes only fixes and reductions: a
+  reduction removes code and changes no behaviour. A fault that breaks none
+  of a feature, an upgrade, security and the release procedure does not
+  hold the final; it goes to the first patch.
+- **Where a tag stands.** A release candidate and a final are tagged on the
+  default branch. A pre-alpha, an alpha or a beta MAY be tagged on the
+  branch where its version is made, so the next version is made while the
+  one before it is verified. Its first beta waits for the final of the
+  version before it, and that version's fixes are merged into its branch.
+- **A patch has no stages.** `vX.Y.Z` with Z above 0 holds fixes only and
+  is tagged as a final is. It MAY have release candidates.
+
+How it is checked: the release workflow takes a tag of an alpha, a beta, a
+release candidate or a final in exactly these forms, on the branches named
+here, and no pre-alpha; the tagging tool counts N itself and refuses a tag
+of an earlier stage than one already out for that version; review reads the
+release's plan for the rest.
 
 ### Release notes
 
