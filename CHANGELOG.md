@@ -40,7 +40,7 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
-## std5 (draft)
+## std5.3
 
 - A new name follows the API it joins (std5/contracts.md C14): the same
   word, shape and way for the same thing, by this standard first and by
@@ -93,9 +93,6 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   scan reads sentences, where a number range inside a sentence is its
   own numbering and only a range standing for the whole bullet reads
   as a merge title. The tests carry a case for each.
-
-## std5.3
-
 - Trust levels for our own plugins (std5/plugins.md §11): `critical`,
   `standard` or `light`, set by a person in a gate file, say how much
   testing a release needs before the audit signs its entry. `light` needs
