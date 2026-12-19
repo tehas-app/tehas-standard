@@ -510,6 +510,59 @@ OpenAPI document, or a transport this rule does not name
 *Patterns* ([patterns.md](patterns.md) §3, §7): fail closed; problem
 details; pull first; rule of composition.
 
+**C14. A new name follows the API it joins.** A person who knows one part
+of an API can guess the rest of it. Before a public name is added, its
+owner looks for the names of the same API that do the same kind of thing,
+and the new one takes their form: the same word for the same thing, the
+same order of words, the same shape of object, the same way to list, to
+page, to refuse and to give a time or an identity.
+
+- This standard's form comes first. Where it is silent, the form the API
+  already has is the rule. Where neither says, the owner picks one form
+  and uses it for the whole API.
+- One thing has one way. A second way to do what the API already does MUST
+  NOT be added, except as the new half of an expand then contract (C4).
+- Where the API has two forms for one thing already, a new name takes the
+  one nearest this standard, and the other is listed for the next major.
+- A form that several parts need and this standard lacks is added here
+  first, in a minor.
+
+*Checked:* in review, each added public name is read beside its nearest
+neighbours on the surface list ([std5/repository.md](repository.md) §5).
+
+*Patterns* ([patterns.md](patterns.md) §3): single source of truth.
+
+**C15. An API settles before its release.** A minor's or a major's new
+public names are settled during its alphas, not at their end, so its
+first beta freezes an API that readers have already used.
+
+1. **Written down from the first alpha.** The document (C1), the
+   schemas (C2) and the surface list (C3) of `X.Y` hold every public name
+   the release plans, from `vX.Y.0-alpha.1` on. A name not built yet is
+   marked `building=<feature>` (C6).
+2. **One alpha is the candidate.** The owner names the alpha from which
+   every public name has the form it will keep, in that alpha's release
+   notes. The whole surface is read against this standard and C14 before
+   it is tagged. At least one more alpha SHOULD follow it, so a reader has
+   built on it.
+3. **After the candidate, names are only added.** Until the first beta a
+   public name MAY still be removed or changed only for a fault a reader
+   found, and the alpha's release notes list it with its readers.
+4. **The first beta freezes it.** `vX.Y.0-beta.1` removes and changes no
+   public name of the alpha before it, and from there C4 holds as if
+   `X.Y` were released.
+
+A release with no alpha keeps items 1 and 4 at its first pre-release. An
+experiment with an API's form is done before the first alpha.
+
+*Checked:* `tools/api_changes.py --base <the tag before> --head <the
+commit> --kind minor --strict` in the release workflow, from the
+candidate to the last release candidate, for a major too: it names every
+name removed or changed since the tag before.
+
+*Patterns* ([patterns.md](patterns.md) §3, §5): schema first; parallel
+change.
+
 ## 2. The seams
 
 Each row is an external API. Its document and schemas are the owner's; this
@@ -582,7 +635,9 @@ Before a new external API ships, its owner has:
    (C3, C6);
 4. the exit statuses or failure answers, failing closed (C7);
 5. its row in the table above, through a minor version of this standard;
-6. an end-to-end check with one reader (C9).
+6. an end-to-end check with one reader (C9);
+7. its names read beside the ones the API has (C14), and settled before
+   the first beta (C15).
 
 ## 4. Checklist for an extension standard
 
