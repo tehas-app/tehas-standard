@@ -563,6 +563,35 @@ name removed or changed since the tag before.
 *Patterns* ([patterns.md](patterns.md) §3, §5): schema first; parallel
 change.
 
+**C16. A major matches the release before it.** A new major (`v2.0.0`
+after `v1.39.5`) does what the newest release of the major before it does,
+so a person who upgrades loses nothing unannounced and has only the
+changes to learn. A part's first major has none before it.
+
+1. **What it holds.** Cleanup, the removal of what was deprecated, the
+   API changes C4 held back, and fixes.
+2. **No new feature.** A new feature MUST NOT ship first in a major. It
+   goes into a minor, of the old major or of the new one.
+3. **Nothing lost unannounced.** A feature is missing from the major only
+   when a release of the major before it named it as going (`retiring`,
+   C11 item 7, or deprecated in the contract) and said what replaces it.
+   A feature another part offers in the same release set (C12) is not
+   missing.
+4. **Matched to the newest.** The match is made against the newest release
+   of the major before it at the time of the tag, so the fixes made there
+   while the major was built are in it.
+5. **Listed once.** "Changed in <major>" (C4) lists every removal and
+   change, with what a reader does about it.
+
+*Checked:* the shipped features of the two records (C11) are compared at
+the two tags before the first beta and before the final: none is added,
+and each one missing was `retiring`. A part without the record compares the
+features its contract lists. In review, a pull request to a major that adds
+a feature is refused ([std5/repository.md](repository.md) §5).
+
+*Patterns* ([patterns.md](patterns.md) §5): parallel change; preparatory
+refactoring.
+
 ## 2. The seams
 
 Each row is an external API. Its document and schemas are the owner's; this

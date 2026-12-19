@@ -49,6 +49,8 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   planned surface is written down from the first alpha, one alpha is the
   candidate, names are only added after it, and the first beta freezes
   it. `tools/api_changes.py` checks it, tag against tag.
+- A major matches the release before it (std5/contracts.md C16): cleanup,
+  announced removals, API changes and fixes, and no new feature.
 - One name and one shape for release files (std5/repository.md §7): a
   release file is named for its repository, its tag and its platform;
   its digest and its signature stand beside it; the archive holds one
