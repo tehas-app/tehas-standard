@@ -359,7 +359,8 @@ change that turns it on takes the flag and the code for "off" out:
    | --- | --- | --- | --- |
    | `building` | off | turns it on only in a test build (debug or lab); a release refuses it with 78 | `experimental`, `shipped`, or removed if dropped |
    | `experimental` | off | is honoured, in a release too | `shipped`, or removed if dropped |
-   | `shipped` | on, with no flag | is ignored, with one warning | |
+   | `shipped` | on, with no flag | is ignored, with one warning | `retiring`, if the feature itself is to go |
+   | `retiring` | on, and announced to go in the major its `removal` names (C16) | is ignored, with one warning | removed in that major |
 
    A building or an experimental feature's names are marked
    `building=<feature>` (C6) and are not public: turning the flag on is
@@ -384,9 +385,9 @@ change that turns it on takes the flag and the code for "off" out:
    seam. A part that recorded features with `default = true` before this
    rule forbade it keeps them working: `[ratchet] on-by-default` holds
    their count, and the count only falls (repository §4). Such a flag is
-   a public setting, on the surface list, so taking it away is announced
-   in a minor, with state `retiring` and the major it goes in as
-   `removal`, and done in that major (C4).
+   a public setting, on the surface list, so it is honoured until the
+   part's next major: a minor announces in the contract that the flag
+   goes, and the major takes it out (C4). The feature stays `shipped`.
 10. **Both sides tested.** The part's tests run each seam with its flag
     off and on, for as long as it has one.
 11. **Not a flag.** A choice among more than two values (a backend, a

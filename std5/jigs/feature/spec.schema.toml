@@ -4,7 +4,7 @@ doc = "the feature's name, kebab-case"
 
 [fields.state]
 type = "enum"
-values = ["building", "experimental", "shipped", "retiring", "retired"]
+values = ["building", "experimental", "shipped", "retiring"]
 doc = "where it is in its life (C11 item 7)"
 
 [fields.default]
@@ -33,7 +33,7 @@ doc = "building or experimental with no retire-by: why it needs longer"
 [fields.removal]
 type = "string"
 optional = true
-doc = "retiring: the release that removes its flag"
+doc = "retiring: the release that removes the feature"
 example = "3.0.0"
 
 [fields.seam]
