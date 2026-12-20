@@ -53,6 +53,13 @@ every major from `v3`. Read README.md and VERSIONS.md first.
 - **Check before you push:** `python3 -I scripts/check.py`,
   `python3 -I -m unittest discover -s tools -p '*_test.py'` and
   `python3 -I -m unittest discover -s scripts -p '*_test.py'`.
+- **A change adds its changelog entry as a file**, not in `CHANGELOG.md`,
+  where two open pull requests conflict: `changelog.d/<issue>.md`, or with no
+  issue the branch's name with each `/` a `-`, written as the entry will
+  read. The pull request that readies a version makes its section and runs
+  `python3 -I scripts/collect_changelog.py --section std5.4` (the version's
+  own name), which moves the entries there and removes their files.
+  `scripts/tag.py` refuses a stamp while an entry waits.
 - **Tag through `scripts/tag.py`**, never `git tag`: it makes the
   date tag, carries the changelog entry in the note, records the
   round's verdict there and moves the line's head. A later clean round

@@ -379,6 +379,8 @@ def preflight(version) -> list[str]:
         bad.append(f"VERSIONS.md: no row for {version}")
     if changelog_notes(version) is None:
         bad.append(f"CHANGELOG.md: no section for {version}; the tag note carries it")
+    for entry in sorted((ROOT / "changelog.d").glob("*.md")):
+        bad.append(f"changelog.d/{entry.name}: not in CHANGELOG.md yet; run scripts/collect_changelog.py")
     for tag in git("tag", "--list").split():
         subject = (git("for-each-ref", f"--format=%(contents:subject)", f"refs/tags/{tag}") or "").splitlines()
         if DATE_TAG.fullmatch(tag) and subject and names(subject[0], version):
