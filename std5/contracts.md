@@ -299,16 +299,17 @@ is written. The rest in review ([std5/repository.md](repository.md) §5).
 *Patterns* ([patterns.md](patterns.md) §7): the Unix philosophy;
 command line conventions.
 
-**C11. Every feature has a flag.** Every program of the tehas system
-turns its features on and off the same way, whatever its language, so a
-feature can be held back while it is built, switched off where a site
-needs it, and stripped out once it is simply how the program works:
+**C11. Only an unfinished feature has a flag.** Every program of the
+tehas system holds a feature back the same way, whatever its language:
+while it is built, and while it is experimental and a person may choose
+to try it. A feature that is on by default MUST NOT have a flag: the
+change that turns it on takes the flag and the code for "off" out:
 
 1. **The record.** A repository lists every feature it ships or builds
    in `.tehas/features.toml`, one table each, `[features.<name>]`, the
-   name in kebab-case. Each says its `state`, its `default`, the date it
-   was `added` and in a `description` what it does. A feature with no
-   table, or without `default = true`, is off. The record is the one
+   name in kebab-case. Each says its `state`, the date it was `added` and
+   in a `description` what it does. A feature with no table is off. A new
+   entry MUST NOT say `default = true` (item 9). The record is the one
    source of what features the repository has; nothing else lists them
    by hand. A repository MAY write the record's `[features.<name>]`
    tables from one spec per feature with the `feature` jig
@@ -344,8 +345,7 @@ needs it, and stripped out once it is simply how the program works:
    another program's files.
 5. **Read once, at one seam.** The shell reads the flags with the rest
    of the settings when the program starts and passes each, as a value,
-   to the one place that chooses between the old code and the new
-   (branch by abstraction). A decision never reads the settings itself
+   to the one place that chooses whether the feature is there. A decision never reads the settings itself
    (R3), and a flag is never tested at each place a feature shows (R1).
    A change to a flag takes effect at the next start.
 6. **Fail closed, forgive the gone.** A flag whose value is not true or
@@ -355,44 +355,49 @@ needs it, and stripped out once it is simply how the program works:
    the warning names the release that removed it.
 7. **A feature's life.** Each feature is in one state:
 
-   | State | Default | A flag set for it | Next |
+   | State | The feature | A flag set for it | Next |
    | --- | --- | --- | --- |
-   | `building` | off | turns it on only in a test build (debug or lab); a release refuses it with 78 | `shipped`, or removed if dropped |
-   | `shipped` | the record's `default` | is honoured | `retiring` |
-   | `retiring` | the record's `default` | is honoured, with a warning naming the major it goes in (`removal`) | `retired` in that major |
-   | `retired` | fixed at `default` | is ignored, with a warning | removed |
+   | `building` | off | turns it on only in a test build (debug or lab); a release refuses it with 78 | `experimental`, `shipped`, or removed if dropped |
+   | `experimental` | off | is honoured, in a release too | `shipped`, or removed if dropped |
+   | `shipped` | on, with no flag | is ignored, with one warning | `retiring`, if the feature itself is to go |
+   | `retiring` | on, and announced to go in the major its `removal` names (C16) | is ignored, with one warning | removed in that major |
 
-   A building feature's names are marked `building=<feature>` (C6) and
-   are not public. Its record says `retire-by`, a date at most 90 days
-   after `added`, unless a `why` says otherwise; the record's check
-   fails once that date has passed, so a feature is shipped, dropped or
-   given a new date with its reason. A shipped feature's flag is a
-   public setting: it is on the surface list (C3) and its contract
-   lists it.
-8. **Retirement strips the lever.** A flag that no longer earns its
-   place, because its feature is simply how the program works or
-   because nobody turns it on, is retired: its value is fixed, the
-   generated Rust names it deprecated, and the generator's `uses`
-   lists every line that still reads it. The part deletes the branch
-   not taken at each, then removes the feature from the record; the
-   removal is refused while any line still reads the flag, and the
-   name joins `[removed]` with the release. A building feature retires
-   in any release. A shipped feature's flag takes away a public setting
-   when it retires, so it is announced as `retiring` in a minor and
-   retired only in the part's next major (C4).
-9. **Adoption is a minor.** A part that adopts this rule records each
-   feature it has as `shipped` with `default = true`, so nothing changes
-   for anyone, and puts each behind its seam. A feature recorded before
-   its seam exists carries `seam = false`; `[ratchet] without-seam`
-   holds their count, and the count only falls (repository §4).
+   A building or an experimental feature's names are marked
+   `building=<feature>` (C6) and are not public: turning the flag on is
+   asking for a thing that may change or go. Its record says
+   `retire-by`, a date at most 90 days after `added`, unless a `why`
+   says otherwise; the record's check fails once that date has passed, so
+   a feature is shipped, dropped or given a new date with its reason.
+   Its flag is named in the part's documents as experimental and is not
+   on the surface list (C3).
+8. **Shipping strips the lever.** The change that makes a feature
+   `shipped` deletes its flag, the seam's branch for "off" and the tests
+   of that branch, and leaves the entry in the record with no flag. It is
+   refused while any line still reads the flag, which the generator's
+   `uses` lists. Before it, the feature has been run with the flag on, in
+   the whole program and not only in its tests. A person cannot turn a
+   shipped feature off: the way back is a patch, and a choice a site
+   really needs is a setting of its own (item 11). Dropping a feature
+   strips it the same way, and its name joins `[removed]` with the
+   release.
+9. **Adoption, and flags that are on already.** A part that adopts this
+   rule records each feature it has as `shipped`, with no flag and no
+   seam. A part that recorded features with `default = true` before this
+   rule forbade it keeps them working: `[ratchet] on-by-default` holds
+   their count, and the count only falls (repository §4). Such a flag is
+   a public setting, on the surface list, so it is honoured until the
+   part's next major: a minor announces in the contract that the flag
+   goes, and the major takes it out (C4). The feature stays `shipped`.
 10. **Both sides tested.** The part's tests run each seam with its flag
-    off and on.
+    off and on, for as long as it has one.
 11. **Not a flag.** A choice among more than two values (a backend, a
     design) stays a setting; a value of it that is still being built is
     held back by a building feature. A grant, a choice made per person
     and an experiment on a share of people are not flags either. A
     build option (a Cargo feature) chooses what is compiled, not what a
     release does, and is not a flag.
+    A flag is never the choice between an old implementation and a new one
+    that does the same: the old one is replaced.
 12. **Visible.** A program that offers `doctor` (C10 item 8) lists the
     flags set, with each one's state and value.
 
@@ -400,7 +405,8 @@ needs it, and stripped out once it is simply how the program works:
 (`python3 -m tehas_flags check` and `generate --check`); the program's
 own tests run it with a non-boolean flag (status 78), an unknown flag
 (one warning, status 0), a building feature turned on in a release build
-(status 78) and each seam with its flag off and on. The rest in review
+(status 78), an experimental one turned on in a release build (it is on) and
+each seam with its flag off and on. The rest in review
 ([std5/repository.md](repository.md) §5).
 
 *Patterns* ([patterns.md](patterns.md) §5): feature toggles; branch by
@@ -417,18 +423,17 @@ twice:
    feature (C11 item 1) names what it replaces:
    `replaces = "<repository>:<feature>"`, the old part's feature name in
    its record. A feature the old part never recorded is first recorded
-   there as `shipped` with `default = true` (C11 item 9). A feature
+   there as `shipped` (C11 item 9). A feature
    replaces at most one feature, and a feature is replaced by at most
    one.
 2. **Once for a person.** In a release set, a feature a person sees or
    uses is offered by exactly one part. The new part's feature stays
    `building`, and so off in every release, until the set in which it
-   ships on by default. In that same set the old part's feature is gone.
-   A new feature MUST NOT ship with `default = false` beside the old one
-   still on, as a twin a person could choose. A backend function no
+   is `shipped`. In that same set the old part's feature is gone.
+   A new feature MUST NOT be `experimental` beside the old one still on,
+   as a twin a person could choose. A backend function no
    person sees MAY exist in both parts while the new one is building.
-3. **The purge.** When the new part's feature ships on by default, or
-   its flag retires, the old part deletes what it replaces in the same
+3. **The purge.** When the new part's feature is `shipped`, the old part deletes what it replaces in the same
    release set: the code at the seam's branch, its templates and files,
    its tests and its names on the surface list. Tooling SHOULD write the
    purge as a pull request on the old part, not only report it.
@@ -451,9 +456,9 @@ twice:
 
 *Checked:* a release-set check, run at each tag attempt of the set (C9),
 reads every part's record at the tags the set pins and fails when a
-feature with `replaces` is on by default while its pair is still present
+feature with `replaces` is `shipped` while its pair is still present
 in the old part, when neither is offered, or when a feature a person
-sees ships `default = false` while its pair is on. Each part's surface
+sees is `experimental` while its pair is on. Each part's surface
 step (C3) accepts a removed name only when its departures file names it.
 The rest in review ([std5/repository.md](repository.md) §9).
 

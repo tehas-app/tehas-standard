@@ -370,7 +370,7 @@ answers what is mechanical; a review never re-checks it by hand.
 | A8 | Does a program now take a command for a second task, copy or vendor another program's code, depend on another repository by path or unpinned reference, or read another program's files? |
 | C10 | Does a command now print its help, version, wrong usage, errors, prompts or files other than the common way, or use an exit status outside the table? |
 | §2.2, §2.3 | Does a new or changed page under `docs/` lack its `Kind:` line? Does the change rename, move or delete a dated record, or leave a plan's, spec's or decision record's status line saying what is no longer so? |
-| C11 | Does a feature now turn on or off other than by its flag in the record, is a flag read outside the shell or tested at more than one place, does a building feature pass its `retire-by` without a reason, or does a retired flag's branch stay in the code? |
+| C11 | Does a feature now turn on or off other than by its flag in the record, is a flag read outside the shell or tested at more than one place, does a building or experimental feature pass its `retire-by` without a reason, is a feature on by default while it has a flag, or does a shipped feature's branch for "off" stay in the code? |
 | §10 | Does the change edit a file a jig writes other than through its spec or the jig? (`check` answers it for generated files and regions; review asks it for a scaffold copied by hand.) |
 
 ## 6. Grading
@@ -599,13 +599,10 @@ Each step is a pull request, or a set of them, green on its own.
    reads plain data instead: the old part fills a model the new part
    draws, or the new part calls the old part's API. The new part never
    depends on the old part's internal modules.
-5. **The hand-over.** In one release set the new part's feature ships on
-   by default, the old part's code is purged, the departures file lists
-   the changed names, and the callers of those names move. The
-   release-set check of C12 passes.
-6. **The retirement.** The new part's flag retires (C11 item 8) once the
-   feature is simply how the program works; a shipped flag retires in
-   the part's next major.
+5. **The hand-over.** In one release set the new part's feature is
+   `shipped` and its flag goes (C11 item 8), the old part's code is
+   purged, the departures file lists the changed names, and the callers
+   of those names move. The release-set check of C12 passes.
 
 Work that changes behaviour (a new design, a router built from
 registrations, a new internal API) is its own features beside the copy,
