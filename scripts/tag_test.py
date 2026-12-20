@@ -149,3 +149,25 @@ class Closed(unittest.TestCase):
     def test_a_new_version_of_a_closed_line_is_refused(self):
         with mock.patch.object(tag, "git", return_value=""):
             self.assertEqual(tag.preflight("v3.6"), ["v3.6: the line v3 is closed at v3.5; an addition goes to std4"])
+
+
+class Waiting(unittest.TestCase):
+    """A stamp's note carries the changelog's section, so no entry may wait."""
+
+    def test_an_entry_that_waits_stops_a_stamp(self):
+        with tempfile.TemporaryDirectory() as held:
+            root = pathlib.Path(held)
+            (root / "std5").mkdir()
+            (root / "std5/coding.md").write_text("x\n")
+            (root / "VERSIONS.md").write_text("std5.9\n")
+            (root / "CHANGELOG.md").write_text("## std5.9\n\n- A.\n")
+
+            def waits():
+                return [b for b in tag.preflight("std5.9") if b.startswith("changelog.d/")]
+
+            with mock.patch.object(tag, "ROOT", root), mock.patch.object(tag, "git", return_value=""), \
+                    mock.patch.object(tag, "git_ok", return_value=None):
+                self.assertEqual(waits(), [])
+                (root / "changelog.d").mkdir()
+                (root / "changelog.d/12.md").write_text("- B.\n")
+                self.assertEqual(len(waits()), 1)
