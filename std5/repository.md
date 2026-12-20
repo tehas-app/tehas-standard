@@ -228,7 +228,7 @@ larger one, planned from the diff of the two version directories (see
 | `.tehas/tehas.toml` | the pointer: the standard, the toolchains, the pin (§1) |
 | `.tehas/architecture.toml` | the repository's checks: scope and counts (§1.3) |
 | `.tehas/checks/<profile>.toml` | a check library, vendored byte for byte from the tag (§1.3) |
-| `.tehas/features.toml` | the feature record: every feature with its state and default, the removed flags, the ratchet of features without a seam ([std5/contracts.md](contracts.md) C11) |
+| `.tehas/features.toml` | the feature record: every feature with its state, and the removed ones ([std5/contracts.md](contracts.md) C11) |
 | `.tehas/jigs/` | optional: `jigs.toml`, the repository's own jigs, the specs, the lock `lock.toml`, and for a frozen repository the standard's jigs it names, vendored and pinned (§10) |
 | `AGENTS.md` | first, the standard and its exact version ("This repository follows tehas-standard std5 (`.tehas/tehas.toml`)" and a link to `std5/` at the line's head, `tehas-standard/tree/std5/std5`, or at the frozen stamp, `tehas-standard/tree/<date tag>/std5`), so an agent reads it before anything else; then an architecture section: the rules in short and every departure the repository takes. The architecture script checks that the version named matches `[standard] version`. Style stays the repository's own |
 | `docs/architecture.md` | the repository's architecture description (§2.1): the knowledge map (each piece of knowledge, its owner, where else it is known, with counts); the ports with their adapters and fakes; the departures with their reasons; the table of grades, appended, never rewritten |
