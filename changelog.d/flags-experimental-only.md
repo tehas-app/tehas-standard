@@ -3,3 +3,6 @@
   change that ships a feature takes its flag out, so nothing that is on by
   default has one. Flags that are on already are counted and only fall.
   Moving a feature between parts (C12) follows.
+  It turns a MUST of std5 around, which by the rule of minors would open a
+  new major; the owner allowed it in std5 once (2026-12-20), since no
+  released reference declares std5 yet.
