@@ -7,11 +7,6 @@ type = "enum"
 values = ["building", "experimental", "shipped", "retiring"]
 doc = "where it is in its life (C11 item 7)"
 
-[fields.default]
-type = "bool"
-default = false
-doc = "never true in a new entry; true only in one counted by [ratchet] on-by-default (C11 item 9)"
-
 [fields.description]
 type = "string"
 doc = "what it does, for a person reading the settings"
@@ -35,11 +30,6 @@ type = "string"
 optional = true
 doc = "retiring: the release that removes the feature"
 example = "3.0.0"
-
-[fields.seam]
-type = "bool"
-default = true
-doc = "false while the feature has no seam yet (C11 item 9; counted by [ratchet] without-seam)"
 
 [fields.replaces]
 type = "string"

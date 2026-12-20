@@ -308,9 +308,9 @@ change that turns it on takes the flag and the code for "off" out:
 1. **The record.** A repository lists every feature it ships or builds
    in `.tehas/features.toml`, one table each, `[features.<name>]`, the
    name in kebab-case. Each says its `state`, the date it was `added` and
-   in a `description` what it does. A feature with no table is off. A new
-   entry MUST NOT say `default = true` (item 9). The record is the one
-   source of what features the repository has; nothing else lists them
+   in a `description` what it does. A feature with no table is off. The
+   state alone says whether a feature is on (item 7): the record has no
+   key for a default. The record is the one source of what features the repository has; nothing else lists them
    by hand. A repository MAY write the record's `[features.<name>]`
    tables from one spec per feature with the `feature` jig
    ([repository.md](repository.md) §10); the specs are then the one
@@ -320,8 +320,8 @@ change that turns it on takes the flag and the code for "off" out:
    record for each language it is written in (Rust, JavaScript,
    Python), with the generator of `tehas-flags`, and checks the
    generated files in. A drift test fails when they differ from what
-   the record makes. The registry names each feature as a typed name
-   (an enum in Rust, a constant in JavaScript and Python), so code
+   the record makes. The registry names each feature that has a
+   flag as a typed name (an enum in Rust, a constant in JavaScript and Python), so code
    never spells a flag's name by hand.
 3. **The library.** A program reads its flags with the `tehas-flags`
    library for its language, at a release it pins, never with a reader
@@ -374,20 +374,18 @@ change that turns it on takes the flag and the code for "off" out:
    `shipped` deletes its flag, the seam's branch for "off" and the tests
    of that branch, and leaves the entry in the record with no flag. It is
    refused while any line still reads the flag, which the generator's
-   `uses` lists. Before it, the feature has been run with the flag on, in
+   `uses` lists. The generated registry then no longer has a name for
+   the flag, so code that still reads it does not compile or load; it
+   keeps the feature in its list only to give a left over setting its one
+   warning. Before it, the feature has been run with the flag on, in
    the whole program and not only in its tests. A person cannot turn a
    shipped feature off: the way back is a patch, and a choice a site
    really needs is a setting of its own (item 11). Dropping a feature
    strips it the same way, and its name joins `[removed]` with the
    release.
-9. **Adoption, and flags that are on already.** A part that adopts this
-   rule records each feature it has as `shipped`, with no flag and no
-   seam. A part that recorded features with `default = true` before this
-   rule forbade it keeps them working: `[ratchet] on-by-default` holds
-   their count, and the count only falls (repository §4). Such a flag is
-   a public setting, on the surface list, so it is honoured until the
-   part's next major: a minor announces in the contract that the flag
-   goes, and the major takes it out (C4). The feature stays `shipped`.
+9. **Adoption is a minor.** A part that adopts this rule records each
+   feature it has as `shipped`, with no flag, so nothing changes for
+   anyone.
 10. **Both sides tested.** The part's tests run each seam with its flag
     off and on, for as long as it has one.
 11. **Not a flag.** A choice among more than two values (a backend, a
@@ -410,7 +408,7 @@ each seam with its flag off and on. The rest in review
 ([std5/repository.md](repository.md) §5).
 
 *Patterns* ([patterns.md](patterns.md) §5): feature toggles; branch by
-abstraction; ratchet.
+abstraction.
 
 **C12. A feature that moves between parts.** A feature often moves
 from one part to another: out of a core into a plugin, an annex or
