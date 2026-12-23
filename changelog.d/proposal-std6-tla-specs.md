@@ -1,0 +1,1 @@
+- A draft proposal for std6, `proposals/std6-tla-specs.md`: a TLA+ spec for a design where several processes and crashes meet. It changes no rule.
