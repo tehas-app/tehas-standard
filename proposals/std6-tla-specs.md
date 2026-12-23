@@ -72,8 +72,10 @@ model changes. Whether a design needs a spec is a review question.
 Two small trials, both on designs of public repositories:
 
 - **The industry's rollout**, at v2.2.0. The model showed three faults in
-  the design: tehas-app/tehas-industry#3267, #3268 and #3269. Its largest
-  check covered about 1.7 million states. Most checks took seconds, the
+  the design: tehas-app/tehas-industry#3267, #3268 and #3269. Reading the
+  code had already raised the first two; the model showed that the fix of
+  one does not cure the other. Its largest check covered about 1.7 million
+  states. Most checks took seconds, the
   longest about three minutes.
 - **An adapter's writes to a code host.** The model showed a comment that
   can be posted twice (tehas-app/tehas-factory#5844) and an edit that can
