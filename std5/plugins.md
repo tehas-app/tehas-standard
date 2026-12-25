@@ -1569,7 +1569,9 @@ checks them before it writes. `python3 -I tools/annex_package.py check` runs ste
 on a tarball, the signatures aside, and prints the vouched entry it earns.
 It reads the tar headers itself, as the vouching party's reader does, and
 refuses each form the two could read apart, so what it takes the
-vouching party takes. It leaves the signatures to minisign:
+vouching party takes. Both commands also refuse a program that is an
+ELF file for another machine than the tarball's name says; the tool is
+stricter here than the steps. It leaves the signatures to minisign:
 `minisign -V -H -p <key> -m <file>`, with the trusted comment it prints
 compared with the line above. Its tests pack a template annex of their
 own, so nothing in this route is any one annex's.

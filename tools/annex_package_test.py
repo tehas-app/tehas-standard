@@ -786,6 +786,47 @@ class Check(Case):
         self.refused_check(self.write(package(root())), "not named", tag="v1.2.1")
 
 
+def elf(machine, bits=2, order=1):
+    """The first bytes of an ELF program for MACHINE, as e_machine names it."""
+    ident = b"\x7fELF" + bytes([bits, order, 1]) + b"\x00" * 9
+    return ident + b"".join(n.to_bytes(2, "little" if order == 1 else "big") for n in (3, machine)) + b"\x00" * 44
+
+
+class Machine(Case):
+    """The program is for the architecture its tarball is named for."""
+
+    ARM = f"{REPOSITORY}-{TAG}-linux-aarch64.tar.gz"
+    # The program, the architecture it is named for, and what is said.
+    WRONG = [(elf(62), "aarch64", "is for x86_64"), (elf(183), "x86_64", "is for aarch64"),
+             (elf(243), "x86_64", "machine 243"), (elf(62, bits=1), "x86_64", "is for x86_64, 32-bit"),
+             (elf(183, order=2), "aarch64", "is for aarch64, big-endian"), (elf(62)[:19], "x86_64", "ends inside"),
+             (elf(62)[:4], "x86_64", "ends inside")]
+
+    def test_a_program_for_another_machine_is_not_packed(self):
+        for program, arch, said in self.WRONG:
+            with self.subTest(said=said, arch=arch):
+                with open(self.program, "wb") as f:
+                    f.write(program)
+                self.refused_pack(said, arch=arch)
+                self.refused_pack(f"named for {arch}", arch=arch)
+
+    def test_a_tarball_with_a_program_for_another_machine_is_refused(self):
+        for program, arch, said in self.WRONG:
+            with self.subTest(said=said, arch=arch):
+                at = self.write(package(root(), program=program), name=self.ARM if arch == "aarch64" else TARBALL)
+                self.refused_check(at, said)
+                self.refused_check(at, f"named for {arch}")
+
+    def test_a_program_for_its_machine_and_a_script_are_taken(self):
+        for program, arch in ((elf(62), "x86_64"), (elf(183), "aarch64"), (b"#!/bin/sh\n", "aarch64"), (b"", "x86_64")):
+            with self.subTest(arch=arch, program=program[:4]):
+                with open(self.program, "wb") as f:
+                    f.write(program)
+                shutil.rmtree(self.out, ignore_errors=True)
+                at = self.pack(arch=arch)
+                annex_package.check(at, annex=ANNEX, repository=REPOSITORY, program_name=PROGRAM, tag=TAG)
+
+
 class Main(Case):
     def run_main(self, *argv):
         out, err = io.StringIO(), io.StringIO()
@@ -808,6 +849,21 @@ class Main(Case):
         self.assertEqual(json.loads(out)["annex_release"], "1.2")
         self.assertIn("minisign", err, "the signature step is named, and left to minisign")
         self.assertIn(f'"{REPOSITORY} {TAG} <file>"', err, "the trusted comment names the release")
+
+    def test_an_option_given_twice_is_a_bad_command_line(self):
+        ours = ["--annex", ANNEX, "--repository", REPOSITORY, "--program-name", PROGRAM, "--tag", TAG]
+        pack = ["--root", self.tree, "--program", self.program, "--arch", "x86_64", "--repo-id", REPO_ID,
+                "--commit", COMMIT, "--out", self.out]
+        at = self.pack()
+        for command, args in ((["pack"], ours + pack), (["check", at], ours + ["--key", at])):
+            for i in range(0, len(args), 2):
+                for again in (args[i:i + 2], [f"{args[i]}={args[i + 1]}"], [args[i], os.path.join(self.tmp, "other")]):
+                    with self.subTest(command=command[0], again=again):
+                        err = io.StringIO()
+                        with self.assertRaises(SystemExit) as e, redirect_stderr(err):
+                            annex_package.main(command + args + again)
+                        self.assertEqual(e.exception.code, 2)
+                        self.assertIn(f"{args[i]} is given twice", err.getvalue())
 
     def test_a_refusal_exits_1_and_names_why(self):
         at = self.write(package(root(files={"tehas-plugin.json": manifest(commit="x")})))
