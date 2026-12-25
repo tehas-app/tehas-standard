@@ -4,12 +4,18 @@
 import contextlib
 import io
 import json
+import os
 import pathlib
 import subprocess
 import tempfile
 import unittest
 
 import api_changes as ac
+
+# git sets these for a hook, and they win over `-C` and the working
+# directory: what is made here would land in the repository they name.
+for name in [n for n in os.environ if n.startswith("GIT_")]:
+    del os.environ[name]
 
 SURFACE_10 = """# The surface of 1.x
 command status

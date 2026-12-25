@@ -19,6 +19,11 @@ import architecture  # noqa: E402
 
 URL = architecture.STANDARD_URL
 
+# git sets these for a hook, and they win over `-C` and the working
+# directory: what is made here would land in the repository they name.
+for name in [n for n in os.environ if n.startswith("GIT_")]:
+    del os.environ[name]
+
 # No test reaches the network: a follower reads the standard from a local
 # repository a test names, and the cache is a throwaway directory.
 os.environ["XDG_CACHE_HOME"] = tempfile.mkdtemp(prefix="tehas-cache-")

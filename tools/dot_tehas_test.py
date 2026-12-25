@@ -23,6 +23,11 @@ import dot_tehas  # noqa: E402
 
 URL = dot_tehas.STANDARD_URL
 
+# git sets these for a hook, and they win over `-C` and the working
+# directory: what is made here would land in the repository they name.
+for name in [n for n in os.environ if n.startswith("GIT_")]:
+    del os.environ[name]
+
 LIBRARY = '''version = 1
 profile = "rust"
 
