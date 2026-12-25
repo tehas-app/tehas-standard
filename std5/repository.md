@@ -144,7 +144,8 @@ std5's library is [checks/rust.toml](checks/rust.toml): the five of v2.1,
 `systemd-calls`. Four have the same definitions as in v2.1 and v3, so a
 part that takes std5 keeps their counts. `github-rest` counts `--json`
 only as an argument of `gh`, with the fields after it: the same flag of
-another program does not count, and a part lowers its `max` by those. Its checks also count in the shell scripts a
+another program does not count, and a flag and its
+fields on two lines count once, so a part lowers its `max` by those. Its checks also count in the shell scripts a
 repository names in `files`.
 
 The pointer pins what the repository vendors. A follower lists its

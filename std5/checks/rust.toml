@@ -20,11 +20,11 @@ profile = "rust"
 id = "github-rest"
 rule = "R1"
 what = "GitHub's REST paths, its GraphQL API, its API host and the gh CLI's JSON fields are written only in the module that owns GitHub"
-pattern = '''api\.github\.com|\bgraphql\b|\brepos/(\{|\$|:owner)|"/?(user|users|orgs|installation)/|/(issues|pulls|labels|check-runs|commits|git/refs|releases|collaborators|installations|actions)(/|\b)\{|--jq\b|["\']--json(=\w|["\'](\.to_(owned|string)\(\)|\.into\(\))?,\s*&?(["\'](\w+(,\w+)+|additions|assignees|author|body|comments|commits|conclusion|databaseId|deletions|files|labels|milestone|number|reviews|state|tagName|title|url)["\']|[\w:.]*(?i:fields)\b))|\b(headRefName|baseRefName|headRefOid|mergedAt|closedAt|createdAt|updatedAt|isDraft|statusCheckRollup|reviewDecision|mergeStateStatus|mergeable|timelineItems|labelEvents|pageInfo|endCursor|hasNextPage)\b'''
-binding = "2027-01-11"
+pattern = '''api\.github\.com|\bgraphql\b|\brepos/(\{|\$|:owner)|"/?(user|users|orgs|installation)/|/(issues|pulls|labels|check-runs|commits|git/refs|releases|collaborators|installations|actions)(/|\b)\{|--jq\b|["\']--json(=(?!(true|false|yes|no)\b)\w|["\'](\.to_(owned|string)\(\)|\.into\(\))?(,|\)\s*\.arg\()\s*&?(["\'](\w+(,\w+)+|additions|assets|assignees|author|body|comments|commits|conclusion|databaseId|defaultBranchRef|deletions|files|labels|milestone|nameWithOwner|number|reviews|state|tagName|title|url)["\']|[\w:.]*(?i:fields)\b))|\b(headRefName|baseRefName|headRefOid|mergedAt|closedAt|createdAt|updatedAt|isDraft|statusCheckRollup|reviewDecision|mergeStateStatus|mergeable|timelineItems|labelEvents|pageInfo|endCursor|hasNextPage)\b'''
+binding = "2027-01-04"
 mode = "spans"
 start = '^'
-end = '''(?<!["']--json["'],)(?<!["']--json["']\.to_owned\(\),)(?<!["']--json["']\.to_string\(\),)(?<!["']--json["']\.into\(\),)$'''
+end = '''(?<!["']--json["'],\r)(?<!\.arg\(["']--json["']\))(?<!\.arg\(["']--json["']\)\r)(?<!["']--json["'],)(?<!["']--json["']\.to_owned\(\),)(?<!["']--json["']\.to_string\(\),)(?<!["']--json["']\.into\(\),)$'''
 comment = "//"
 
 [[check]]
