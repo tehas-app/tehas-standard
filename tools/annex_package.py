@@ -13,32 +13,31 @@ annex, no program and no repository.
 
 `pack` writes `<repository>-<tag>-linux-<arch>.tar.gz` in `--out`, and its
 `.sha256` in the `sha256sum` format. The tarball is one top folder
-`<repository>-<tag>/`, holding `VERSION` (the tag on its one line),
-`COMMIT` (the commit the release is built from) and `LICENSE` (the
-repository's own, read from its root) at its top, the program in `bin/`
-as `--program-name`, mode 0755, and one root `plugin/<name>/` for each
-plugin folder of the repository `--root`: its `tehas-plugin.json`, its
-built `dist/` whole and its `skills/` when the manifest names skills, and
-the index `tehas-package.sha256`; nothing else. Source, tests, the
-prototype and its oracle stay in the repository, outside `dist/`. A link,
-a dot file, a name not in UTF-8 or anything but a regular file or a folder
-in what is packed, the manifest, the program and the licence included, is
-refused. Under the repository
-pack reads one way only: `plugin/`, each plugin folder, its manifest, and
-every folder and file under `dist/` and `skills/` is opened from its
-parent's descriptor, one part of the path at a time, without following a
-link, a file without blocking, and each is checked on its own descriptor:
-a folder must be a folder and a file a regular file. So no link anywhere
-on a path is followed, whenever it appears, and a FIFO is never waited on.
-The program, outside the repository, is opened from its path without
-following a link in its last part and without blocking, and its size is
-checked against the cap before it is read; the other files are read whole
-and capped in the check of the packed bytes. The manifest names each
-skill by its folder, `skills/<name>`, or by a file in it,
-`skills/<name>/<file>`; each named folder must hold `SKILL.md`, and each
-folder under `skills/` must be named. A repository with no `plugin/` packs
-the program alone, under the same top folder; its root must hold a
-`LICENSE` either way.
+`<repository>-<tag>/`, holding `VERSION` (the tag on its one line), `COMMIT`
+(the commit the release is built from) and `LICENSE` (the repository's own,
+read from its root) at its top, the program in `bin/` as `--program-name`,
+mode 0755, and one root `plugin/<name>/` for each plugin folder of the
+repository `--root`: its `tehas-plugin.json`, its built `dist/` whole and
+its `skills/` when the manifest names skills, and the index
+`tehas-package.sha256`; nothing else. Source, tests, the prototype and its
+oracle stay in the repository, outside `dist/`. A link, a dot file, a name
+not in UTF-8 or anything but a regular file or a folder in what is packed,
+the manifest, the program and the licence included, is refused, and so is a
+program that is an ELF file for another machine than `--arch`. Under the
+repository pack reads one way only: `plugin/`, each plugin folder, its
+manifest, and every folder and file under `dist/` and `skills/` is opened
+from its parent's descriptor, one part of the path at a time, without
+following a link, a file without blocking, and each is checked on its own
+descriptor: a folder must be a folder and a file a regular file. So no link
+anywhere on a path is followed, whenever it appears, and a FIFO is never
+waited on. The program, outside the repository, is opened from its path
+without following a link in its last part and without blocking, and its size
+is checked against the cap before it is read; the other files are read whole
+and capped in the check of the packed bytes. The manifest names each skill
+by its folder, `skills/<name>`, or by a file in it, `skills/<name>/<file>`;
+each named folder must hold `SKILL.md`, and each folder under `skills/` must
+be named. A repository with no `plugin/` packs the program alone, under the
+same top folder; its root must hold a `LICENSE` either way.
 
 The claim is written into each packed manifest from the arguments, never
 from the source tree: `requires.annex` as `{"<annex>": "<major>.<minor>"}`
@@ -54,13 +53,15 @@ name and time 0. The pack then checks its own bytes as
 `check` does before it writes anything, and never overwrites a file.
 
 `check` reads a packed tarball as a vouching party does before it vouches
-(tehas: the industry's annex apply), apart from the signature. It reads
+(tehas: the industry's annex apply), apart from the signature, and is
+stricter in one thing: it reads which machine an ELF program is for. It reads
 the tar headers itself, 512 bytes at a time, as that reader does, and
 refuses every form it cannot read the same way: anything `check` takes,
 the vouching party takes. It checks the file's name,
 its `.sha256` beside it, the archive's rules, the one top folder
 `<repository>-<tag>/` holding `VERSION`, `COMMIT` and `LICENSE` at its top
-and the program once under `bin/`, every other entry a regular file or a
+and the program once under `bin/`, for the architecture the file is named
+for where it is an ELF file, every other entry a regular file or a
 folder under `plugin/`, each plugin root holding
 what a release package holds, its index complete and holding, and each
 manifest's claim of this annex at this release, with one repository id and
@@ -78,8 +79,8 @@ and the trusted comment it prints compared with that line. signify carries
 no trusted comment, so it is not enough on its own.
 
 Exit 0 when the pack or the check holds, 1 when it is refused, naming why,
-and 2 for a bad command line. Needs python3 (3.11 or later) and nothing
-else.
+and 2 for a bad command line, an option given twice included. Needs
+python3 (3.11 or later) and nothing else.
 """
 # tehas-standard std5
 
@@ -106,6 +107,7 @@ BIN = "bin"
 TOP_FILES = ("VERSION", "COMMIT", "LICENSE")
 ROOT_FOLDERS = ("dist", "skills")
 ARCHES = ("x86_64", "aarch64")
+MACHINES = {62: "x86_64", 183: "aarch64"}  # e_machine of the ELF header
 CLAIM = ("repo_id", "commit")
 PROGRAM_MAX = 256 * 1024 * 1024  # the vouching party's caps (tehas: the industry's annex apply)
 PLUGIN_ENTRIES_MAX = 1024
@@ -210,6 +212,25 @@ def key_sha256(text):
 
 def tarball_name(repository, tag, arch):
     return f"{repository}-{tag}-linux-{arch}.tar.gz"
+
+
+def for_arch(data, shown, arch):
+    """Refuse the program DATA when it is an ELF file that is not for ARCH,
+    the architecture its tarball is named for. Of a program that is no
+    ELF file, such as a script, the machine is not read."""
+    if not data.startswith(b"\x7fELF"):
+        return
+    if len(data) < 20:
+        raise Refused(f"{shown} ends inside its ELF header, and its tarball is named for {arch}")
+    bits, order = data[4], data[5]
+    machine = int.from_bytes(data[18:20], "big" if order == 2 else "little")
+    it_is = MACHINES.get(machine, f"machine {machine}")
+    if bits != 2:
+        it_is += ", 32-bit"
+    if order != 1:
+        it_is += ", big-endian"
+    if it_is != arch:
+        raise Refused(f"{shown} is for {it_is}, and its tarball is named for {arch}")
 
 
 def sum_line(data, name):
@@ -458,7 +479,8 @@ def entries(raw, name):
 
 def contents(data, name, repository, tag, program):
     """The files and folders under the top folder of the tarball DATA,
-    every archive rule checked; nothing is written. The package is one
+    every archive rule checked; nothing is written. The program is for
+    the architecture NAME ends in. The package is one
     top folder `<repository>-<tag>/` holding VERSION, COMMIT and LICENSE
     at its top, the program under bin/ and every other entry under
     `plugin/`; the files and folders are given back by their path below
@@ -474,6 +496,7 @@ def contents(data, name, repository, tag, program):
         raise Refused(f"{name} does not read as gzip: it ends inside its member")
     if unpacked.unused_data:
         raise Refused(f"{name} holds more than one gzip member, or bytes after it")
+    arch = next(a for a in ARCHES if name == tarball_name(repository, tag, a))
     top = f"{repository}-{tag}/"
     program_path = f"{BIN}/{program}"
     found, files, dirs, seen, tops = 0, {}, set(), set(), {}
@@ -513,6 +536,7 @@ def contents(data, name, repository, tag, program):
                 raise Refused(f"{name}: {shown!r} is an entry of type {kind.decode()}, not a regular file")
             if len(body) > PROGRAM_MAX:
                 raise Refused(f"{name}: {program} is more than the {PROGRAM_MAX} bytes a program may be")
+            for_arch(body, f"{name}: {program}", arch)
             continue
         if rest_name == BIN or rest_name.startswith(BIN + "/"):
             if rest_name != BIN or not folder or body:
@@ -1050,24 +1074,37 @@ def pack(root, program, program_name, repository, annex, tag, arch, repo_id, com
     return target
 
 
+class Once(argparse.Action):
+    """An option that takes one value once: the second is refused, where
+    argparse would drop the first without a word."""
+
+    def __call__(self, parser, namespace, value, option=None):
+        given = getattr(namespace, "given", set())
+        if self.dest in given:
+            parser.error(f"{self.option_strings[0]} is given twice")
+        namespace.given = given | {self.dest}
+        setattr(namespace, self.dest, value)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="command", required=True)
     p = sub.add_parser("pack", help="pack one architecture's program tarball")
-    p.add_argument("--root", default=".", help="the annex repository, which holds plugin/")
-    p.add_argument("--program", required=True, help="the built program for ARCH")
-    p.add_argument("--out", required=True, help="the folder the tarball and its .sha256 go to")
+    p.add_argument("--root", action=Once, default=".", help="the annex repository, which holds plugin/")
+    p.add_argument("--program", action=Once, required=True, help="the built program for ARCH")
+    p.add_argument("--out", action=Once, required=True, help="the folder the tarball and its .sha256 go to")
     for a in ("--repo-id", "--commit", "--arch"):
-        p.add_argument(a, required=True)
+        p.add_argument(a, action=Once, required=True)
     c = sub.add_parser("check", help="check a packed tarball as a vouching party does, the signature aside")
     c.add_argument("tarball")
-    c.add_argument("--key", help="the annex's minisign public key file, for key_sha256")
+    c.add_argument("--key", action=Once, help="the annex's minisign public key file, for key_sha256")
     for s in (p, c):
-        s.add_argument("--annex", required=True, help="the annex's name")
-        s.add_argument("--repository", required=True,
+        s.add_argument("--annex", action=Once, required=True, help="the annex's name")
+        s.add_argument("--repository", action=Once, required=True,
                        help="the repository's own name: it names the release file and its one top folder")
-        s.add_argument("--program-name", required=True, help="the program's name under bin/ of the top folder")
-        s.add_argument("--tag", required=True, help="the release tag, vX.Y.Z with an optional prerelease")
+        s.add_argument("--program-name", action=Once, required=True,
+                       help="the program's name under bin/ of the top folder")
+        s.add_argument("--tag", action=Once, required=True, help="the release tag, vX.Y.Z with an optional prerelease")
     a = ap.parse_args(argv)
     try:
         if a.command == "pack":
