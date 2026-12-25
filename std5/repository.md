@@ -139,11 +139,14 @@ argument lists, its statuses, a language's shapes - never a repository's
 own modules, paths, helpers or words. A repository MAY keep checks of its
 own, with ids the libraries do not use.
 
-std5's library is [checks/rust.toml](checks/rust.toml), v3's unchanged: the five of v2.1,
-`github-rest`, `gh-argv`, `raw-statuses`, `docker-argv` and
-`systemd-calls`, with the same definitions, so a part at v2.1 that takes
-v3 or std5 keeps every count. Its checks also count in the shell scripts a
-repository names in `files`.
+std5's library is [checks/rust.toml](checks/rust.toml): the five of v2.1,
+`github-rest`, `gh-argv`, `raw-statuses`, `docker-argv` and `systemd-calls`.
+Four have the same definitions as in v2.1 and v3, so a part that takes std5
+keeps their counts. `github-rest` counts `--json` only as an argument of
+`gh`, with the fields after it: the same flag of another program does not
+count, and a flag and its fields on two lines count once, so a part lowers
+its `max` by those. Its checks also count in the shell scripts a repository
+names in `files`.
 
 The pointer pins what the repository vendors. A follower lists its
 profiles and pins only its scripts; a frozen repository pins its
