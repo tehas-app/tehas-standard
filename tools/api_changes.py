@@ -22,7 +22,10 @@ What it reads, at each of the two commits (contracts C2 and C3):
   to a bound says whether it narrowed or widened what the schema accepts,
   when that can be told: a new lower bound above the old narrows, a
   removed `pattern` widens, a changed `pattern` is only changed. Under C3
-  a narrowing or a widening is a change to the contract;
+  a narrowing or a widening is a change to the contract.
+  **No other word of such a file is compared yet, and nothing is said of
+  it:** `additionalProperties`, `patternProperties`, `not`, `if`,
+  `prefixItems`, `default` and the like (#188). A person looks at those;
 - `api/openapi.yaml`: each path and method, its parameters (those of the
   path count for each of its methods), its body, its answers by status with
   their headers, the schema of each of these by media type, and what a caller
@@ -1066,7 +1069,7 @@ class OpenApi:
             if key in out:
                 raise Failure(f"`{key}` is not read")
         if "discriminator" in out:
-            self.told_apart(out)
+            self.told_apart(out, seen[-1] if seen else "")
         ref = out.get("$ref")
         if "$ref" in out and not (isinstance(ref, str) and ref.startswith("#")):
             file = str(ref).split("#")[0].removeprefix("./")
@@ -1106,10 +1109,11 @@ class OpenApi:
         return out
 
 
-    def told_apart(self, out: dict) -> None:
+    def told_apart(self, out: dict, own: str) -> None:
         """Puts the shape for each value of a discriminator under `mapping`:
-        those it lists, and each branch by the name of its component, as that
-        is the value which is sent for it."""
+        those it lists, and by the name of its component, as that is the value
+        which is sent for it, each branch and whatever inherits by `allOf` from
+        the shape itself, which `own` refers to."""
         one = mapping(out["discriminator"], "`discriminator`")
         shapes = mapping(mapping(self.doc.get("components"), "`components`").get("schemas"), "`schemas`")
         head = "#/components/schemas/"
@@ -1120,6 +1124,15 @@ class OpenApi:
                 ref = branch.get("$ref") if isinstance(branch, dict) else None
                 if isinstance(ref, str) and ref.startswith(head) and ref not in listed_.values():
                     listed_[ref.removeprefix(head)] = ref
+        family = [own]
+        for ref in family:  # which grows
+            for name, shape in shapes.items():
+                if head + name not in family and isinstance(shape, dict) and any(
+                        isinstance(part, dict) and part.get("$ref") == ref for part in shape.get("allOf") or []):
+                    family.append(head + name)
+        for ref in family[1:]:
+            if ref not in listed_.values():
+                listed_[ref.removeprefix(head)] = ref
         out["discriminator"] = rest(one, "mapping")
         if listed_:
             out["mapping"] = {value: {"$ref": to} for value, to in listed_.items()}
@@ -1180,9 +1193,10 @@ def way_up(path: str, shape: dict[str, Node]) -> list[Node]:
     return out
 
 
-def is_turned(path: str, shape: dict[str, Node]) -> bool:
-    """Whether a place is in what must not be, or in what only asks."""
-    return any(node.via in ("not", "if") for node in way_up(path, shape))
+def is_turned(path: str, shape: dict[str, Node], was: dict[str, Node]) -> bool:
+    """Whether a place is in what must not be, only asks or is counted, and
+    that of something that was there: more may be less in it."""
+    return any(node.via in ("not", "if", "contains") and node.parent in was for node in way_up(path, shape))
 
 
 def only_promises(path: str, shape: dict[str, Node]) -> bool:
@@ -1195,7 +1209,7 @@ def only_promises(path: str, shape: dict[str, Node]) -> bool:
 def why_it_breaks(path: str, was: dict[str, Node], now: dict[str, Node], is_asked: bool) -> str:
     """Why callers may not take a place that is new in a shape, or ""."""
     node = now[path]
-    if is_turned(path, now):
+    if is_turned(path, now, was):
         return NOT_JUDGED
     if node.via != "properties":
         if node.parent not in was:  # told with the place that it is in
@@ -1277,7 +1291,7 @@ def diff_part(where: str, name: str, was: Part, now: Part, is_asked: bool) -> li
             told = describe({**node.said, "required": node.is_needed})
             tell("added", path, "; ".join(x for x in (told, why if why == NOT_JUDGED else "") if x), why)
         else:
-            for what, detail in diff_said(old[path].said, new[path].said, is_turned(path, new)):
+            for what, detail in diff_said(old[path].said, new[path].said, is_turned(path, new, old)):
                 tell(what, path, detail)
             if old[path].is_needed != new[path].is_needed:
                 tell("changed", path, "now required" if new[path].is_needed else "now optional")

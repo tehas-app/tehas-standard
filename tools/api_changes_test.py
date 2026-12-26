@@ -706,6 +706,16 @@ class Routes(Base):
         both = by_name.replace("propertyName: k", "propertyName: k, mapping: {c: '#/components/schemas/%s'}")
         self.assertEqual(self.told_of(both % ("Cat", "Cat"), both % ("Dog", "Dog"), dog), [[], []])
 
+    def test_who_inherits_from_a_shape_with_a_discriminator_is_followed(self):
+        def shapes(lives: str) -> str:
+            return ("    Pet: {discriminator: {propertyName: k}}\n"
+                    "    Cat: {allOf: [{$ref: '#/components/schemas/Pet'}, {properties: {name: {}}}]}\n"
+                    "    Kitten: {allOf: [{$ref: '#/components/schemas/Cat'}, {properties: {lives: {type: %s}}}]}\n"
+                    "    Stone: {allOf: [{$ref: '#/components/schemas/Name'}, {type: %s}]}\n" % (lives, lives))
+        pet = "{$ref: '#/components/schemas/Pet'}"
+        for told in self.told_of(pet, pet, (shapes("integer"), shapes("string"))):
+            self.assertEqual(told, [("changed", "when Kitten.allOf[1].lives", True)])
+
     def test_what_is_put_beside_a_shape_is_judged(self):
         name = "{$ref: '#/components/schemas/Name'}"
         for more in ("writeOnly: true", "nullable: true", "default: 1", "x: 1"):
@@ -727,11 +737,16 @@ class Routes(Base):
             ("{not: {anyOf: [{type: string}, {type: integer}]}}",
              "{not: {anyOf: [{type: string}, {type: integer}, {type: boolean}]}}"),
             ("{if: {properties: {a: {}}}}", "{if: {properties: {a: {}, b: {type: string}}}}"),
+            ("{contains: {enum: [a]}, maxContains: 1}", "{contains: {enum: [a, b]}, maxContains: 1}"),
         ):
             with self.subTest(now=now):
                 for told in self.told_of(was, now):
                     self.assertTrue(told)
                     self.assertTrue(all(one[2] for one in told), told)
+
+    def test_a_new_property_may_hold_a_not(self):
+        for told in self.told_of("{properties: {a: {}}}", "{properties: {a: {}, b: {not: {type: string}}}}"):
+            self.assertEqual(sorted(told), [("added", "b", False), ("added", "b(not)", False)])
 
     def test_no_two_places_have_one_name(self):
         for word in ("not", "if", "then", "else", "contains", "propertyNames", "contentSchema"):
