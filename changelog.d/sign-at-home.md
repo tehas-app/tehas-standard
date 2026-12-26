@@ -5,3 +5,5 @@
   holds the key. In the workflow, the key stands in a deployment
   environment that waits for a named person, and only where the code host
   enforces that for the repository.
+  An annex that signed in another way follows from its first release after
+  this stamp.

@@ -1577,8 +1577,12 @@ any annex; it names no annex.
    who signs. The public half reaches the vouching party through its own
    settings, never from the annex.
 
-   The release workflow always builds. An annex signs in one of two ways,
-   says in its release page which, and keeps to it for every release:
+   The release workflow always builds. An annex signs in one of two ways
+   and says on its release page which. It changes over with a release whose
+   page says so. One that goes over to signing at home takes the key and
+   its password out of every secret before its first signature there, so
+   that the key never lies in both places. An annex that signed before this
+   stamp in another way follows from its first release after it.
 
    - **In the workflow.** The key and its password are secrets of a
      deployment environment that only a release tag may use and that waits
@@ -1608,7 +1612,8 @@ any annex; it names no annex.
      checks with lie outside the checkout, on the person's own machine, as
      whoever may push can change what is in the repository. It shows the
      tag, the commit, each file's sha256 and what changed since the last
-     release in the workflows and the release's scripts. After the password
+     release in the workflows and the release's scripts; at the first
+     release it shows those whole. After the password
      it looks once more that the tag is where it was, and publishes as item
      7 has it.
 
