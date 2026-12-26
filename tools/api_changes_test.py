@@ -366,6 +366,66 @@ class Schemas(Base):
         self.assertEqual(self.names(), {("status.schema.json", "added", "allOf[0]"),
                                         ("status.schema.json", "added", "allOf[0].extra")})
 
+    def told_between(self, was: object, now: object) -> list[tuple[str, str, str]]:
+        """What is told of a schema that goes from `was` to `now`, all of it marked in a minor."""
+        self.reset_base(was)
+        self.head(lambda f: f.update({"log.schema.json": now}))
+        out = self.changes("--kind", "minor")
+        self.assertEqual([c for c in out if not c.get("marked")], [])
+        return [(c["what"], c["name"], c.get("detail", "")) for c in out]
+
+    def test_a_word_that_the_script_does_not_judge_is_told(self):
+        text, number = {"type": "string"}, {"type": "integer"}
+        for word, was, now in (
+            ("additionalProperties", None, False), ("additionalProperties", False, None), ("additionalProperties", True, False),
+            ("additionalProperties", text, number), ("unevaluatedProperties", False, True), ("patternProperties", {"^x": text}, {"^x": number}),
+            ("not", {"required": ["a"]}, {"required": ["b"]}), ("if", text, number), ("then", text, None), ("else", None, text),
+            ("prefixItems", [text], [number]), ("contains", text, number), ("propertyNames", {"pattern": "a"}, {"pattern": "b"}),
+            ("dependentRequired", {"a": ["b"]}, {"a": ["c"]}), ("dependentSchemas", {"a": text}, {"a": number}), ("default", 1, 2),
+            ("default", None, False), ("default", {"title": "a"}, {"title": "b"}), ("definitions", {"title": text}, {"title": number}),
+            ("$schema", "a", "b"), ("$anchor", "a", "b"), ("a new word", 1, 2), ("items", False, None), ("items", [text], [number]),
+            ("properties", {"title": True}, {"title": False}), ("required", ["a"], ["b"]), ("required", None, ["a"]),
+        ):
+            for at, deep in (("", lambda sub: sub), ("a.b", lambda sub: {"properties": {"a": {"properties": {"b": sub}}}}),
+                             ("a[].oneOf[1]", lambda sub: {"properties": {"a": {"items": {"oneOf": [{"const": 1}, sub]}}}})):
+                with self.subTest(word=word, was=was, now=now, at=at):
+                    told = self.told_between(*(deep({} if value is None else {word: value}) for value in (was, now)))
+                    self.assertEqual(len(told), 1, told)
+                    self.assertTrue(told[0][1].startswith(at or "."[:word not in ("properties",)]), told)
+                    self.assertIn("title" if word == "properties" else word, " ".join(told[0]))
+
+    def test_the_words_that_are_not_compared_are_a_closed_list(self):
+        words = {"title": "a", "description": "a", "$comment": "a", "examples": ["a"], "deprecated": True, "$id": "a", "x-mark": 1}
+        for sub in ({}, {"properties": {"a": {}}}, {"additionalProperties": {}}, {"not": {}}, {"prefixItems": [{}]}, {"patternProperties": {"a": {}}}):
+            with self.subTest(sub=sub):
+                deep = json.loads(json.dumps(sub).replace("{}", json.dumps(words)))
+                self.assertEqual(self.told_between({"type": "object", **sub}, {"type": "object", **words, **deep}), [])
+
+    def test_a_long_value_is_cut_short(self):
+        (told,) = self.told_between({"default": "a" * 5000}, {"default": "a" * 5000 + "b"})
+        self.assertEqual(told[:2], ("changed", "."))
+        self.assertLess(len(told[2]), 400)
+        self.assertRegex(told[2], "^default: .*…")
+        # And shows where the two part, wherever that is.
+        shape = {"type": "object", "properties": {f"p{i}": {"type": "string"} for i in range(40)}}
+        other = json.loads(json.dumps(shape).replace('"p33": {"type": "string"}', '"p33": {"type": "integer"}'))
+        (told,) = self.told_between({"additionalProperties": shape}, {"additionalProperties": other})
+        self.assertRegex(told[2], '"string".* -> .*p33.*"integer"')
+
+    def test_a_shape_that_is_new_beside_an_old_one_is_not_judged(self):
+        text = {"type": "string"}
+        for was, now, marked in (
+            ({}, {"allOf": [{"required": ["a"]}]}, True), ({"allOf": [text]}, {"allOf": [text, {"minLength": 3}]}, True),
+            ({}, {"oneOf": [text]}, True), ({"oneOf": [text]}, {"oneOf": [text, {"type": "integer"}]}, False),
+            ({}, {"items": text}, True), ({}, {"properties": {"a": {"items": text, "allOf": [text]}}}, False),
+        ):
+            with self.subTest(was=was, now=now):
+                self.reset_base(was)
+                self.head(lambda f: f.update({"log.schema.json": now}))
+                out = self.changes("--kind", "minor")
+                self.assertTrue(out)
+                self.assertEqual(any(c.get("marked") for c in out), marked, out)
+
     def test_schema_file_added_and_removed(self):
         def change(f):
             del f["status.schema.json"]

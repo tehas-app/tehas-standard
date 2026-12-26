@@ -14,6 +14,21 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import architecture  # noqa: E402
+import dot_tehas  # noqa: E402
+
+
+class Vendored(unittest.TestCase):
+    """What a repository vendors passes the checks that it runs over its own scripts."""
+
+    def test_no_type_check_is_switched_off(self):
+        # The widest form in which a part writes `py-escape` (R12): it counts the word in a docstring too.
+        check = {"id": "py-escape", "pattern": r"#\s*type:\s*ignore|\bAny\b", "comment": "#", "files": ["**"]}
+        here = os.path.dirname(os.path.abspath(__file__))
+        for name in dot_tehas.SCRIPTS:
+            with self.subTest(name=name), open(os.path.join(here, name), encoding="utf-8") as f:
+                text = f.read()
+                self.assertEqual(architecture.count(check, [name], lambda _: text), [])
+        self.assertEqual(len(architecture.count(check, ["a.py"], lambda _: "x: Any = 1\n")), 1)
 
 
 class GhJson(unittest.TestCase):

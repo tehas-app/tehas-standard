@@ -23,16 +23,19 @@ What it reads, at each of the two commits (contracts C2 and C3):
   when that can be told: a new lower bound above the old narrows, a
   removed `pattern` widens, a changed `pattern` is only changed. Under C3
   a narrowing or a widening is a change to the contract.
-  **No other word of such a file is compared yet, and nothing is said of
-  it:** `additionalProperties`, `patternProperties`, `not`, `if`,
-  `prefixItems`, `default` and the like (#188). A person looks at those;
+  Each further word, as `additionalProperties`, `not` or `default`, is held
+  against the other side as it is written and told as a change, without a
+  judgement. Not compared is only this: `$id`, the texts `title`,
+  `summary`, `description`, `example`, `examples`, `externalDocs`,
+  `$comment`, `deprecated`, `operationId`, `tags`, and names that begin
+  with `x-`;
 - `api/openapi.yaml`: each path and method, its parameters (those of the
   path count for each of its methods), its body, its answers by status with
   their headers, the schema of each of these by media type, and what a caller
   has to bring to be let in. A `$ref` into the document is followed, and so
   is each shape that a discriminator names. A schema may refer to an
   `api/*.schema.json` too: that reference is kept as written, as the file is
-  compared by itself. Any other reference is refused. A path or method that
+  compared by itself. A reference elsewhere is refused. A path or method that
   carries `x-building` is not compared, like a command that is being built.
   A word that the script does not know is compared too, and a change of it is
   told as one. Not compared is only this: `title`, `summary`, `description`,
@@ -75,6 +78,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -466,7 +470,8 @@ class Yaml:
             self.refuse(f"more than {DEEP} levels")
         begun, is_map = self.at, self.lines[self.at][column] == "{"
         end = "}" if is_map else "]"
-        out: typing.Any = {} if is_map else []
+        named_ones: dict[str, object] = {}
+        items: list[object] = []
         i = self.gap(column + 1, begun)
         while self.lines[self.at][i] != end:
             line = self.at
@@ -475,23 +480,23 @@ class Yaml:
             if is_map:
                 if self.lines[self.at][i] != ":" or self.at != line or not isinstance(value, Text):
                     self.refuse("no key with a value, inside '{'", column=i)
-                if value in out:
+                if value in named_ones:
                     self.refuse(f"the key {str(value)!r} is there twice")
                 if value == "<<":
                     self.refuse("'<<' where a key is")
                 i = self.gap(i + 1, begun)
                 if self.lines[self.at][i] in ",}":
                     self.refuse("no key with a value, inside '{'", column=i)
-                out[str(value)], i = self.flow(i, depth)
+                one, i = self.flow(i, depth)
                 i = self.gap(i, begun)
-                out[str(value)] = self.said(out[str(value)])
+                named_ones[str(value)] = self.said(one)
             else:
-                out.append(self.said(value))
+                items.append(self.said(value))
             if self.lines[self.at][i] == ",":
                 i = self.gap(i + 1, begun)
             elif self.lines[self.at][i] != end:
                 self.refuse(f"no ',' and no '{end}'", column=i)
-        return out, i + 1
+        return named_ones if is_map else items, i + 1
 
     def said(self, value: object) -> object:
         if isinstance(value, Text):
@@ -688,8 +693,23 @@ def in_order(was: list, now: list, align: typing.Callable[[object, object], obje
     return slots + left[len(free):]
 
 
+def bare(schema: object) -> object:
+    """A schema as it is written, without what is not compared (TEXTS, `$id`, `x-`)."""
+    if not isinstance(schema, dict):
+        return schema
+    out = rest(schema, "$id")
+    for key, value in out.items():
+        if isinstance(value, dict) and (key in BY_NAME or key in ("$defs", "definitions")):
+            out[key] = {name: bare(sub) for name, sub in value.items()}
+        elif key in ONE:
+            out[key] = [bare(sub) for sub in value] if isinstance(value, list) else bare(value)
+        elif key in MANY and isinstance(value, list):
+            out[key] = [bare(sub) for sub in value]
+    return out
+
+
 def flatten(doc: object, path: str = "", required: bool = False,
-            out: dict[str, dict] | None = None) -> dict[str, dict]:
+            out: dict[str, dict] | None = None, via: tuple[str, str] | None = None) -> dict[str, dict]:
     """Each property of a JSON Schema by its path: `a.b`, `a[]` for items.
 
     The root is `.`. Each branch of a composition has a path of its own,
@@ -697,12 +717,18 @@ def flatten(doc: object, path: str = "", required: bool = False,
     another; `$defs` entries are walked as `$defs.<name>`. A `$ref` is
     kept as written, not followed, so a change in the referenced file
     shows there. Before the walk, branches are paired (aligned()), so a
-    reorder is no change.
+    reorder is no change. What the walk doesn't follow or judge stands
+    whole under `words`. `via` is the keyword and the place that hold it.
     """
     out = {} if out is None else out
-    if not isinstance(doc, dict):
+    if doc is None:  # a gap that aligned() left
         return out
     here = out.setdefault(path or ".", {})
+    here["via"], here["words"] = via, {}
+    if not isinstance(doc, dict):
+        if doc is not True:  # true is the empty schema
+            here["words"]["schema"] = doc
+        doc = {}
     if path:
         here["required"] = here.get("required", False) or required
     for key in ("type", "const", "$ref") + BOUNDS:
@@ -710,22 +736,30 @@ def flatten(doc: object, path: str = "", required: bool = False,
             here[key] = doc[key]
     if "enum" in doc and isinstance(doc["enum"], list):
         here["enum"] = sorted(json.dumps(v, sort_keys=True) for v in doc["enum"])
+    walked = {"properties": dict, "items": dict, "$defs": dict, "enum": list, "required": list,
+              **dict.fromkeys(COMPOSITIONS, list), **dict.fromkeys(("type", "const", "$ref", *BOUNDS), object)}
+    here["words"].update((key, value) for key, value in typing.cast(dict, bare(doc)).items()
+                         if not isinstance(value, walked.get(key, ())))
     needed = set(doc.get("required", []) if isinstance(doc.get("required"), list)
                  else [])
     props = doc.get("properties")
-    if isinstance(props, dict):
-        for name, sub in props.items():
-            flatten(sub, f"{path}.{name}" if path else name, name in needed, out)
+    if not isinstance(props, dict):
+        props = {}
+    if (loose := sorted(needed - props.keys())):
+        here["words"]["required"] = loose
+    at = path or "."
+    for name, sub in props.items():
+        flatten(sub, f"{path}.{name}" if path else name, name in needed, out, ("properties", at))
     items = doc.get("items")
     if isinstance(items, dict):
-        flatten(items, f"{path}[]" if path else "[]", False, out)
+        flatten(items, f"{path}[]" if path else "[]", False, out, ("items", at))
     for key in ("allOf", "anyOf", "oneOf"):
         for i, sub in enumerate(doc.get(key, []) if isinstance(doc.get(key), list) else []):
-            flatten(sub, f"{path}.{key}[{i}]" if path else f"{key}[{i}]", False, out)
+            flatten(sub, f"{path}.{key}[{i}]" if path else f"{key}[{i}]", False, out, (key, at))
     defs = doc.get("$defs")
     if isinstance(defs, dict):
         for name, sub in defs.items():
-            flatten(sub, f"$defs.{name}", False, out)
+            flatten(sub, f"$defs.{name}", False, out, ("$defs", at))
     return out
 
 
@@ -822,11 +856,15 @@ def diff_schema(where: str, base: dict[str, dict], head: dict[str, dict]
             out.append(Change(where, "removed", path))
             continue
         if path not in base:
-            out.append(Change(where, "added", path, describe(head[path])))
+            link, above = head[path]["via"] or ("", "")
+            is_one_more = link in ("anyOf", "oneOf") and any(one["via"] == (link, above) for one in base.values())
+            breaks = "" if above not in base or link in ("properties", "$defs") or is_one_more else NOT_JUDGED
+            told = (describe(head[path]), breaks)
+            out.append(Change(where, "added", path, "; ".join(x for x in told if x), breaks=breaks))
             continue
         was, now = base[path], head[path]
         for key in ("type", "const", "$ref"):
-            if was.get(key) != now.get(key):
+            if (key in was) != (key in now) or not same(was.get(key), now.get(key)):
                 out.append(Change(where, "changed", path,
                                   f"{key}: {show(was.get(key))} -> {show(now.get(key))}"))
         for key in BOUNDS:
@@ -851,7 +889,19 @@ def diff_schema(where: str, base: dict[str, dict], head: dict[str, dict]
         if was.get("required", False) != now.get("required", False):
             out.append(Change(where, "changed", path,
                               "now required" if now.get("required") else "now optional"))
+        words, others = was["words"], now["words"]
+        for key in sorted(words.keys() | others.keys()):
+            if (key in words) != (key in others) or not same(words.get(key), others.get(key)):
+                shown = parted(*(json.dumps(one[key], ensure_ascii=False) if key in one else "none" for one in (words, others)))
+                out.append(Change(where, "changed", path, f"{key}: {shown[0]} -> {shown[1]}"))
     return out
+
+
+def parted(was: str, now: str) -> list[str]:
+    """Two texts as they are shown: a long one only from shortly before the place where they part."""
+    begin = max(0, len(os.path.commonprefix([was, now])) - 40)
+    return [text if len(text) <= 120 else "…" * (begin > 0) + text[begin:begin + 120] + "…" * (len(text) > begin + 120)
+            for text in (was, now)]
 
 
 def describe(prop: dict) -> str:
