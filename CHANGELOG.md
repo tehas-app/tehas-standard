@@ -40,6 +40,28 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
+## std5.5
+
+- `tools/annex_package.py`: `pack` and `check` refuse a program that is an
+  ELF file for another machine than the one the tarball is named for, and
+  name both. Of a program that is no ELF file, such as a script, the
+  machine is not read, and it is taken as before. Both commands refuse an
+  option given twice, where the last one won without a word (#176).
+- `tools/architecture_test.py`, `tools/api_changes_test.py` and
+  `tools/dot_tehas_test.py`: a run started by a git hook no longer commits
+  into the hook's own repository. They drop every variable that begins with
+  `GIT_` at their start, as `scripts/tag_test.py` does now. A repository that
+  keeps copies of these files takes them with its next copy (#178).
+- `std5/checks/rust.toml`: `github-rest` counts `--json` only as an argument
+  of `gh`, with the fields after it, on the same line or the next, in Rust
+  or in Python. The flag of the same name of another program no longer
+  counts, and a flag and its fields on two lines count once, so a part's
+  count may fall and its `max` with it. The change binds on 2027-01-04.
+  Until then every difference between this check's count and its `max` is a
+  warning, a rise included; the other checks bind as before. A part lowers
+  its `max` once this stamp is made, not before: the stamp before it still
+  counts the old way (#180).
+
 ## std5.4
 
 - Only an unfinished feature has a flag (std5/contracts.md C11): off while it
