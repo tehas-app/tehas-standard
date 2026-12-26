@@ -407,6 +407,11 @@ def read(root, path):
         return f.read()
 
 
+def read_bytes(root, path):
+    with open(os.path.join(root, path), "rb") as f:
+        return f.read()
+
+
 def write(root, path, text):
     full = os.path.join(root, path)
     if os.path.islink(full):
@@ -484,10 +489,11 @@ def split(text, defs, where):
     return result, taken
 
 
-def pointer_text(text, version, profiles, sums, stamp=None):
+def pointer_text(text, version, profiles, sums, stamp=None, synced=None):
     """The pointer with `[standard] version` set (and `stamp`, the stamp a
     line pointer resolved to; None takes an old one out), and `[checks]`,
-    `[sha256]` written last, in a fixed order."""
+    `[sha256]` written last, in a fixed order. `synced` is the stamp a
+    follower's files are from."""
     out, done = [], False
     for header, lines in blocks(text):
         if header in ("[checks]", "[sha256]"):
@@ -508,7 +514,9 @@ def pointer_text(text, version, profiles, sums, stamp=None):
     pin = ["", "[checks]", "# What this repository vendors from the standard at this version, and",
            "# each file's sha256 (coding standard v2.1 section 4.3). Written by",
            "# tehas-standard's tools/dot_tehas.py; never edited by hand.",
-           "profiles = [" + ", ".join(f'"{p}"' for p in profiles) + "]", "", "[sha256]"]
+           "profiles = [" + ", ".join(f'"{p}"' for p in profiles) + "]"]
+    pin += [f'synced = "{synced}"'] if synced else []
+    pin += ["", "[sha256]"]
     pin += [f'"{p}" = "{sums[p]}"' for p in sorted(sums)]
     return body + "\n" + "\n".join(pin) + "\n"
 
@@ -561,6 +569,15 @@ def defs_of(standard, version, profiles):
     return out
 
 
+def synced_at(root, standard, follow, taken):
+    """The stamp to record for a follower's files, or None where the script
+    that reads the pointer does not know the key and would refuse it: the
+    line's own, or one that the repository keeps by hand."""
+    here = "scripts/architecture.py"
+    script = standard.read("tools/architecture.py") if here in taken or here not in tracked(root) else read_bytes(root, here)
+    return follow if follow and b'"synced"' in (script or b"") else None
+
+
 def link_tag(version, standard, stamp, follow):
     """The ref AGENTS.md links: the head tag for a follower, else the stamp
     or the fetched tag."""
@@ -600,7 +617,8 @@ def migrate(root, version, standard, directory, stamp, follow=False):
     for path, data in vendored.items():
         write(root, path, data)
     write(root, f"{DOT}/{POINTER}", pointer_text(comment_mentions(pointer), version, used,
-                                                 {p: sha(d) for p, d in vendored.items()}, stamp))
+                                                 {p: sha(d) for p, d in vendored.items()}, stamp,
+                                                 synced_at(root, standard, follow, vendored)))
     changed = [f"{DOT}/{POINTER}", f"{DOT}/{CONFIG}", *sorted(vendored)]
     for path in sorted(files):
         if path in MENTIONS or (path.startswith(".github/workflows/") and path.endswith((".yml", ".yaml"))):
@@ -662,7 +680,7 @@ def sync(root, version, standard, directory, stamp, follow=False):
         git("rm", "-q", "-f", "--ignore-unmatch", "--", p, cwd=root)
         if os.path.exists(os.path.join(root, p)):
             os.remove(os.path.join(root, p))
-    write(root, path, pointer_text(text, version, profiles, new, stamp))
+    write(root, path, pointer_text(text, version, profiles, new, stamp, synced_at(root, standard, follow, new)))
     changed = [path, *sorted(new)]
     if "AGENTS.md" in tracked(root):
         agents_text = read(root, "AGENTS.md")
@@ -759,7 +777,7 @@ def main(argv=None):
             follow = follows(a.version, None)
             if follow:
                 took = f"{a.version}, following the line (head at {stamp})"
-                stamp = None
+                follow, stamp = stamp, None  # what is followed, as it stands now
             else:
                 took = f"{a.version}, frozen at {stamp}, the line's head"
         else:

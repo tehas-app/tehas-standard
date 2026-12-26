@@ -161,8 +161,35 @@ profiles = ["rust"]
 "scripts/architecture.py" = "<sha256 of tools/architecture.py at the tag>"
 ```
 
+A follower's names the stamp in place of the library:
+
+```toml
+[checks]
+profiles = ["rust"]
+synced = "2026-12-05"
+
+[sha256]
+"scripts/architecture.py" = "<sha256 of tools/architecture.py at the stamp>"
+```
+
 - `[checks] profiles` names the libraries the repository uses, and only
   those: the script refuses a profile that no check uses.
+- `[checks] synced` is a follower's: the stamp that its pinned files were
+  synced from, written by `dot_tehas.py sync`. A hash stands in the same
+  repository as its file, so a change to both would pass on the hash
+  alone. Each run therefore compares the pinned files with those of that
+  stamp, and names each one that differs, that the standard doesn't give,
+  or that could not be compared; in std5 that is a warning. A run that
+  compares none says so in the same place. A file that a repository
+  changes on purpose isn't vendored: it leaves `[sha256]`, and each run
+  notes that it was not compared. A frozen repository's
+  `[standard] stamp` says where its files are from; its runs fetch nothing
+  and compare nothing, and say so.
+- That comparison has its limits. `scripts/architecture.py` makes it, so a
+  changed one judges itself: review reads a change to it. Any stamp of the
+  line may be named, an old one too; how far the scripts are behind is a
+  note of its own. Without a network the stamp as it was last read is
+  used.
 - `[sha256]` maps each vendored file to its sha256: every library named
   (the script refuses one with no hash), and every script the repository
   copies from the standard's `tools/` and runs, in CI or in its own
