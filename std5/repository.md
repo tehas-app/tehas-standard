@@ -474,7 +474,21 @@ may be tagged at any grade, but no band may fall below the last grade's.
   fails anyway. The gate MAY split the proofs across runners, one or
   more proofs to each (Kani lists its proofs and checks one by name), on
   whatever machines the part has, each using all of its cores; the tag
-  waits for every one of them on that commit. The proofs run on CPUs:
+  waits for every one of them on that commit. The gate MAY take a
+  proof's result from a store of earlier results instead of running it
+  again, when the result was recorded under a key that matches this
+  commit exactly: the hash of the program Kani compiled for that proof,
+  the Kani version, the options Kani passes to the solver, and the
+  solver and its version. A result from a Kani version withdrawn for a
+  soundness fault MUST NOT be used. The first final of each minor
+  version (`v2.4.0`) MUST run every proof fresh. A release candidate,
+  and a later final of the same minor (`v2.4.1`), MAY use stored
+  results, and then MUST also run fresh a random sample of the stored
+  ones, two or a tenth of them, whichever is more; if a fresh result
+  differs from the stored one, every stored result of that Kani version
+  MUST be dropped and every proof run fresh. The gate keeps a receipt
+  with the tag's run: each proof, its key, its result, and whether it
+  ran fresh or came from the store, naming the run that recorded it. The proofs run on CPUs:
   their solvers have no GPU back end in use today, but a machine rented
   for its GPU has cores the proofs can use. Pull requests do not run the
   proofs: they are long and need runners of their own. A part that has
@@ -483,8 +497,9 @@ may be tagged at any grade, but no band may fall below the last grade's.
   the pure core (R3), where a decision has no input but its arguments.
   How it is checked: the release gate and the tagging tool, gate files,
   refuse a release candidate or a final without a green run with proofs
-  and property tests; in the release gate the proofs jobs depend on
-  every other job; review checks the departure.
+  and property tests, and read the receipt when results came from a
+  store; in the release gate the proofs jobs depend on every other job;
+  review checks the departure.
   Patterns: [patterns.md](patterns.md) §6.
 - **Decisions with weight are made in proved Rust.** A decision whose
   error costs more than a wrong screen, such as a permission, a
