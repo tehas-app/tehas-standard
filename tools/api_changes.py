@@ -25,13 +25,19 @@ What it reads, at each of the two commits (contracts C2 and C3):
   a narrowing or a widening is a change to the contract;
 - `api/openapi.yaml`: each path and method, its parameters (those of the
   path count for each of its methods), its body, its answers by status with
-  their headers, the schema of each of these by media type, and its security
-  with the schemes that it names. A `$ref` into the document is followed, and
-  one to a file is kept as written, as that file is compared by itself. What
-  carries `x-building` is not compared, like a command that is being built.
-  Not compared: texts, examples, `servers`, `links`, `callbacks`, `webhooks`
-  and `deprecated`. The script reads the part of YAML that such a document
-  needs, and refuses any other with its line and column (class Yaml).
+  their headers, the schema of each of these by media type, and what a caller
+  has to bring to be let in. A `$ref` into the document is followed. One to a
+  file is read in a schema alone, and is kept as written, as that file is
+  compared by itself. A path or method that carries `x-building` is not
+  compared, like a command that is being built.
+  A word that the script does not know is compared too, and a change of it is
+  told as one. Not compared is only this: `title`, `summary`, `description`,
+  `example`, `examples`, `externalDocs`, `$comment`, `deprecated`,
+  `operationId`, `tags`, `servers`, `links`, `callbacks`, `webhooks`, `info`,
+  the names of security schemes and of components, a component that no route
+  uses, and other names that begin with `x-`.
+  The script reads the part of YAML that such a document needs, and refuses
+  any other with its line and column (class Yaml).
 
 Lines that are empty or start `#` are comments. A name is compared as
 written, so a reworded comment is no change.
@@ -46,18 +52,19 @@ When it knows what kind of release the head is (`--kind`, or `--from` and
 - a major: nothing is marked;
 - a minor: every removal and change is marked (only additions are allowed),
   and of a route also an addition that callers must send: a required
-  parameter, body or property of a body;
+  parameter, body or property of a body; and one that the script does not
+  judge, as `additionalProperties` where there was none;
 - a patch: every difference is marked (a patch changes no surface).
 
 A pre-release is judged as the release it leads to: `2.0.0-alpha.2` is a
 major, `2.1.0-beta.1` a minor.
 
-Exit 0, or 1 with `--strict` when something is marked, or 2 on a usage or
-git error, or when a file at the head can't be read. An `openapi.yaml` at the
-base that can't be read is said, and its routes are not compared.
-
-    api_changes.py --base v2.0.0 --head HEAD --to 2.1.0
-    api_changes.py --base origin/main            # head: the working tree
+Exit 0, or 1 with `--strict` when something is marked, or 2 when the changes
+could not be judged: a usage or git error, a file at the head that can't be
+read, or a fault of the script. A caller lets no status but 0 pass. The
+reason of a 2 is on standard output too, as a pipe may lose the status. An
+`openapi.yaml` at the base that can't be read is said, first and last, and
+its routes are not compared: what was released can't be mended.
 """
 from __future__ import annotations
 
@@ -68,6 +75,7 @@ import re
 import subprocess
 import sys
 import typing
+import urllib.parse
 from dataclasses import dataclass, field
 
 SURFACE = re.compile(r"surface-([0-9]+)\.([0-9]+)\.txt")
@@ -77,6 +85,10 @@ SEMVER = re.compile(
 )
 KINDS = ("major", "minor", "patch")
 OPENAPI = "openapi.yaml"
+
+
+def reason(err: Exception) -> str:
+    return str(err) if isinstance(err, Failure) else f"{type(err).__name__}: {err}"
 
 
 class Failure(Exception):
@@ -144,6 +156,7 @@ WORDS = {"true": True, "false": False, "null": None}
 ESCAPES = {'"': '"', "\\": "\\", "/": "/", "b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "0": "\0"}
 HEADER = re.compile(r"([|>])(?:([1-9])([-+]?)|([-+])([1-9]?))?")
 DEEP = 60
+MOST_PARTS = 500_000  # of a document, with all that is repeated or referred to
 
 
 class Yaml:
@@ -163,7 +176,8 @@ class Yaml:
         self.is_ended = text.endswith("\n")
         self.at = 0
         self.names: set[str] = set()
-        self.named: dict[str, object] = {}  # those whose value is read
+        self.named: dict[str, tuple[object, int]] = {}  # those whose value is read, with its size
+        self.size = 0
         for i, line in enumerate(self.lines):
             if (bad := re.search(r"[^\x20-\x7e\x85\xa0-\ud7ff\ue000-\ufefe\uff00-\ufffd\U00010000-\U0010ffff]", line)):
                 self.refuse("a tab" if bad.group() == "\t" else f"the character {ascii(bad.group())}", i,
@@ -176,7 +190,9 @@ class Yaml:
         raise Failure(f"line {line + 1}, column {column + 1}: {why}")
 
     def read(self) -> object:
-        if self.look() and self.lines[self.at].split(" #")[0].rstrip() == "---":
+        if self.look() and re.match(r"---( |$)", self.lines[self.at]):
+            if self.lines[self.at].split(" #")[0].rstrip() != "---":
+                self.refuse("more behind '---'")
             self.at += 1
         if not self.look() or self.is_item(self.indent()) or self.key(self.indent()) is None:
             self.refuse("no key: the document is a map")
@@ -217,7 +233,7 @@ class Yaml:
     def sequence(self, column: int, depth: int) -> list:
         out = []
         while self.look() and self.indent() == column and self.is_item(column):
-            line = self.lines[self.at]
+            line, before = self.lines[self.at], self.size
             rest, name = self.naming(line[column + 1:])
             if not rest.strip() or rest.lstrip().startswith("#"):
                 self.at += 1
@@ -228,7 +244,7 @@ class Yaml:
                 if name and (self.is_item(self.indent()) or self.key(self.indent()) is not None):
                     self.refuse(f"'&{name}' before a key or a dash of the same line")
                 out.append(self.node(column, depth + 1))
-            self.keep(name, out[-1])
+            self.keep(name, out[-1], before)
             self.shallower(column)
         return out
 
@@ -242,9 +258,14 @@ class Yaml:
         self.names.add(found[1])
         return " " * found.end() + rest[found.end():], found[1]
 
-    def keep(self, name: str, value: object) -> None:
+    def keep(self, name: str, value: object, before: int) -> None:
+        """Counts a value, and keeps one that has a name. One that is repeated
+        counts whole each time."""
+        self.size += 1
+        if self.size > MOST_PARTS:
+            self.refuse(f"with what is repeated more than {MOST_PARTS} values")
         if name:
-            self.named[name] = value
+            self.named[name] = (value, self.size - before)
 
     def shallower(self, column: int) -> None:
         if self.look() and self.indent() > column:
@@ -278,6 +299,7 @@ class Yaml:
             name, end = found
             if name in out:
                 self.refuse(f"the key {name!r} is there twice")
+            before = self.size
             rest, label = self.naming(self.lines[self.at][end:])
             if rest.strip() and not rest.lstrip().startswith("#"):
                 out[name] = self.value(end + len(rest) - len(rest.lstrip()), column, depth)
@@ -285,7 +307,7 @@ class Yaml:
                 self.at += 1
                 is_there = self.look() and (self.indent() > column or self.indent() == column and self.is_item(column))
                 out[name] = self.node(column, depth + 1) if is_there else None
-            self.keep(label, out[name])
+            self.keep(label, out[name], before)
             self.shallower(column)
         return out
 
@@ -302,7 +324,8 @@ class Yaml:
             found = re.match(r"\*([A-Za-z0-9_-]+)(?= |$)", self.lines[self.at][column:])
             if not found or found[1] not in self.named:
                 self.refuse("'*' with no such '&' above", column=column)
-            text, end = self.named[found[1]], column + found.end()
+            text, size = self.named[found[1]]
+            self.size, end = self.size + size, column + found.end()
         elif first in "&!%@`,]}#" or re.match(r"[?:-]( |$)", self.lines[self.at][column:]):
             self.refuse(f"{first!r} where a value is", column=column)
         else:
@@ -338,6 +361,8 @@ class Yaml:
         if text in WORDS:
             return WORDS[text]
         if (number := NUMBER.fullmatch(text)):
+            if len(text) > 300:
+                self.refuse("a number of more than 300 signs", line, column)
             return float(text) if number[1] or number[2] else int(text)
         if DOUBTFUL.fullmatch(text):
             self.refuse(f"{text!r} is a word to one reader of YAML and something else to another: "
@@ -398,7 +423,7 @@ class Yaml:
                     if deep > above and any(len(x) > deep for x in lines):
                         self.refuse("an empty line above has more blanks than the text")
                 if self.indent() < deep or deep <= above:
-                    if not any(x.strip() for x in lines):
+                    if not (found[2] or found[5] or any(x.strip() for x in lines)):
                         deep = None
                     break
             lines.append(line)
@@ -541,9 +566,9 @@ def load(tree: Tree) -> Api:
             api.schemas[name] = doc
         elif name == OPENAPI:
             try:
-                api.routes = routes(Yaml(tree.read(name)).read())
-            except Failure as err:
-                api.unread = f"{tree.api}/{name} at {tree.ref or 'the working tree'}: {err}"
+                api.routes = OpenApi(Yaml(tree.read(name)).read()).routes()
+            except Exception as err:  # whatever is wrong with it, it can't be judged
+                api.unread = f"{tree.api}/{name} at {tree.ref or 'the working tree'}: {reason(err)}"
     return api
 
 
@@ -607,7 +632,6 @@ def direction(key: str, old: object, new: object) -> str:
 
 COMPOSITIONS = ("allOf", "anyOf", "oneOf")
 NESTED = ("properties", "$defs")
-FOLLOWED = ("items", *COMPOSITIONS)
 
 
 def same(a: object, b: object) -> bool:
@@ -631,25 +655,27 @@ def aligned(base: object, head: object) -> object:
         out["items"] = aligned(base["items"], head["items"])
     for key in COMPOSITIONS:
         was, now = base.get(key), head.get(key)
-        if not (isinstance(was, list) and isinstance(now, list)):
-            continue
-        slots: list[object] = [None] * len(was)
-        taken, left = set(), []
-        for branch in now:
-            match = next((i for i, b in enumerate(was) if i not in taken and same(b, branch)), None)
-            if match is None:
-                left.append(branch)
-            else:
-                taken.add(match)
-                slots[match] = branch
-        free = [i for i in range(len(was)) if i not in taken]
-        for i, branch in zip(free, left):
-            slots[i] = aligned(was[i], branch)
-        extra = left[len(free):]
-        # a branch with no partner stays a gap (None), so the branches after
-        # it keep their indexes and its own paths read as removed
-        out[key] = slots + extra
+        if isinstance(was, list) and isinstance(now, list):
+            out[key] = in_order(was, now, aligned)
     return out
+
+
+def in_order(was: list, now: list, align: typing.Callable[[object, object], object]) -> list:
+    slots: list[object] = [None] * len(was)
+    taken, left = set(), []
+    for branch in now:
+        match = next((i for i, b in enumerate(was) if i not in taken and same(b, branch)), None)
+        if match is None:
+            left.append(branch)
+        else:
+            taken.add(match)
+            slots[match] = branch
+    free = [i for i in range(len(was)) if i not in taken]
+    for i, branch in zip(free, left):
+        slots[i] = align(was[i], branch)
+    # a branch with no partner stays a gap (None), so the branches after
+    # it keep their indexes and its own paths read as removed
+    return slots + left[len(free):]
 
 
 def flatten(doc: object, path: str = "", required: bool = False,
@@ -728,8 +754,9 @@ def diff(base: Api, head: Api) -> list[Change]:
         else:
             was, now = base.schemas[name], head.schemas[name]
             out += diff_schema(name, flatten(was), flatten(aligned(was, now)))
-    if base.unread:
-        pass  # said by note_of()
+    if base.unread:  # said by note_of()
+        if head.routes is None:
+            out.append(Change(OPENAPI, "removed", OPENAPI, "the document"))
     elif (base.routes is None) != (head.routes is None):
         out.append(Change(OPENAPI, "added" if base.routes is None else "removed", OPENAPI, "the document"))
     elif base.routes is not None and head.routes is not None:
@@ -831,118 +858,285 @@ def show(value: object) -> str:
 
 # --- what an OpenAPI document says --------------------------------------------
 
-METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
-Facts = dict[str, dict]
+METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace", "query")
+# What says nothing to a caller's program. With the names in OpenApi.operation()
+# and what begins with `x-` it is all that is not compared; whatever else the
+# script does not know is held against each other and told.
+TEXTS = ("title", "summary", "description", "example", "examples", "externalDocs", "$comment",
+         "deprecated", "operationId", "tags")
+# The keywords of a schema that hold schemas: by name, one, or a list of them.
+BY_NAME = {"properties": ".{}", "patternProperties": ".{{{}}}", "dependentSchemas": ".if {}"}
+ONE = {"items": "[]", "additionalProperties": ".*", "unevaluatedItems": "[*]", "unevaluatedProperties": ".**",
+       **{key: f".{key}" for key in ("not", "if", "then", "else", "contains", "propertyNames", "contentSchema")}}
+MANY = (*COMPOSITIONS, "prefixItems", "beside")
+MOST_REFS = 50
 
 
-def routes(doc: object) -> dict[str, Facts]:
-    """Each public operation, `GET /a/{b}`, with its parts by name: "" for
-    itself, then `query limit`, `body application/json`, `200`,
-    `200 header Retry-After`, each property of a schema after those."""
-    if not isinstance(doc, dict) or not isinstance(doc.get("paths", {}), dict):
-        raise Failure("no OpenAPI document: `paths` is a map")
-    out: dict[str, Facts] = {}
-    for path, item in (doc.get("paths") or {}).items():
-        item = whole(doc, item)
-        for method in METHODS:
-            deed = item.get(method)
-            # One that is being built is not public yet (C6).
-            if isinstance(deed, dict) and not deed.get("x-building", item.get("x-building")):
-                out[f"{method.upper()} {path}"] = operation(doc, item, deed)
-    return out
+@dataclass
+class Part:
+    """A part of a route: what is said of it, and the shape of its value."""
+    said: dict
+    schema: dict | None = None
 
 
-def whole(doc: dict, part: object, seen: tuple[str, ...] = ()) -> dict:
-    """`part`, or what its `$ref` into the document points to."""
-    if not isinstance(part, dict):
+@dataclass
+class Node:
+    """A place in a shape: what is said there, and how it hangs on its parent."""
+    said: dict
+    parent: str | None
+    via: str
+    is_needed: bool
+
+
+Facts = dict[str, Part]
+
+
+def mapping(part: object, what: str) -> dict:
+    if part is None:
         return {}
-    ref = part.get("$ref")
-    if not isinstance(ref, str) or not ref.startswith("#"):
-        return part
-    if ref in seen:
-        raise Failure(f"{ref} points to itself")
-    return whole(doc, target(doc, ref), (*seen, ref))
+    if not isinstance(part, dict):
+        raise Failure(f"{what} is no map")
+    return part
 
 
-def target(doc: dict, ref: str) -> object:
-    at: object = doc
-    for name in ref.removeprefix("#").split("/")[1:]:
-        name = name.replace("~1", "/").replace("~0", "~")
-        if not isinstance(at, dict) or name not in at:
-            raise Failure(f"{ref} points to nothing")
-        at = at[name]
-    return at
+def listed(part: object, what: str) -> list:
+    if part is None:
+        return []
+    if not isinstance(part, list):
+        raise Failure(f"{what} is no list")
+    return part
 
 
-def followed(doc: dict, schema: object, seen: tuple[str, ...] = ()) -> object:
-    """The schema with what each `$ref` into the document points to in its
-    place. One to a file is kept, as that file is compared by itself; so is
-    one that is inside what it points to."""
-    if isinstance(schema, list):
-        return [followed(doc, part, seen) for part in schema]
-    if not isinstance(schema, dict):
-        return schema
-    ref = schema.get("$ref")
-    if isinstance(ref, str) and ref.startswith("#") and ref not in seen:
-        there = followed(doc, target(doc, ref), (*seen, ref))
-        beside = {k: v for k, v in schema.items() if k not in ("$ref", "description", "summary")}
-        return {"allOf": [there, followed(doc, beside, seen)]} if beside else there
-    return {key: followed(doc, part, seen) if key in FOLLOWED else
-            {name: followed(doc, sub, seen) for name, sub in part.items()}
-            if key in NESTED and isinstance(part, dict) else part
-            for key, part in schema.items()}
+def rest(part: dict, *known: str) -> dict:
+    """What a map says beside the keys that are known and the texts."""
+    return {key: value for key, value in part.items()
+            if key not in known and key not in TEXTS and not key.startswith("x-")}
 
 
-def operation(doc: dict, item: dict, deed: dict) -> Facts:
-    out: Facts = {"": {"security": secured(doc, deed.get("security", doc.get("security", [])))}}
+class OpenApi:
+    def __init__(self, doc: object):
+        self.doc = mapping(doc, "the document")
+        self.parts = 0
 
-    def shaped(name: str, part: dict) -> None:
-        """The schema of a parameter, a header or a media type."""
-        if "schema" in part:
-            out[name]["schema"] = followed(doc, part["schema"])
+    def routes(self) -> dict[str, Facts]:
+        """Each public operation, `GET /a/{b}`, with its parts by name: "" for
+        itself, then `query limit`, `body application/json`, `200`,
+        `200 header retry-after`."""
+        out: dict[str, Facts] = {}
+        mapping(self.doc.get("components"), "`components`")
+        for path, item in mapping(self.doc.get("paths"), "`paths`").items():
+            item = self.whole(item, path, is_item=True)
+            for method in METHODS:
+                if method not in item:
+                    continue
+                name = f"{method.upper()} {path}"
+                deed = mapping(item[method], name)
+                # One that is being built is not public yet (C6).
+                if not deed.get("x-building", item.get("x-building")):
+                    out[name] = self.operation(name, item, deed)
+        return out
 
-    def media(name: str, part: dict) -> None:
-        for kind, one in (part.get("content") or {}).items():
-            out[f"{name} {kind.lower()}"] = {}
-            shaped(f"{name} {kind.lower()}", whole(doc, one))
+    def whole(self, part: object, what: str, seen: tuple[str, ...] = (), is_item: bool = False) -> dict:
+        """`part`, or what its `$ref` into the document points to."""
+        part = mapping(part, what)
+        if "$ref" not in part:
+            return part
+        ref = part["$ref"]
+        if not isinstance(ref, str) or not ref.startswith("#"):
+            raise Failure(f"{what}: a $ref to a file is read in a schema alone")
+        if ref in seen:
+            raise Failure(f"{ref} points to itself")
+        beside = {key: value for key, value in part.items() if key != "$ref"}
+        if rest(beside) and not is_item:
+            raise Failure(f"{what}: {', '.join(rest(beside))} beside a $ref")
+        return {**self.whole(self.target(ref), what, (*seen, ref), is_item), **beside}
 
-    parameters = {}
-    for one in (*(item.get("parameters") or []), *(deed.get("parameters") or [])):
-        one = whole(doc, one)
-        parameters[f"{one.get('in')} {one.get('name')}"] = one
-    for name, one in parameters.items():
-        out[name] = {"required": one.get("required") is True,
-                     **{key: one[key] for key in ("style", "explode", "allowReserved") if key in one}}
-        shaped(name, one)
-        media(name, one)
-    if "requestBody" in deed:
-        body = whole(doc, deed["requestBody"])
-        out["body"] = {"required": body.get("required") is True}
-        media("body", body)
-    for status, answer in (deed.get("responses") or {}).items():
-        answer = whole(doc, answer)
-        out[status] = {}
-        media(status, answer)
-        for header, one in (answer.get("headers") or {}).items():
-            one = whole(doc, one)
-            out[f"{status} header {header.lower()}"] = {"required": one.get("required") is True}
-            shaped(f"{status} header {header.lower()}", one)
-            media(f"{status} header {header.lower()}", one)
+    def target(self, ref: str) -> object:
+        at: object = self.doc
+        if ref != "#" and not ref.startswith("#/"):
+            raise Failure(f"{ref}: a $ref is read as a path from the document's root")
+        for name in urllib.parse.unquote(ref).split("/")[1:]:
+            name = name.replace("~1", "/").replace("~0", "~")
+            if isinstance(at, dict) and name in at:
+                at = at[name]
+            elif isinstance(at, list) and re.fullmatch(r"0|[1-9][0-9]{0,5}", name) and int(name) < len(at):
+                at = at[int(name)]
+            else:
+                raise Failure(f"{ref} points to nothing")
+        return at
+
+    def operation(self, name: str, item: dict, deed: dict) -> Facts:
+        out: Facts = {"": Part({
+            "security": self.secured(deed["security"] if "security" in deed else self.doc.get("security")),
+            **rest(item, "parameters", "servers", *METHODS),
+            **rest(deed, "parameters", "requestBody", "responses", "security", "callbacks", "servers")})}
+
+        def shape(part: dict) -> dict | None:
+            return self.plain(part["schema"]) if "schema" in part else None
+
+        def media(above: str, part: dict) -> None:
+            for kind, one in mapping(part.get("content"), f"{name} {above}: `content`").items():
+                one = self.whole(one, f"{name} {above} {kind}")
+                out[f"{above} {kind.lower()}"] = Part(rest(one, "schema"), shape(one))
+
+        def told(part: str, one: dict, style: str) -> None:
+            style = one.get("style", style)
+            out[part] = Part({"required": one.get("required") is True, "style": style,
+                              "explode": one.get("explode", style == "form"),
+                              "allowReserved": one.get("allowReserved", False),
+                              **rest(one, "name", "in", "required", "schema", "content", "style", "explode",
+                                     "allowReserved")}, shape(one))
+            media(part, one)
+
+        # An operation's own parameter stands for the path's of the same name.
+        for owner in (item, deed):
+            for one in listed(owner.get("parameters"), f"{name}: `parameters`"):
+                one = self.whole(one, f"{name}: a parameter")
+                where, called = str(one.get("in")), str(one.get("name"))
+                part = f"{where} {called.lower() if where == 'header' else called}"
+                for old in [old for old in out if old == part or old.startswith(part + " ")]:
+                    del out[old]
+                told(part, one, "form" if where in ("query", "cookie") else "simple")
+        if "requestBody" in deed:
+            body = self.whole(deed["requestBody"], f"{name}: the body")
+            out["body"] = Part({"required": body.get("required") is True, **rest(body, "required", "content")})
+            media("body", body)
+        for status, answer in mapping(deed.get("responses"), f"{name}: `responses`").items():
+            answer = self.whole(answer, f"{name} {status}")
+            out[status] = Part(rest(answer, "headers", "content", "links"))
+            media(status, answer)
+            for header, one in mapping(answer.get("headers"), f"{name} {status}: `headers`").items():
+                told(f"{status} header {header.lower()}", self.whole(one, f"{name} {status} {header}"), "simple")
+        return out
+
+    def secured(self, security: object) -> list[str]:
+        """Each way in, by what a caller has to bring: neither the order nor
+        the names of the schemes say anything."""
+        schemes = mapping(mapping(self.doc.get("components"), "`components`").get("securitySchemes"),
+                          "`securitySchemes`")
+
+        def scheme(name: str) -> object:
+            if name not in schemes:
+                raise Failure(f"the security scheme {name!r} is not in the document")
+            one = rest(self.whole(schemes[name], f"the security scheme {name!r}"))
+            if "flows" in one:
+                flows = mapping(one["flows"], "`flows`")
+                one["flows"] = {kind: {**mapping(flow, kind), "scopes": sorted(mapping(flow, kind).get("scopes") or [])}
+                                for kind, flow in flows.items()}
+            return one
+
+        ways = [sorted(json.dumps([scheme(name), sorted(map(str, listed(scopes, "`security`")))], sort_keys=True)
+                       for name, scopes in mapping(way, "a way of `security`").items())
+                for way in listed(security, "`security`") or [{}]]
+        return sorted(" and ".join(way) for way in ways)
+
+    def plain(self, schema: object, seen: tuple[str, ...] = ()) -> dict:
+        """The schema with what each `$ref` into the document points to in its
+        place, without texts, and with one form for what may be said in two."""
+        self.parts += 1
+        if self.parts > MOST_PARTS:
+            raise Failure(f"with its references followed the document has more than {MOST_PARTS} parts")
+        if isinstance(schema, bool):
+            return {} if schema else {"nothing": True}
+        out = rest(mapping(schema, "a schema"), "$defs", "definitions")
+        ref = out.get("$ref")
+        if isinstance(ref, str) and ref.startswith("#"):
+            del out["$ref"]
+            if len(seen) > MOST_REFS:
+                raise Failure(f"{ref}: more than {MOST_REFS} references, each in the one before")
+            there = ({"$ref": f"itself, {len(seen) - seen.index(ref)} references up"} if ref in seen
+                     else self.plain(self.target(ref), (*seen, ref)))
+            return {**there, "beside": [*there.get("beside", []), self.plain(out, seen)]} if out else there
+        for key in BY_NAME:
+            if key in out:
+                out[key] = {name: self.plain(sub, seen) for name, sub in mapping(out[key], f"`{key}`").items()}
+        for key in ONE:
+            if out.get(key) is True and key.endswith(("tems", "Properties")):
+                del out[key]
+            elif key in out:
+                out[key] = self.plain(out[key], seen)
+        for key in MANY:
+            if key in out:
+                out[key] = [self.plain(sub, seen) for sub in listed(out[key], f"`{key}`")]
+        if list(out) == ["allOf"] and len(out["allOf"]) == 1:
+            return out["allOf"][0]
+        for key in ("nullable", "uniqueItems", "readOnly", "writeOnly"):
+            if out.get(key) is False:
+                del out[key]
+        if isinstance(out.get("type"), list):
+            types = sorted(map(str, out["type"]))
+            out["type"] = types[0] if len(types) == 1 else types
+        if "required" in out:
+            out["required"] = sorted(set(map(str, listed(out["required"], "`required`"))))
+        if "enum" in out:
+            out["enum"] = sorted({json.dumps(value, sort_keys=True) for value in listed(out["enum"], "`enum`")})
+        return out
+
+
+def paired(base: object, head: object) -> object:
+    """aligned(), for schemas out of OpenApi.plain()."""
+    if not (isinstance(base, dict) and isinstance(head, dict)):
+        return head
+    out = dict(head)
+    for key in base.keys() & head.keys():
+        if key in BY_NAME:
+            out[key] = {name: paired(base[key].get(name), sub) for name, sub in head[key].items()}
+        elif key in ONE:
+            out[key] = paired(base[key], head[key])
+        elif key in COMPOSITIONS:
+            out[key] = in_order(base[key], head[key], paired)
+        elif key in MANY:
+            out[key] = [paired(was, sub) for was, sub in zip(base[key], head[key])] + head[key][len(base[key]):]
     return out
 
 
-def secured(doc: dict, security: object) -> list[str]:
-    """Each way in, in a form that its order does not change."""
-    schemes = (doc.get("components") or {}).get("securitySchemes") or {}
+def places(schema: dict | None, path: str = "", parent: str | None = None, via: str = "",
+           is_needed: bool = False, out: dict[str, Node] | None = None) -> dict[str, Node]:
+    """Each place of a shape by its path, as flatten() names it."""
+    out = {} if out is None else out
+    if schema is None:
+        return out
+    here = path or "."
+    named = schema.get("properties", {})
+    said = {key: value for key, value in schema.items()
+            if key not in BY_NAME and key not in ONE and key not in MANY and key != "required"}
+    needed = schema.get("required", [])
+    if (loose := [name for name in needed if name not in named]):
+        said["required"] = loose
+    out[here] = Node(said, parent, via, is_needed)
+    for key, form in BY_NAME.items():
+        for name, sub in schema.get(key, {}).items():
+            name_ = name if re.fullmatch(r"[\w$@/-]+", name) else json.dumps(name, ensure_ascii=False)
+            below = f"{path}{form.format(name_)}"
+            places(sub, below if path else below.removeprefix("."), here, key, key == "properties" and name in needed, out)
+    for key, form in ONE.items():
+        if key in schema:
+            places(schema[key], (path + form) if path else form.removeprefix("."), here, key, False, out)
+    for key in MANY:
+        for i, sub in enumerate(schema.get(key, [])):
+            places(sub, f"{path}.{key}[{i}]" if path else f"{key}[{i}]", here, key, False, out)
+    return out
 
-    def scheme(name: str) -> dict:
-        if name not in schemes:
-            raise Failure(f"the security scheme {name!r} is not in the document")
-        return {k: v for k, v in whole(doc, schemes[name]).items() if k != "description"}
 
-    ways = [{name: [sorted(scopes or []), scheme(name)] for name, scopes in way.items()}
-            for way in security or []]
-    return sorted(json.dumps(way, sort_keys=True) for way in ways)
+REFUSED = "an asker without it is refused"
+NOT_JUDGED = "what it does is not judged"
+
+
+def why_it_breaks(path: str, was: dict[str, Node], now: dict[str, Node], is_asked: bool) -> str:
+    """Why callers may not take a place that is new in a shape, or ""."""
+    node = now[path]
+    if node.via != "properties":
+        if node.parent not in was:  # told with the place that it is in
+            return ""
+        beside = [one.via for one in was.values() if one.parent == node.parent]
+        if node.via in ("anyOf", "oneOf") and node.via in beside:  # as a value of an enum
+            return ""
+        return "" if node.via in ("allOf", "beside") and not is_asked else NOT_JUDGED
+    while is_asked and node.via in ("allOf", "beside") or node.via == "properties" and node.is_needed:
+        if node.parent in was or node.parent is None:
+            return REFUSED if is_asked else ""
+        node = now[node.parent]
+    return ""
 
 
 def diff_routes(where: str, base: dict[str, Facts], head: dict[str, Facts]) -> list[Change]:
@@ -957,14 +1151,13 @@ def diff_routes(where: str, base: dict[str, Facts], head: dict[str, Facts]) -> l
             if part not in now:
                 if not is_under(part, was, now):
                     out.append(Change(where, "removed", full, part=part))
-                continue
-            if part not in was:
-                is_needed = bool(now[part].get("required")) and " header " not in part
+            elif part not in was:
+                is_needed = now[part].said.get("required") is True and " header " not in part
                 if not is_under(part, now, was):
                     out.append(Change(where, "added", full, "required" if is_needed else "",
-                                      breaks="an asker without it is refused" if is_needed else "", part=part))
-                continue
-            out += diff_part(where, full, was[part], now[part], part.split(" ")[0])
+                                      breaks=REFUSED if is_needed else "", part=part))
+            else:
+                out += diff_part(where, full, was[part], now[part], not re.match(r"[0-9]|default", part))
     return gathered(out)
 
 
@@ -978,8 +1171,8 @@ def gathered(changes: list[Change]) -> list[Change]:
     for same_ones in alike.values():
         first, many = same_ones[0], len(same_ones)
         if many > 3:
-            places = f"in {many} places, the first {first.name.removesuffix(first.part).rstrip()}"
-            first.name, first.detail = first.part, "; ".join(x for x in (first.detail, places) if x)
+            places_ = f"in {many} places, the first {first.name.removesuffix(first.part).rstrip()}"
+            first.name, first.detail = first.part, "; ".join(x for x in (first.detail, places_) if x)
             same_ones = [first]
         out += same_ones
     return out
@@ -991,29 +1184,54 @@ def is_under(part: str, one: Facts, other: Facts) -> bool:
     return any(part.startswith(above + " ") and above not in other for above in one if above and above != part)
 
 
-def diff_part(where: str, name: str, was: dict, now: dict, kind: str) -> list[Change]:
-    out: list[Change] = []
-    if was.get("security") != now.get("security"):
-        out.append(Change(where, "changed", name, "security"))
-    if was.get("required") != now.get("required"):
-        out.append(Change(where, "changed", name, "now required" if now.get("required") else "now optional"))
-    for key in ("style", "explode", "allowReserved"):
-        if was.get(key) != now.get(key):
-            out.append(Change(where, "changed", name, f"{key}: {show(was.get(key))} -> {show(now.get(key))}"))
-    if ("schema" in was) != ("schema" in now):
-        out.append(Change(where, "changed", name, "a schema now" if "schema" in now else "no schema now"))
-    elif "schema" in was:
-        old = flatten(was["schema"])
-        is_asked = kind in ("body", "query", "path", "header", "cookie")
-        for change in diff_schema(where, old, flatten(aligned(was["schema"], now["schema"]))):
-            # Inside something that is new and may be left out, it breaks nobody.
-            is_inside_old = (change.name.rpartition(".")[0] or ".") in old
-            if is_asked and is_inside_old and change.what == "added" and change.detail.endswith("required"):
-                change.breaks = "an asker without it is refused"
-            change.part = "" if change.name == "." else change.name
-            change.name = f"{name} {change.part}".rstrip()
-            out.append(change)
+def diff_part(where: str, name: str, was: Part, now: Part, is_asked: bool) -> list[Change]:
+    out = [Change(where, what, name, detail) for what, detail in diff_said(was.said, now.said)]
+    if (was.schema is None) != (now.schema is None):
+        out.append(Change(where, "changed", name, "no schema now" if now.schema is None else "a schema now"))
+        return out
+    old = places(was.schema)
+    new = places(typing.cast(dict, paired(was.schema, now.schema)))
+
+    def tell(what: str, path: str, detail: str, breaks: str = "") -> None:
+        part = "" if path == "." else path
+        out.append(Change(where, what, f"{name} {part}".rstrip(), detail, breaks=breaks, part=part))
+
+    for path in sorted(old.keys() | new.keys()):
+        if path not in new:
+            tell("removed", path, "")
+        elif path not in old:
+            node, why = new[path], why_it_breaks(path, old, new, is_asked)
+            told = describe({**node.said, "required": node.is_needed})
+            tell("added", path, "; ".join(x for x in (told, why if why == NOT_JUDGED else "") if x), why)
+        else:
+            for what, detail in diff_said(old[path].said, new[path].said):
+                tell(what, path, detail)
+            if old[path].is_needed != new[path].is_needed:
+                tell("changed", path, "now required" if new[path].is_needed else "now optional")
     return out
+
+
+def diff_said(was: dict, now: dict) -> typing.Iterator[tuple[str, str]]:
+    """What is said of a part or a place, word by word."""
+    for key in sorted(was.keys() | now.keys()):
+        old, new = was.get(key), now.get(key)
+        if key in was and key in now and same(old, new):
+            continue
+        if key == "security":
+            yield "changed", key
+        elif key == "required" and isinstance(new, bool):
+            yield "changed", "now required" if new else "now optional"
+        elif key == "enum" and key in was and key in now:
+            for value in new:
+                if value not in old:
+                    yield "added", f"enum value {value}"
+            for value in old:
+                if value not in new:
+                    yield "removed", f"enum value {value}"
+        else:
+            way = direction(key, old, new) if key in BOUNDS else ""
+            shown = [show(one[key]) if key in one else "none" for one in (was, now)]
+            yield "changed", f"{key}: {shown[0]} -> {shown[1]}" + (f", {way}" if way else "")
 
 
 # --- what the release may change -------------------------------------------
@@ -1116,19 +1334,27 @@ def main(argv: list[str] | None = None) -> int:
                         help="exit 1 when something is not allowed")
     args = parser.parse_args(argv)
     try:
-        if args.kind and args.to:
-            raise Failure("give --kind or --to, not both")
-        if args.frm and not args.to:
-            raise Failure("--from needs --to")
-        repo = pathlib.Path(args.repo)
-        kind = args.kind or (kind_of(args.frm, args.to) if args.to else None)
-        base = load(Tree(repo, args.base, args.api))
-        head = load(Tree(repo, args.head, args.api))
-        if head.unread:
-            raise Failure(head.unread)
-    except Failure as err:
-        print(f"api_changes: {err}", file=sys.stderr)
+        return judged(args)
+    except Exception as err:  # never 1, which is a judgement
+        # On standard output too: there it lands in the notes of a caller
+        # that lost the status in a pipe.
+        text = f"The API changes could not be judged: {reason(err)}"
+        print(json.dumps({"error": text}) if args.format == "json" else f"**{text}**", flush=True)
+        print(f"api_changes: {reason(err)}", file=sys.stderr)
         return 2
+
+
+def judged(args: argparse.Namespace) -> int:
+    if args.kind and args.to:
+        raise Failure("give --kind or --to, not both")
+    if args.frm and not args.to:
+        raise Failure("--from needs --to")
+    repo = pathlib.Path(args.repo)
+    kind = args.kind or (kind_of(args.frm, args.to) if args.to else None)
+    base = load(Tree(repo, args.base, args.api))
+    head = load(Tree(repo, args.head, args.api))
+    if head.unread:
+        raise Failure(head.unread)
     changes = diff(base, head)
     mark(changes, kind)
     title = args.title or (f"API changes in {'v' + args.to.lstrip('v')}" if args.to
@@ -1140,9 +1366,8 @@ def main(argv: list[str] | None = None) -> int:
                           "changes": [c.as_dict() for c in changes]}, indent=2))
     else:
         print(markdown(changes, title, kind, base, head))
-    if (note := note_of(base)):  # last too, where the end of a run is read
-        sys.stdout.flush()
-        print(f"api_changes: {note}", file=sys.stderr)
+        if (note := note_of(base)):  # last too, where the end of a run is read
+            print(f"**{note}**")
     return 1 if args.strict and any(c.marked for c in changes) else 0
 
 

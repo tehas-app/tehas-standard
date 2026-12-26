@@ -147,6 +147,11 @@ building, and may change in any release.
     changes in vX.Y.Z", with `--from`, `--to` and `--strict`, so a removal
     or change in a minor, or any change in a patch, stops the tag.
 
+  It ends with 1 when something is not allowed, and with 2 when the changes
+  could not be judged, as by a file that can't be read. Both stop the tag:
+  a caller lets no status but 0 pass, and keeps it where it hands the text
+  on (`set -o pipefail` before `| tee`).
+
   A part copies the file at a tag of tehas-standard and does not edit it;
   a change is made here.
 - **The gate** fails when:

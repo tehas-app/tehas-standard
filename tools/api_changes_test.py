@@ -571,7 +571,7 @@ class Routes(Base):
             ("in: query,", "in: header,",
              [("added", f"{GET} header limit", "", False), ("removed", f"{GET} query limit", "", True)]),
             ("in: query,", "in: query, explode: false,",
-             [("changed", f"{GET} query limit", "explode: none -> false", True)]),
+             [("changed", f"{GET} query limit", "explode: true -> false", True)]),
             ("maximum: 100", "maximum: 50",
              [("changed", f"{GET} query limit", "maximum: 100 -> 50, narrowed", True)]),
             # One of the path counts for each of its methods.
@@ -620,6 +620,139 @@ class Routes(Base):
             with self.subTest(old=old, new=new):
                 self.assertEqual(self.told((old, new)), want)
 
+    def told_of(self, was: str, now: str, extra: tuple[str, str] = ("", "")) -> list[tuple[str, str, bool]]:
+        """What a minor says when the body of a PUT, or else the answer of a
+        GET, goes from one schema to another; first of the body."""
+        out = []
+        for part in ("body", "200"):
+            texts = []
+            for schema, more in zip((was, now), extra):
+                holder = "requestBody: {content: {a/b: {schema: %s}}}" if part == "body" else (
+                    "responses: {200: {content: {a/b: {schema: %s}}}}")
+                texts.append("openapi: 3.1.0\npaths:\n  /x:\n    put:\n      " + holder % schema
+                             + "\ncomponents:\n  schemas:\n    Name: {properties: {name: {type: string}}}\n"
+                             "    Tok: {required: [token], properties: {token: {type: string}}}\n" + more)
+            self.repo.commit({"openapi.yaml": texts[0]}, "v1.0.0")
+            self.repo.commit({"openapi.yaml": texts[1]}, "head")
+            out.append([(c["what"], c["name"].removeprefix(f"PUT /x {part} a/b").strip(), "marked" in c)
+                        for c in self.changes("--kind", "minor")])
+        return out
+
+    def test_a_word_that_is_not_known_is_told_and_marked(self):
+        ref = "{$ref: '#/components/schemas/Name'}"
+        for was, now, where in (
+            ("{type: object}", "{type: object, nullable: true}", ""),
+            ("{default: 1}", "{default: 2}", ""), ("{x: 1}", "{y: 1}", ""),
+            ("{const: 1}", "{const: true}", ""), ("{const: null}", "{}", ""),
+            ("{}", "{dependentRequired: {a: [b]}}", ""), ("{}", "{required: [a]}", ""),
+            ("{}", "{readOnly: true}", ""), ("{properties: {a: true}}", "{properties: {a: false}}", "a"),
+            ("{additionalProperties: {type: string}}", "{additionalProperties: {type: integer}}", "*"),
+            ("{patternProperties: {^a: {type: string}}}", "{patternProperties: {^a: {type: integer}}}", '{"^a"}'),
+            ("{not: {type: string}}", "{not: {type: integer}}", "not"),
+            ("{if: {type: string}}", "{if: {type: integer}}", "if"),
+            ("{prefixItems: [{type: string}]}", "{prefixItems: [{type: integer}]}", "prefixItems[0]"),
+            ("{contains: {type: string}}", "{contains: {type: integer}}", "contains"),
+            ("{allOf: [%s, {type: object}]}" % ref, "{allOf: [%s, {type: object, required: [name]}]}" % ref, "allOf[1]"),
+            ("{discriminator: {propertyName: a}}", "{discriminator: {propertyName: b}}", ""),
+        ):
+            with self.subTest(was=was, now=now):
+                for told in self.told_of(was, now):
+                    self.assertTrue(told)
+                    for what, name, is_marked in told:
+                        self.assertEqual((what, name, is_marked), ("changed", where, True))
+        for told in self.told_of("{type: object}", "{type: object, additionalProperties: false}"):
+            self.assertEqual(told, [("added", "*", True)])
+        for told in self.told_of("{type: object, additionalProperties: false}", "{type: object}"):
+            self.assertEqual(told, [("removed", "*", True)])
+
+    def test_what_an_asker_must_send_is_marked_in_a_body_alone(self):
+        name, tok = "{$ref: '#/components/schemas/Name'}", "{$ref: '#/components/schemas/Tok'}"
+        for was, now, new, marked in (
+            (name, "{allOf: [%s, %s]}" % (name, tok), None, None),
+            ("{allOf: [%s, {type: object}]}" % name, "{allOf: [%s, {type: object}, %s]}" % (name, tok),
+             "allOf[2].token", True),
+            ("{properties: {a: {}}}", "{required: [a.b], properties: {a: {}, a.b: {}}}", '"a.b"', True),
+            ("{properties: {a: {}}}", "{properties: {a: {}, b: {required: [c], properties: {c: {}}}}}", "b.c", False),
+            ("{properties: {a: {}}}", "{required: [b], properties: {a: {}, b: {required: [c], properties: {c: {}}}}}",
+             "b.c", True),
+            ("{anyOf: [%s, {type: string}]}" % name, "{anyOf: [%s, {type: string}, %s]}" % (name, tok),
+             "anyOf[2].token", False),
+        ):
+            with self.subTest(was=was, now=now):
+                body, answer = self.told_of(was, now)
+                if new is None:
+                    self.assertTrue(any(is_marked for _, _, is_marked in body))
+                    continue
+                self.assertIn(("added", new, marked), body)
+                self.assertFalse([one for one in answer if one[2]])
+
+    def test_the_same_said_in_another_way_is_no_change(self):
+        ref = "{$ref: '#/components/schemas/Name'}"
+        flat = "{properties: {name: {type: string}}}"
+        loop = ("", "    Tree: {properties: {kids: {items: {$ref: '#/components/schemas/Tree'}}}}\n",
+                "    Wood: {properties: {kids: {items: {$ref: '#/components/schemas/Wood'}}}}\n")
+        for was, now, extra in (
+            (ref, flat, ("", "")), (ref, "{$ref: '#/components/schemas/Name', title: A, examples: [1], x-a: 2}", ("", "")),
+            (ref, "{allOf: [%s], description: A}" % ref, ("", "")),
+            ("{oneOf: [{type: string, description: a}, {type: integer}]}",
+             "{oneOf: [{type: integer}, {type: string, description: b}]}", ("", "")),
+            ("{type: [string, 'null']}", "{type: ['null', string]}", ("", "")), ("{type: [string]}", "{type: string}", ("", "")),
+            ("{items: true, nullable: false}", "true", ("", "")), ("{enum: [a, b]}", "{enum: [b, a]}", ("", "")),
+            ("{$ref: '#/components/schemas/Tree'}", "{$ref: '#/components/schemas/Wood'}", loop[1:]),
+        ):
+            with self.subTest(was=was, now=now):
+                self.assertEqual(self.told_of(was, now, extra), [[], []])
+        self.repo.commit({"openapi.yaml": OPENAPI}, "v1.0.0")
+        for old, new in (
+            ("in: query,", "in: query, style: form, explode: true, allowReserved: false,"),
+            ("    person: {type", "    human: {type"),
+        ):
+            pairs = [(old, new)] + ([("- person", "- human")] if "human" in new else [])
+            self.assertEqual(self.told(*pairs), [], new)
+        self.repo.commit({"openapi.yaml": OPENAPI.replace("      security: []", "      security: [{}]")}, "head")
+        self.assertEqual(self.changes(), [])
+
+    def test_what_stands_beside_a_reference_of_a_path_counts(self):
+        def doc(more: str) -> str:
+            return ("openapi: 3.1.0\npaths:\n  /x:\n    $ref: '#/components/pathItems/P'\n" + more
+                    + "components: {pathItems: {P: {get: {responses: {200: {description: a}}}}}}\n")
+        self.repo.commit({"openapi.yaml": doc("    delete: {responses: {}}\n")}, "v1.0.0")
+        self.repo.commit({"openapi.yaml": doc("")}, "head")
+        self.assertEqual(self.names(), {("openapi.yaml", "removed", "DELETE /x")})
+
+    def test_whatever_is_wrong_with_a_document_is_two_and_never_one(self):
+        put = "openapi: 3.1.0\npaths:\n  /x:\n    put:\n      %s\n"
+        chain = "".join(f"    S{i}: {{$ref: '#/components/schemas/S{i + 1}'}}\n" for i in range(500))
+        all_of = "".join(f"    S{i}: {{properties: {{" + ", ".join(
+            f"p{k}: {{$ref: '#/components/schemas/S{k}'}}" for k in range(12)) + "}}\n" for i in range(12))
+        first = put % "requestBody: {content: {a/b: {schema: {$ref: '#/components/schemas/S0'}}}}"
+        twice = "\n".join(f"a{i}: &a{i} [*a{i - 1}, *a{i - 1}]" for i in range(1, 40))
+        for text in (put % "security: [a]", put % "responses: [a]", put % "parameters: 3",
+                     put % "requestBody: {content: [a]}", put % "responses: {200: {headers: [a]}}",
+                     put % "responses: {200: {content: {a/b: {schema: 3}}}}", "paths: {}\ncomponents: [x]\nsecurity: [{a: []}]",
+                     "openapi: 3\npaths: {/x: {$ref: x.yaml}}", put % "requestBody: {$ref: b.yaml}",
+                     put % "parameters: [{$ref: p.json}]", put % "requestBody: {content: {a/b: {schema: {$ref: '#Cat'}}}}",
+                     put % "requestBody: {$ref: '#/a', required: true}\na: {}",
+                     "a: " + "9" * 5000, "a: 1\nb: \udcff",
+                     first + "components:\n  schemas:\n" + chain, first + "components:\n  schemas:\n" + all_of,
+                     "a0: &a0 x\n" + twice):
+            with self.subTest(text[:90]):
+                for ref, other in (("head", "v1.0.0"), ("v1.0.0", "head")):
+                    self.repo.commit({"openapi.yaml": OPENAPI}, other)
+                    path = self.repo.root / "api/openapi.yaml"
+                    path.write_bytes(text.encode("utf-8", "surrogateescape"))
+                    self.repo.git("commit", "-qam", ref)
+                    self.repo.git("tag", "-f", ref)
+                    for more in ((), ("--format", "json")):
+                        rc, out, _ = self.run_tool("--strict", "--kind", "patch", *more)
+                        self.assertEqual(rc, 2 if ref == "head" else 0)
+                        self.assertIn("could not be judged" if ref == "head" else "are not compared", out)
+
+    def test_a_document_that_goes_is_told_also_when_the_released_one_can_t_be_read(self):
+        self.repo.commit({"openapi.yaml": "a: b: c"}, "v1.0.0")
+        self.repo.commit({}, "head")
+        self.assertEqual(self.names(), {("openapi.yaml", "removed", "openapi.yaml")})
+
     def test_where_the_shape_stands_is_no_change(self):
         inline = "schema: {type: string}}\n          content"
         self.assertEqual(self.told((inline, "$ref: '#/components/headers/tag'}\n          content"),
@@ -647,13 +780,15 @@ class Routes(Base):
         bad = OPENAPI.replace("title: Things", "title: Things: all")
         self.repo.commit({"openapi.yaml": bad}, "head")
         rc, out, err = self.run_tool()
-        self.assertEqual((rc, out), (2, ""))
+        self.assertEqual(rc, 2)
+        # In the notes too, where a pipe may have lost the status.
+        self.assertIn("**The API changes could not be judged: api/openapi.yaml at head: line 3, column 16: ", out)
         self.assertIn("api/openapi.yaml at head: line 3, column 16: ", err)
         self.repo.commit({"openapi.yaml": bad}, "v1.0.0")
         self.repo.commit({"openapi.yaml": OPENAPI}, "head")
-        rc, out, err = self.run_tool("--kind", "patch", "--strict")
+        rc, out, _ = self.run_tool("--kind", "patch", "--strict")
         self.assertEqual(rc, 0)
-        self.assertEqual(err.count("The routes are not compared: "), 1)
+        self.assertIn("The routes are not compared: ", out.splitlines()[-1])
         self.assertIn("The routes are not compared: api/openapi.yaml at v1.0.0: line 3, column 16: ", out)
         self.assertIn("No other API changes.", out)
         self.assertIn("line 3", json.loads(self.run_tool("--format", "json")[1])["note"])
@@ -664,7 +799,7 @@ class Routes(Base):
             ("id: {name: id, in: path, required: true, schema: {type: string}}",
              "id: {$ref: '#/components/parameters/id'}", "points to itself"),
             ("    person: {type", "    robot: {type", "'person' is not in the document"),
-            ("paths:\n  /things/{id}:", "paths: [a]\nmore:\n  /things/{id}:", "`paths` is a map"),
+            ("paths:\n  /things/{id}:", "paths: [a]\nmore:\n  /things/{id}:", "`paths` is no map"),
         ):
             with self.subTest(why):
                 self.repo.commit({"openapi.yaml": OPENAPI.replace(old, new)}, "head")
@@ -694,7 +829,7 @@ class YamlReader(unittest.TestCase):
              {"a": [1, "b", "c,", "d e", ["f"], {"g": "h"}], "b": {"c": 1, "d": 2, "e": [], "f": {}}, "c": ["x", "y"]}),
             ("a: &one\n  b: 1\nc: *one\nd: &two x\ne:\n  - *two\n  - &three\n    f: 2\n  - *three",
              {"a": {"b": 1}, "c": {"b": 1}, "d": "x", "e": ["x", {"f": 2}, {"f": 2}]}),
-            ("a: |\n  x", {"a": "x"}),
+            ("a: |\n  x", {"a": "x"}), ("a: |2\n   \nb: 1", {"a": " \n", "b": 1}),
         ):
             with self.subTest(text):
                 read = ac.Yaml(text).read()
@@ -715,7 +850,7 @@ class YamlReader(unittest.TestCase):
             ("a: !x 1", 1, "'!'"), ("a: *b", 1, "no such"), ("a: &b 1\nc: &b 2", 2, "twice"), ("a: &b\n  c: *b", 2, "no such"),
             ("a:\n  - &b c: 1", 2, "'&b'"), ("a: [*b]", 1, "inside brackets"), ("a: [&b c]", 1, "inside brackets"),
             ("a: 1\nb: 2\na: 3", 3, "twice"), ("a: {b: 1, b: 2}", 1, "twice"), ("a: 1\n--- \nb: 2", 2, "second document"),
-            ("a: 1\n...", 2, "second document"), ("a: b: c", 1, "': '"), ("a: b\n  c: d", 2, "': '"), ("a: b:", 1, "': '"),
+            ("a: 1\n...", 2, "second document"), ("--- a: 1", 1, "'---'"), ("a: b: c", 1, "': '"), ("a: b\n  c: d", 2, "': '"), ("a: b:", 1, "': '"),
             ("a: 'b' c", 1, "more after"), ("a: [b] c", 1, "more after"),
             ("a: 'b", 1, "never ends"), ("a: 'b\nc'", 1, "never ends"), ("a: [b,\n  c", 1, "never ends"),
             ("a: [b\n  c]", 2, "no ','"), ("a: [b: c]", 1, "no ','"), ("a: {b}", 1, "no key"), ("a: {b: }", 1, "no key"),
