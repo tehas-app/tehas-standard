@@ -1049,11 +1049,12 @@ class Main(Case):
 USTAR, GNU, OLD = b"ustar\x0000", b"ustar  \x00", b"\x00" * 8
 
 
-def header(name, typeflag=b"0", size=0, prefix=b"", magic=USTAR, signed=False, size_field=None):
+def header(name, typeflag=b"0", size=0, prefix=b"", magic=USTAR, signed=False, size_field=None,
+           mode=b"0000644\x00"):
     h = bytearray(512)
     name = name if isinstance(name, bytes) else name.encode()
     h[0:len(name)] = name
-    h[100:108] = b"0000644\x00"
+    h[100:108] = mode
     h[108:116] = b"0000000\x00"
     h[116:124] = b"0000000\x00"
     h[124:136] = size_field if size_field is not None else f"{size:011o}\x00".encode()
@@ -1109,6 +1110,35 @@ class Raw(Case):
 
     def test_a_raw_package_holds(self):
         self.check(self.write(gz(tar_of(self.good()))))
+
+    def test_a_mode_field_readers_take_apart_is_refused_with_several_programs(self):
+        two = {PROGRAM: b"one", "other": b"two"}
+        lines = "".join(f"{sha(two[n])}  bin/{n}\n" for n in sorted(two)).encode()
+        rest = raw_entries([e for e in package(root()) if not e[0].startswith(f"{TOP}/bin/")])
+        one = member(f"{TOP}/bin/{PROGRAM}", b"one", mode=b"0000755\x00")
+
+        def at(mode):
+            return self.write(gz(tar_of(rest, member(f"{TOP}/PROGRAMS", lines), one,
+                                        member(f"{TOP}/bin/other", b"two", mode=mode))))
+        self.check(at(b"0000755\x00"))
+        self.check(at(b"   755 \x00"))
+        for mode in (b"\x00\x000755\x00\x00", b"\x00" * 5 + b"755", b" \x00 755 \x00", b"\x80" + b"\x00" * 5 + b"\x01\xed",
+                     b"\x00" * 8, b"0000955\x00"):
+            with self.subTest(mode):
+                self.refused_check(at(mode), "the mode field")
+
+    def test_one_program_is_judged_as_it_was(self):
+        """What std5 took before a package could hold more: no reader takes
+        a mode from the archive, and bin may be there with a slash and
+        without."""
+        rest = raw_entries([e for e in package(root()) if not e[0].startswith(f"{TOP}/bin/")])
+        for mode in (b"0000644\x00", b"0004755\x00", b"\x00" * 8, b"0000955\x00"):
+            with self.subTest(mode):
+                self.check(self.write(gz(tar_of(rest, member(f"{TOP}/bin/{PROGRAM}", b"one", mode=mode)))))
+        twice = member(f"{TOP}/bin/", typeflag=b"5") + member(f"{TOP}/bin", typeflag=b"5")
+        self.check(self.write(gz(tar_of(rest, twice, member(f"{TOP}/bin/{PROGRAM}", b"one")))))
+        self.refused_check(self.write(gz(tar_of(rest, member(f"{TOP}/bin/", typeflag=b"5") * 2,
+                                               member(f"{TOP}/bin/{PROGRAM}", b"one")))), "twice")
 
     def test_a_gnu_tarball_with_a_long_name_holds(self):
         rel = "dist/" + "a" * 120 + ".js"

@@ -60,7 +60,8 @@ name and time 0. The pack then checks its own bytes as
 stricter in one thing: it reads which machine an ELF program is for. It reads
 the tar headers itself, 512 bytes at a time, as that reader does, and
 refuses every form it cannot read the same way: anything `check` takes,
-the vouching party takes. It checks the file's name,
+the vouching party takes, a package with several programs only one that
+takes several. It checks the file's name,
 its `.sha256` beside it, the archive's rules, the one top folder
 `<repository>-<tag>/` holding `VERSION`, `COMMIT` and `LICENSE` at its top
 and the program once under `bin/`, further programs only when `PROGRAMS`
@@ -455,7 +456,7 @@ def pax_records(data, at, name):
 
 def entries(raw, name):
     """The members of the tar RAW, each (path bytes, type, data as stored,
-    the header's mode field),
+    the header's mode field, the byte its header is at),
     read header by header as the vouching party's reader reads them: a
     GNU long name or else a pax path over the header's path, a ustar prefix
     joined, a pax size over the header's. What that reader would read
@@ -523,7 +524,7 @@ def entries(raw, name):
                 joined = prefix.split(b"\x00", 1)[0]
                 path = (joined + b"/" if joined else b"") + path
         long_name = records = None
-        yield path, kind, data, h[100:108]
+        yield path, kind, data, h[100:108], start - BLOCK
 
 
 def contents(data, name, repository, tag, program):
@@ -550,7 +551,7 @@ def contents(data, name, repository, tag, program):
     top = f"{repository}-{tag}/"
     files, dirs, seen, tops, programs, modes = {}, set(), set(), {}, {}, {}
     count, size = 0, 0
-    for path, kind, body, mode in entries(raw, name):
+    for path, kind, body, mode, at in entries(raw, name):
         shown = path.decode("utf-8", "replace")
         regular = kind in REGULAR
         folder = kind == FOLDER_TYPE
@@ -580,9 +581,9 @@ def contents(data, name, repository, tag, program):
         if rest_name == BIN and folder:
             if body:
                 raise Refused(f"{name}: {shown!r} is a folder that holds bytes")
-            if BIN in seen:
+            if rest in seen:
                 raise Refused(f"{name} holds {shown!r} twice")
-            seen.add(BIN)
+            seen.add(rest)
             continue
         if rest_name == BIN or rest_name.startswith(BIN + "/"):
             if not regular:
@@ -595,7 +596,7 @@ def contents(data, name, repository, tag, program):
                 raise Refused(f"{name} holds more than one {one}")
             if len(programs) == PROGRAMS_MAX:
                 raise Refused(f"{name} holds more than {PROGRAMS_MAX} programs")
-            programs[one], modes[one] = body, mode
+            programs[one], modes[one] = body, (mode, at)
             if sum(map(len, programs.values())) > PROGRAM_MAX:
                 raise Refused(f"{name}: with {one} it holds more than the {PROGRAM_MAX} bytes a program may be, "
                               f"or all of them together")
@@ -616,7 +617,7 @@ def contents(data, name, repository, tag, program):
             continue
         if not rest.startswith(FOLDER + "/"):
             raise Refused(f"{name} holds {shown!r}: under the top folder it may hold {program} in {BIN}/, "
-                          f"{', '.join(TOP_FILES)} at its top, and nothing but entries under {FOLDER}/")
+                          f"{', '.join((*TOP_FILES, PROGRAMS))} at its top, and nothing but entries under {FOLDER}/")
         count += 1
         if count > PLUGIN_ENTRIES_MAX:
             raise Refused(f"{name} holds more than {PLUGIN_ENTRIES_MAX} entries under plugin/")
@@ -641,9 +642,9 @@ def contents(data, name, repository, tag, program):
         raise Refused(f"{name} holds no {BIN}/{program}")
     programs_held(tops.get(PROGRAMS), programs, program, name)
     for one in sorted(modes) if len(programs) > 1 else ():
-        held = modes[one].strip(b" \x00").decode("ascii", "replace").lstrip("0").rjust(4, "0")
-        if held != "0755":
-            raise Refused(f"{name}: {BIN}/{one} has mode {held}, not 0755")
+        held = octal(modes[one][0], "mode", modes[one][1], name)
+        if held != 0o755:
+            raise Refused(f"{name}: {BIN}/{one} has mode {held:04o}, not 0755")
     for top_file in TOP_FILES:
         if top_file not in tops:
             raise Refused(f"{name} holds no {top_file} at the top of its top folder")

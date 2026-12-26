@@ -253,8 +253,9 @@ person who knows one knows the rest:
    command with what it does, in plain words.
 2. **Version.** `--version` prints one line, `<program> <version>`,
    to stdout and exits 0; a `version` command MAY print the same. The
-   version is the part's semantic version (C3). `-v` and `-V` never
-   print the version.
+   version is the part's semantic version (C3); [plugins.md](plugins.md)
+   §11a has the one exception, for an annex with several programs until
+   its first release candidate. `-v` and `-V` never print the version.
 3. **Wrong usage.** An unknown command or flag, or a missing argument,
    prints `<program>: <what was wrong>` as the first line on stderr,
    then the usage line, and exits 2. It never starts anything.
