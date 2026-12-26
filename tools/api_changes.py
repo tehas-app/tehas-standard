@@ -1140,6 +1140,9 @@ def main(argv: list[str] | None = None) -> int:
                           "changes": [c.as_dict() for c in changes]}, indent=2))
     else:
         print(markdown(changes, title, kind, base, head))
+    if (note := note_of(base)):  # last too, where the end of a run is read
+        sys.stdout.flush()
+        print(f"api_changes: {note}", file=sys.stderr)
     return 1 if args.strict and any(c.marked for c in changes) else 0
 
 

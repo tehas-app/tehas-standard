@@ -4,4 +4,5 @@
   a required parameter, is marked in a minor. The script has a small YAML
   reader of its own, so nothing new is installed; it refuses what it does not
   read, with line and column. A document that is no valid YAML stops the run at
-  the head. At the base it is said, and the routes are not compared (#182).
+  the head. At the base it is said, first and last, and the routes are not
+  compared (#182).
