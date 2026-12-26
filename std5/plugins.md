@@ -1503,8 +1503,9 @@ any annex; it names no annex.
    `PROGRAMS` names every file under `bin/` by its path from the top
    folder, the main program included, each once and sorted by path as
    bytes. It is there exactly when there is more than one program: a
-   package with one MUST NOT hold it, is what it was before and is judged
-   as before, its program's mode in the archive unread included. Every
+   package with one MUST NOT hold it. It is what it was before and judged
+   as before: the mode of its one program in the archive is not read, on
+   purpose, as the vouching party sets the mode itself. Every
    program is named by the one grammar, lower-case ASCII letters, digits
    and single hyphens, a letter first and no hyphen last, 64 at the most,
    and never `plugin`.
@@ -1514,8 +1515,8 @@ any annex; it names no annex.
    on a machine that runs it. C10 of [contracts.md](contracts.md) demands
    the part's whole version: `<program> <version>`, the tag's without its
    `v`, prerelease part included; `+<commit>` MAY follow, all 40 digits of
-   `COMMIT`. Until an annex's first release candidate a program MAY leave
-   the prerelease part out, but only with the commit:
+   `COMMIT`. Before an annex's first release candidate, not in it, a program MAY
+   leave the prerelease part out, but only with the commit:
    `<program> <major>.<minor>.<patch>+<commit>`. The workflow packs none
    that says anything else. So under a prerelease tag the three numbers
    alone are refused: they do not tell one prerelease's program from the
@@ -1526,7 +1527,8 @@ any annex; it names no annex.
    program finds them, and starts none of them itself. It never puts them
    on a path where a program of the system is looked for, as one named
    like a program of the system would run in its place; the main one then
-   lies off that path too, and MAY be reached by a link on it. The
+   lies off that path too, and MAY be reached by a link on it, which it
+   resolves before it looks beside itself. The
    vouching party writes each program 0755 and root's own, and takes no
    owner and no mode from the archive. An annex ships several programs
    only to a vouching party that takes them: its requires file (item 5)
@@ -1591,8 +1593,8 @@ any annex; it names no annex.
       that is not there, and whose every digest holds; with one program
       there is no `PROGRAMS`. Where there are several, each one's mode in
       the archive is 0755, with no setuid, setgid or sticky bit. With the
-      main one they are eight at the most, and all together stay under the cap for one. A
-      vouching party that takes one program alone refuses a package with
+      main one they are eight at the most, and all together stay under
+      the cap for one. A vouching party that takes one program alone refuses a package with
       more, whole.
    6. Each folder `plugin/<name>/` is named by the host's plugin name
       grammar and holds `tehas-plugin.json`, which holds each key once at
