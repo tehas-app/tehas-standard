@@ -195,6 +195,17 @@ scope) is refused, so an ignored field never widens what is allowed;
 and an unknown value or field in a gate's answer holds the act, never
 allows it.
 
+A published schema says the same to a reader that validates with it. The
+schema of what a part answers, and of an event it raises, SHOULD allow
+fields it does not name, at every level (no `additionalProperties: false`),
+so that last month's copy still takes an answer that C4 let grow. A word
+that an `enum` of an answer may gain is named in its description as one a
+reader treats as unknown. The schemas of what a caller sends and of
+settings stay closed, and so do those of the three exceptions, a gate's
+answer among them. The part's own tests hold its answers and samples to
+the closed form, so that openness hides no misspelt field. The next major
+of the standard makes this a MUST.
+
 *Patterns* ([patterns.md](patterns.md) §3): tolerant reader.
 
 **C6. Building is outside the contract.** A feature still being built is
