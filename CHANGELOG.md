@@ -40,6 +40,62 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
+## std5.6
+
+- An annex package may carry several programs (std5/plugins.md §11a, items 3
+  and 8): the further ones stand beside the main one under `bin/`, and
+  `PROGRAMS` at the package's top lists every one with its sha256. A package
+  with one program has no such file and stays as it is. At most eight, and
+  all of them together under the cap for one. `tools/annex_package.py`
+  packs them with `--with-program NAME=FILE`, once for each, and `check`
+  refuses a program that is not listed, a listed one that is missing or
+  differs, one whose mode is not 0755, and a list beside one program. The
+  workflow asks each program its version before it packs; three numbers
+  without the prerelease part need the commit beside them, and only until
+  the annex's first release candidate. The
+  vouching party keeps each release's programs in a folder of its own. One
+  that takes one program refuses such a package whole, so ship several only
+  to one that takes them (#167).
+- A vouching party refuses a requires file that names a key or an API it
+  does not know (std5/plugins.md §11a, item 5). tehas-industry has done so
+  since it reads the file (#167).
+- The published schema of an answer or an event should allow fields it does
+  not name (std5/contracts.md C5), so that a reader who validates with an
+  older copy takes an answer that has grown. Schemas of what a caller sends,
+  of settings, and of a gate's answer stay closed, and the part's own tests
+  keep checking its answers against the closed form. The next major will
+  demand it.
+- `tools/api_changes.py` reads `api/openapi.yaml` too (contracts C2, C3): each
+  route's parameters, body, answers, headers, schemas and what lets a caller
+  in. A word that it does not know is compared too and told as a change; what
+  is not compared is a short list in its head. An addition that callers must
+  send, as a required parameter, is marked in a minor. The script has a small
+  YAML reader of its own, so nothing new is installed.
+- It ends with 2, and says so on standard output too, when the changes could
+  not be judged, as by a document that is no valid YAML. A caller lets no
+  status but 0 pass. A released document that can't be read is said, first
+  and last, and its routes are not compared (#182).
+- An annex's release may be signed at home by its owner, as well as in the
+  release workflow (std5/plugins.md §11a, item 6). The workflow builds
+  either way. At home, one command holds the files to the run that built
+  them before it asks for the key's password, and no secret of a repository
+  holds the key. In the workflow, the key stands in a deployment
+  environment that waits for a named person, and only where the code host
+  enforces that for the repository.
+  An annex that signed in another way follows from its first release after
+  this stamp.
+- The tests that a repository vendors pass there again. Since std5.5
+  `tools/architecture_test.py` also held tests of std5's own check library,
+  which a repository does not have; they are now in `tools/library_test.py`,
+  which is not vendored. `tools/api_changes_test.py` runs by its path too. A
+  test lays the vendored files alone into an empty folder and runs them.
+  A repository that vendors the files waits for this stamp.
+- Known gap: of an `api/*.schema.json`, `tools/api_changes.py` compares only
+  type, enum, const, `$ref`, required and the bounds. It says nothing of any
+  other word, as `additionalProperties`, `patternProperties`, `not`, `if` or
+  `default`. So a schema that is closed or opened gives "No API changes". A
+  person looks at those words until the cure is in (#188).
+
 ## std5.5
 
 - `tools/annex_package.py`: `pack` and `check` refuse a program that is an
