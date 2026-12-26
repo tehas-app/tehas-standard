@@ -366,6 +366,111 @@ class Schemas(Base):
         self.assertEqual(self.names(), {("status.schema.json", "added", "allOf[0]"),
                                         ("status.schema.json", "added", "allOf[0].extra")})
 
+    def told_between(self, was: object, now: object) -> list[tuple[str, str, str]]:
+        """What is told of a schema that goes from `was` to `now`, all of it marked in a minor."""
+        self.reset_base(was)
+        self.head(lambda f: f.update({"log.schema.json": now}))
+        out = self.changes("--kind", "minor")
+        self.assertEqual([c for c in out if not c.get("marked")], [])
+        return [(c["what"], c["name"], c.get("detail", "")) for c in out]
+
+    def test_a_word_that_the_script_does_not_judge_is_told(self):
+        text, number = {"type": "string"}, {"type": "integer"}
+        for word, was, now in (
+            ("additionalProperties", None, False), ("additionalProperties", False, None), ("additionalProperties", True, False),
+            ("unevaluatedProperties", False, True), ("patternProperties", {"^x": text}, {"^x": number}),
+            ("not", {"required": ["a"]}, {"required": ["b"]}), ("if", text, number), ("then", text, None), ("else", None, text),
+            ("prefixItems", [text], [number]), ("contains", text, number), ("propertyNames", {"pattern": "a"}, {"pattern": "b"}),
+            ("dependentRequired", {"a": ["b"]}, {"a": ["c"]}), ("dependentSchemas", {"a": text}, {"a": number}), ("default", 1, 2),
+            ("default", None, False), ("default", {"title": "a"}, {"title": "b"}),
+            ("$schema", "a", "b"), ("$anchor", "a", "b"), ("a new word", 1, 2), ("items", False, None), ("items", [text], [number]),
+            ("properties", {"title": True}, {"title": False}), ("required", ["a"], ["b"]), ("required", None, ["a"]),
+        ):
+            for at, deep in (("", lambda sub: sub), ("a.b", lambda sub: {"properties": {"a": {"properties": {"b": sub}}}}),
+                             ("a[].oneOf[1]", lambda sub: {"properties": {"a": {"items": {"oneOf": [{"const": 1}, sub]}}}})):
+                with self.subTest(word=word, was=was, now=now, at=at):
+                    told = self.told_between(*(deep({} if value is None else {word: value}) for value in (was, now)))
+                    self.assertEqual(len(told), 1, told)
+                    self.assertTrue(told[0][1].startswith(at or "."[:word not in ("properties",)]), told)
+                    self.assertIn("title" if word == "properties" else word, " ".join(told[0]))
+
+    def test_the_words_that_are_not_compared_are_a_closed_list(self):
+        words = {"title": "a", "description": "a", "$comment": "a", "examples": ["a"], "deprecated": True, "$id": "a", "x-mark": 1}
+        for sub in ({}, {"properties": {"a": {}}}, {"additionalProperties": {}}, {"not": {}}, {"prefixItems": [{}]}, {"patternProperties": {"a": {}}}):
+            with self.subTest(sub=sub):
+                deep = json.loads(json.dumps(sub).replace("{}", json.dumps(words)))
+                self.assertEqual(self.told_between({"type": "object", **sub}, {"type": "object", **words, **deep}), [])
+
+    def test_two_places_with_names_alike_are_two(self):
+        text, number = {"type": "string"}, {"type": "integer"}
+        for was, now in (
+            ({"additionalProperties": text}, {"additionalProperties": number}), ({"definitions": {"title": text}}, {"definitions": {"title": number}}),
+            ({"$defs": {"x": text}, "properties": {"a": {"$defs": {"x": text}}}}, {"$defs": {"x": number}, "properties": {"a": {"$defs": {"x": text}}}}),
+            ({"$defs": {"x": {"not": text}}, "properties": {"a": {"$defs": {"x": {}}}}}, {"$defs": {"x": {}}, "properties": {"a": {"$defs": {"x": {}}}}}),
+            ({"properties": {"a.b": {"default": 1}, "a": {"properties": {"b": {}}}}}, {"properties": {"a.b": {"default": 2}, "a": {"properties": {"b": {}}}}}),
+            ({"$defs": {"A.b": text, "A": {"properties": {"b": text}}}}, {"$defs": {"A.b": number, "A": {"properties": {"b": text}}}}),
+            ({"definitions": {"x": text}, "properties": {"definitions": {"properties": {"x": text}}}},
+             {"definitions": {"x": number}, "properties": {"definitions": {"properties": {"x": text}}}}),
+            ({"$defs": {"x": text}, "properties": {"$defs": {"properties": {"x": text}}}},
+             {"$defs": {"x": text}, "properties": {"$defs": {"properties": {"x": number}}}}),
+        ):
+            with self.subTest(was=was):
+                self.assertEqual(len(self.told_between(was, now)), 1)
+
+    def test_a_bound_of_another_kind_is_a_change(self):
+        for word, was, now in (("exclusiveMinimum", True, 1), ("minLength", None, 3), ("maxLength", 5, None)):
+            with self.subTest(word=word):
+                self.assertEqual(len(self.told_between({word: was}, {word: now})), 1)
+        self.assertEqual(len(self.told_between({}, {"format": None})), 1)
+
+    def test_the_same_said_otherwise_is_no_change(self):
+        for was, now in (
+            ({"minimum": 1}, {"minimum": 1.0}), ({"default": 1}, {"default": 1.0}), ({"const": 2.0}, {"const": 2}), ({"enum": [1]}, {"enum": [1.0]}),
+            ({"not": {"required": ["a", "b"]}}, {"not": {"required": ["b", "a"]}}), ({"if": {"enum": [1, 2]}}, {"if": {"enum": [2, 1]}}),
+        ):
+            with self.subTest(was=was):
+                self.assertEqual(self.told_between(was, now), [])
+
+    def test_growth_in_the_values_of_a_map_is_an_addition(self):
+        def values(names, **more):
+            return {"type": "object", "properties": {"kind": {"enum": names}, **more}}
+        for hold in (lambda one: {"additionalProperties": one}, lambda one: {"definitions": {"x": one}},
+                     lambda one: {"properties": {"m": {"additionalProperties": {"additionalProperties": one}}}}):
+            with self.subTest(hold=hold({})):
+                self.reset_base(hold(values(["a"])))
+                self.head(lambda f: f.update({"log.schema.json": hold(values(["a", "b"], more={"type": "string"}))}))
+                out = self.changes("--kind", "minor")
+                self.assertEqual([(c["what"], c.get("marked")) for c in out], [("added", None)] * 2)
+
+    def test_a_long_value_is_cut_short(self):
+        (told,) = self.told_between({"default": "a" * 5000}, {"default": "a" * 5000 + "b"})
+        self.assertEqual(told[:2], ("changed", "."))
+        self.assertLess(len(told[2]), 400)
+        self.assertRegex(told[2], "^default: .*…")
+        # And shows where the two part, wherever that is.
+        shape = {"type": "object", "properties": {f"p{i}": {"type": "string"} for i in range(40)}}
+        other = json.loads(json.dumps(shape).replace('"p33": {"type": "string"}', '"p33": {"type": "integer"}'))
+        (told,) = self.told_between({"not": shape}, {"not": other})
+        self.assertRegex(told[2], 'p33.*"string".* -> .*p33.*"integer"')
+        # Keys in another order don't hide it.
+        turned = {"type": "integer", "minimum": 0, "description": "x"}
+        (told,) = self.told_between({"not": {"minimum": 0, "type": "string"}}, {"not": turned})
+        self.assertRegex(told[2], '"string".* -> .*"integer"')
+
+    def test_a_shape_that_is_new_beside_an_old_one_is_not_judged(self):
+        text = {"type": "string"}
+        for was, now, marked in (
+            ({}, {"allOf": [{"required": ["a"]}]}, True), ({"allOf": [text]}, {"allOf": [text, {"minLength": 3}]}, True),
+            ({}, {"oneOf": [text]}, True), ({"oneOf": [text]}, {"oneOf": [text, {"type": "integer"}]}, False),
+            ({}, {"items": text}, True), ({}, {"properties": {"a": {"items": text, "allOf": [text]}}}, False),
+        ):
+            with self.subTest(was=was, now=now):
+                self.reset_base(was)
+                self.head(lambda f: f.update({"log.schema.json": now}))
+                out = self.changes("--kind", "minor")
+                self.assertTrue(out)
+                self.assertEqual(any(c.get("marked") for c in out), marked, out)
+
     def test_schema_file_added_and_removed(self):
         def change(f):
             del f["status.schema.json"]

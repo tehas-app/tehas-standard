@@ -81,7 +81,7 @@ pointer was the one line of `.tehas/coding-standard`; it is read only for
 `v1`, and the two files are never kept at once. `v1`, or no file, is the
 code as it was before its first refactoring runs: the test says it is
 skipped and passes; `--force` runs v2's checks anyway, to see the counts.
-Any other value, a file with no `[standard]` table, an unknown key in it,
+A value of another form, a file with no `[standard]` table, an unknown key in it,
 and a symlink are refused. `[platform]` names the toolchains, each at a
 major the standard allows; the other tables of `tehas.toml` have other
 owners. Both files are read once.
