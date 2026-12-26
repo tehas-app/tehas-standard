@@ -1488,6 +1488,64 @@ any annex; it names no annex.
    program and cannot be taken from another build. Each architecture's
    tarball SHOULD carry the same plugin roots, byte for byte. An annex
    with no plugin packs the program alone, under the same top folder.
+
+   **Several programs.** An annex whose work is more than one task ships
+   a program for each (architecture rule A8) in the one tarball, so that
+   they are of one version and signed together. Such a package holds the
+   further programs beside the main one, eight at the most with it, and
+   one file more at its top:
+
+   ```
+   bin/<further>                        each further program, a regular file, mode 0755
+   PROGRAMS                             every file under bin/, the lines sha256sum writes
+   ```
+
+   `PROGRAMS` names every file under `bin/` by its path from the top
+   folder, the main program included, each once and sorted by path as
+   bytes. It is there exactly when there is more than one program: a
+   package with one MUST NOT hold it. It is what it was before and judged
+   as before: the mode of its one program in the archive is not read, on
+   purpose, as the vouching party sets the mode itself. Every
+   program is named by the one grammar, lower-case ASCII letters, digits
+   and single hyphens, a letter first and no hyphen last, 64 at the most,
+   and never `plugin`.
+
+   The several programs of a package are all built from the one `COMMIT`,
+   and the release workflow asks each for its `--version` before it packs,
+   on a machine that runs it. C10 of [contracts.md](contracts.md) demands
+   the part's whole version: `<program> <version>`, the tag's without its
+   `v`, prerelease part included; `+<commit>` MAY follow, all 40 digits of
+   `COMMIT`. In an annex's alphas and betas, up to but not including its
+   first release candidate, a program MAY leave the prerelease part out,
+   but only with the commit:
+   `<program> <major>.<minor>.<patch>+<commit>`. The workflow packs none
+   that says anything else. So under a prerelease tag the three numbers
+   alone are refused: they do not tell one prerelease's program from the
+   next one's. The vouching party need not ask; it MAY ask each again as
+   it installs, as the annex's own user, before the new set is in force.
+
+   The main program is the one the vouching party's entry for the annex
+   names. The vouching party puts all programs of a release together into
+   a folder of that release's own, and writes nothing to it afterwards.
+   It starts the main program from there, and none of the others itself.
+   A new release is a new folder, whole before anything points to it:
+   written over the old one, it would have a running main program start a
+   further program of another release. A link to the main program is turned
+   by a rename, and going back is turning it back. A folder stays as long as a
+   program of it runs. The main program finds the others in the folder it
+   was started from: it MAY be reached by a link, which it follows once,
+   as it starts, and never again, as the link may by then lead to the
+   next release.
+
+   The folder is on no path where a program of the system is looked for,
+   as one named like a program of the system would run in its place; only
+   the link to the main one may lie there. The vouching party writes each
+   program 0755 and root's own, and takes no owner and no mode from the
+   archive.
+
+   An annex ships several programs only to a vouching party that takes
+   them, and its requires file (item 5) says so in the form that party's
+   shape has for it. Until the shape has one, the annex ships one program.
 4. **The claim.** The release workflow writes three fields into each
    packed manifest, from its own inputs and never from the source tree:
    `requires.annex` `{"<annex>": "<major>.<minor>"}` of the tag (`2.0`
@@ -1502,7 +1560,10 @@ any annex; it names no annex.
    party's API and what it serves, the program's own answer. Its shape is
    the vouching party's (§12). The vouching party reads it before the
    tarball, and refuses a release that does not fit it, or carries none,
-   before it downloads the tarball.
+   before it downloads the tarball. It also refuses a requires file that
+   names a key or an API it does not know, and never passes over one: so a
+   release that needs something newer is refused by an older vouching
+   party before the download.
 6. **Signing.** The release workflow signs each tarball and the requires
    file with the annex's release key, in the minisign format, each with
    the trusted comment `<repository> <tag> <file>`, `<file>` the asset's
@@ -1541,7 +1602,15 @@ any annex; it names no annex.
       it `VERSION` is there, the tag on its one line, and `COMMIT` and
       `LICENSE` are there, each a regular file; the program is there
       once, a regular file under `bin/`; every other entry sits under
-      `plugin/`, and no file sits directly under it.
+      `plugin/`, and no file sits directly under it. Further programs are
+      there only with `PROGRAMS`, a regular file, which ends with a
+      newline, names every file under `bin/` once, sorted, and nothing
+      that is not there, and whose every digest holds; with one program
+      there is no `PROGRAMS`. Where there are several, each one's mode in
+      the archive is 0755, with no setuid, setgid or sticky bit. With the
+      main one they are eight at the most, and all together stay under
+      the cap for one. A vouching party that takes one program alone refuses a package with
+      more, whole.
    6. Each folder `plugin/<name>/` is named by the host's plugin name
       grammar and holds `tehas-plugin.json`, which holds each key once at
       every depth and names `<name>` as its `name`.
@@ -1562,14 +1631,15 @@ any annex; it names no annex.
        with it is §11's.
 
 *Informative:* `python3 -I tools/annex_package.py pack` writes the
-tarball named for the repository, with its top folder and the three
+tarball named for the repository, with its top folder and the
 files at its top, and its `.sha256`, from the repository, the built
-program and the claim's three inputs, the same bytes every time, and
+program or programs and the claim's three inputs, the same bytes every time, and
 checks them before it writes. `python3 -I tools/annex_package.py check` runs steps 1 and 3 to 11
 on a tarball, the signatures aside, and prints the vouched entry it earns.
 It reads the tar headers itself, as the vouching party's reader does, and
 refuses each form the two could read apart, so what it takes the
-vouching party takes. Both commands also refuse a program that is an
+vouching party takes, a package with several programs only one that takes
+several. Both commands also refuse a program that is an
 ELF file for another machine than the tarball's name says; the tool is
 stricter here than the steps. It leaves the signatures to minisign:
 `minisign -V -H -p <key> -m <file>`, with the trusted comment it prints
@@ -1578,7 +1648,9 @@ own, so nothing in this route is any one annex's.
 
 *Checked:* the annex's release workflow packs with the tool, or with its
 own packer whose tarballs the tool's check takes, and runs the check on
-each tarball before it signs. The vouching party's tests show a release
+each tarball before it signs. What each of several programs says as its
+version is the workflow's to look at: the tool runs no program, and
+neither command asks. The vouching party's tests show a release
 refused at each step of item 8, with nothing of it vouched for or run.
 
 *Patterns* ([patterns.md](patterns.md) §3, §8): parse, don't validate;

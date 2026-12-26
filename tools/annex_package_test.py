@@ -17,6 +17,7 @@ import tarfile
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -29,6 +30,8 @@ ANNEX, REPOSITORY, PROGRAM, TAG = "template", "tehas-annex-template", "tehas-tem
 REPO_ID, COMMIT = "R_kgDOTemplate", "0123456789abcdef0123456789abcdef01234567"
 TOP = f"{REPOSITORY}-{TAG}"
 TARBALL = f"{REPOSITORY}-{TAG}-linux-x86_64.tar.gz"
+# The tar of the template with one program, as the tool wrote it before it took more.
+ONE_PROGRAM = "747c482135fe53bb0df700a8cd73fae789adddaf0ecd49a920aa6f1c9558cd18"
 # The files the template's plugin root holds in its package, the index aside.
 PACKED = ["dist/view/index.html", "dist/view/notes.js", "skills/notes/SKILL.md", "tehas-plugin.json"]
 
@@ -47,7 +50,8 @@ def build(root):
 
 def tgz(entries, members=1, after=b""):
     """A gzipped tar of ENTRIES, each (name, kind, data): kind 'f' a file,
-    'd' a folder, 'l' a symbolic link to data. Owners 0, time 0."""
+    a number a file of that mode, 'd' a folder, 'l' a symbolic link to data.
+    Owners 0, time 0."""
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w", format=tarfile.PAX_FORMAT) as t:
         for name, kind, data in entries:
@@ -60,7 +64,7 @@ def tgz(entries, members=1, after=b""):
                 info.type, info.linkname = tarfile.SYMTYPE, data
                 t.addfile(info)
             else:
-                info.size, info.mode = len(data), 0o644
+                info.size, info.mode = len(data), kind if isinstance(kind, int) else 0o644
                 t.addfile(info, io.BytesIO(data))
     body = raw.getvalue() + after
     if members == 1:
@@ -827,6 +831,172 @@ class Machine(Case):
                 annex_package.check(at, annex=ANNEX, repository=REPOSITORY, program_name=PROGRAM, tag=TAG)
 
 
+class Programs(Case):
+    """A package with more than one program lists them all in PROGRAMS at
+    its top; a package with one has no such file. pack looks at the count
+    and at the size of them all before it reads, and check(), run on the
+    finished bytes at pack's end, looks again: without the early look the
+    late one refuses with the same words, so breaking the early one alone
+    turns no test red. Neither look may go."""
+
+    MORE = {"template-ctl": b"#!/bin/sh\necho ctl\n", "a-node": b"#!/bin/sh\necho node\n"}
+
+    def files(self, more=None):
+        """MORE as files on the disk, by the name each gets under bin/."""
+        made = {}
+        for i, (name, data) in enumerate((self.MORE if more is None else more).items()):
+            made[name] = os.path.join(self.tmp, f"built-{i}")
+            with open(made[name], "wb") as f:
+                f.write(data)
+        return made
+
+    def listed(self, programs, lines=None, extra=()):
+        """The entries of a package that holds PROGRAMS, by name, with
+        LINES as its PROGRAMS file, or the right one."""
+        if lines is None:
+            lines = "".join(f"{sha(programs[n])}  bin/{n}\n" for n in sorted(programs))
+        held = [e for e in package(root()) if not e[0].startswith(f"{TOP}/bin/")]
+        held += [(f"{TOP}/bin/{n}", 0o755, data) for n, data in programs.items()]
+        return held + [(f"{TOP}/PROGRAMS", "f", lines.encode())] + list(extra)
+
+    def test_several_programs_pack_and_check(self):
+        at = self.pack(more=self.files())
+        with tarfile.open(at) as t:
+            names = t.getnames()
+            self.assertEqual([n for n in names if n.startswith(f"{TOP}/bin/")],
+                             [f"{TOP}/bin/{PROGRAM}", f"{TOP}/bin/a-node", f"{TOP}/bin/template-ctl"])
+            for n in (PROGRAM, *self.MORE):
+                self.assertEqual(t.getmember(f"{TOP}/bin/{n}").mode, 0o755)
+            self.assertEqual(t.getmember(f"{TOP}/PROGRAMS").mode, 0o644)
+            said = t.extractfile(f"{TOP}/PROGRAMS").read().decode()
+        all_of_them = {PROGRAM: b"#!/bin/sh\necho template\n", **self.MORE}
+        self.assertEqual(said, "".join(f"{sha(all_of_them[n])}  bin/{n}\n" for n in sorted(all_of_them)))
+        self.assertEqual(self.check(at), self.check(self.pack(out=os.path.join(self.tmp, "one"))),
+                         "what is vouched for names no program")
+
+    def test_the_order_they_are_given_in_changes_nothing(self):
+        files = self.files()
+        with open(self.pack(more=files), "rb") as f:
+            once = f.read()
+        shutil.rmtree(self.out)
+        with open(self.pack(more=dict(reversed(files.items()))), "rb") as f:
+            self.assertEqual(f.read(), once)
+
+    def test_one_program_packs_the_bytes_it_always_did(self):
+        with gzip.open(self.pack(more={})) as f:
+            self.assertEqual(sha(f.read()), ONE_PROGRAM)
+
+    def test_the_main_program_is_one_of_them(self):
+        at = self.write(self.listed(self.MORE))
+        self.refused_check(at, f"holds no bin/{PROGRAM}")
+        for name in self.MORE:
+            self.assertEqual(self.check(at, program_name=name)["annex"], ANNEX)
+
+    def test_a_list_that_does_not_fit_what_is_there_is_refused(self):
+        both = {PROGRAM: b"one", "other": b"two"}
+        line = {n: f"{sha(d)}  bin/{n}\n" for n, d in both.items()}
+        in_order = "".join(line[n] for n in sorted(both))
+        for lines, said in (
+                (line[PROGRAM], "does not name bin/other"),
+                (in_order + f"{sha(b'x')}  bin/zz\n", "names bin/zz, which is not there"),
+                (in_order.replace(sha(b"two"), sha(b"x")), "bin/other is not the one"),
+                ("".join(line[n] for n in sorted(both, reverse=True)), "sorted"),
+                (line["other"] * 2 + line[PROGRAM], "sorted"),
+                (in_order[:-1], "newline"), ("", "newline"),
+                (in_order + "\n", "sha256sum"),
+                (in_order.replace("  bin/", " *bin/"), "sha256sum"),
+                (in_order.replace("  bin/", "  ./bin/"), "sha256sum"),
+                (in_order.replace("\n", "\r\n"), "sha256sum"),
+                (in_order.upper(), "sha256sum")):
+            with self.subTest(said=said, lines=lines[-90:]):
+                self.refused_check(self.write(self.listed(both, lines)), said)
+
+    def test_a_list_beside_one_program_is_refused(self):
+        self.refused_check(self.write(self.listed({PROGRAM: b"one"})), "one program")
+
+    def test_a_list_that_is_a_folder_or_there_twice_is_refused(self):
+        both = {PROGRAM: b"one", "other": b"two"}
+        self.refused_check(self.write(self.listed(both, extra=[(f"{TOP}/PROGRAMS", "f", b"")])), "twice")
+        held = [e for e in self.listed(both) if e[0] != f"{TOP}/PROGRAMS"]
+        self.refused_check(self.write(held + [(f"{TOP}/PROGRAMS", "d", b"")]), "not a regular file")
+
+    def test_what_is_no_program_under_bin_is_refused(self):
+        both = {PROGRAM: b"one", "other": b"two"}
+        for path, kind, data, said in (("bin/Other", "f", b"", "program name"), ("bin/plugin", "f", b"", "program name"),
+                                       ("bin/a/b", "f", b"", "program name"), ("bin/.x", "f", b"", "program name"),
+                                       ("bin/more/", "d", b"", "not a regular file"),
+                                       ("bin/more", "l", "other", "not a regular file"),
+                                       ("bin/other", "f", b"two", "more than one other")):
+            with self.subTest(path=path, kind=kind):
+                self.refused_check(self.write(self.listed(both, extra=[(f"{TOP}/{path}", kind, data)])), said)
+
+    def test_every_program_is_0755_in_the_archive(self):
+        both = {PROGRAM: b"one", "other": b"two"}
+        for which in both:
+            for mode in (0o644, 0o700, 0o777, 0o4755, 0o2755, 0o1755):
+                with self.subTest(which=which, mode=oct(mode)):
+                    entries = [(p, mode if p == f"{TOP}/bin/{which}" else kind, data)
+                               for p, kind, data in self.listed(both)]
+                    self.refused_check(self.write(entries), f"bin/{which} has mode {mode:04o}, not 0755")
+
+    def test_a_built_programs_own_mode_is_not_packed(self):
+        files = self.files()
+        for at in (self.program, *files.values()):
+            os.chmod(at, 0o4700)
+        with tarfile.open(self.pack(more=files)) as t:
+            for n in (PROGRAM, *files):
+                self.assertEqual(t.getmember(f"{TOP}/bin/{n}").mode, 0o755)
+
+    def test_every_program_is_for_the_machine(self):
+        self.refused_pack("a-node is for aarch64", program_name="z", more=self.files({"a-node": elf(183)}))
+        self.refused_pack("other is for aarch64", more=self.files({"other": elf(183)}))
+        self.refused_pack("other is for x86_64", arch="aarch64", more=self.files({"other": elf(62)}))
+        self.refused_check(self.write(self.listed({PROGRAM: elf(62), "other": elf(183)})), "other is for aarch64")
+
+    def test_the_caps_hold_for_all_of_them_together(self):
+        most = annex_package.PROGRAMS_MAX
+        many = {PROGRAM: b"", **{f"p{i}": b"" for i in range(most)}}
+        self.refused_pack(f"more than {most} programs", more=self.files({n: b"" for n in many if n != PROGRAM}))
+        self.refused_check(self.write(self.listed(many)), f"more than {most} programs")
+        del many["p0"]
+        self.assertEqual(self.check(self.write(self.listed(many)))["annex"], ANNEX)
+        with mock.patch.object(annex_package, "PROGRAM_MAX", 40):
+            self.assertEqual(self.check(self.write(self.listed({PROGRAM: b"a" * 20, "other": b"b" * 20})))["tag"], TAG)
+            self.refused_check(self.write(self.listed({PROGRAM: b"a" * 20, "other": b"b" * 21})), "more than the 40 bytes")
+            shutil.rmtree(self.out)
+            self.refused_pack("more than", more=self.files({"other": b"b" * 21}))
+
+    def test_a_further_program_that_can_not_be_packed_is_refused(self):
+        good = self.files()
+        for name in ("plugin", "../x", "Ctl", ""):
+            with self.subTest(name):
+                self.refused_pack("program name", more={name: good["a-node"]})
+        self.refused_pack("twice", more={PROGRAM: good["a-node"]})
+        self.refused_pack("no program", more={"other": os.path.join(self.tmp, "missing")})
+        link = os.path.join(self.tmp, "a-link")
+        os.symlink(self.program, link)
+        self.refused_pack("not a regular file", more={"other": link})
+
+    def test_the_command_line_takes_each_with_its_name(self):
+        files = self.files()
+        ours = ["--annex", ANNEX, "--repository", REPOSITORY, "--program-name", PROGRAM, "--tag", TAG]
+        pack = ["pack", "--root", self.tree, "--program", self.program, "--arch", "x86_64", "--repo-id", REPO_ID,
+                "--commit", COMMIT, "--out", self.out, *ours]
+        more = [x for n, at in files.items() for x in ("--with-program", f"{n}={at}")]
+        out, err = io.StringIO(), io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual(annex_package.main(pack + more), 0, err.getvalue())
+            self.assertEqual(annex_package.main(["check", os.path.join(self.out, TARBALL), *ours]), 0, err.getvalue())
+        for bad, said in ((more + more[:2], "a second time"), (["--with-program", "other"], "NAME=FILE"),
+                          (["--with-program", "=" + files["a-node"]], "NAME=FILE"), (["--with-program", "other="], "NAME=FILE")):
+            with self.subTest(bad=bad[-2:]):
+                err = io.StringIO()
+                with self.assertRaises(SystemExit) as e, redirect_stderr(err):
+                    annex_package.main(pack + bad)
+                self.assertEqual(e.exception.code, 2)
+                self.assertIn(said, err.getvalue())
+
+
 class Main(Case):
     def run_main(self, *argv):
         out, err = io.StringIO(), io.StringIO()
@@ -879,11 +1049,12 @@ class Main(Case):
 USTAR, GNU, OLD = b"ustar\x0000", b"ustar  \x00", b"\x00" * 8
 
 
-def header(name, typeflag=b"0", size=0, prefix=b"", magic=USTAR, signed=False, size_field=None):
+def header(name, typeflag=b"0", size=0, prefix=b"", magic=USTAR, signed=False, size_field=None,
+           mode=b"0000644\x00"):
     h = bytearray(512)
     name = name if isinstance(name, bytes) else name.encode()
     h[0:len(name)] = name
-    h[100:108] = b"0000644\x00"
+    h[100:108] = mode
     h[108:116] = b"0000000\x00"
     h[116:124] = b"0000000\x00"
     h[124:136] = size_field if size_field is not None else f"{size:011o}\x00".encode()
@@ -939,6 +1110,35 @@ class Raw(Case):
 
     def test_a_raw_package_holds(self):
         self.check(self.write(gz(tar_of(self.good()))))
+
+    def test_a_mode_field_readers_take_apart_is_refused_with_several_programs(self):
+        two = {PROGRAM: b"one", "other": b"two"}
+        lines = "".join(f"{sha(two[n])}  bin/{n}\n" for n in sorted(two)).encode()
+        rest = raw_entries([e for e in package(root()) if not e[0].startswith(f"{TOP}/bin/")])
+        one = member(f"{TOP}/bin/{PROGRAM}", b"one", mode=b"0000755\x00")
+
+        def at(mode):
+            return self.write(gz(tar_of(rest, member(f"{TOP}/PROGRAMS", lines), one,
+                                        member(f"{TOP}/bin/other", b"two", mode=mode))))
+        self.check(at(b"0000755\x00"))
+        self.check(at(b"   755 \x00"))
+        for mode in (b"\x00\x000755\x00\x00", b"\x00" * 5 + b"755", b" \x00 755 \x00", b"\x80" + b"\x00" * 5 + b"\x01\xed",
+                     b"\x00" * 8, b"0000955\x00"):
+            with self.subTest(mode):
+                self.refused_check(at(mode), "the mode field")
+
+    def test_one_program_is_judged_as_it_was(self):
+        """What std5 took before a package could hold more: no reader takes
+        a mode from the archive, and bin may be there with a slash and
+        without."""
+        rest = raw_entries([e for e in package(root()) if not e[0].startswith(f"{TOP}/bin/")])
+        for mode in (b"0000644\x00", b"0004755\x00", b"\x00" * 8, b"0000955\x00"):
+            with self.subTest(mode):
+                self.check(self.write(gz(tar_of(rest, member(f"{TOP}/bin/{PROGRAM}", b"one", mode=mode)))))
+        twice = member(f"{TOP}/bin/", typeflag=b"5") + member(f"{TOP}/bin", typeflag=b"5")
+        self.check(self.write(gz(tar_of(rest, twice, member(f"{TOP}/bin/{PROGRAM}", b"one")))))
+        self.refused_check(self.write(gz(tar_of(rest, member(f"{TOP}/bin/", typeflag=b"5") * 2,
+                                               member(f"{TOP}/bin/{PROGRAM}", b"one")))), "twice")
 
     def test_a_gnu_tarball_with_a_long_name_holds(self):
         rel = "dist/" + "a" * 120 + ".js"

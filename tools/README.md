@@ -178,7 +178,10 @@ Both subcommands take the repository's own name, which names the release
 file and its one top folder: the file is the repository's name with the
 tag and the platform, and the archive holds one top folder named for the
 repository and the tag, with the version, the commit and the licence at
-its top and the program under its `bin/`. `pack` takes the plugin roots
+its top and the program under its `bin/`. A further program is one more
+`--with-program <name>=<built program>` for `pack`, once for each: they
+stand beside the first under `bin/`, and `PROGRAMS` at the top lists them
+all. `check` needs no option for them. `pack` takes the plugin roots
 from `<repository>/plugin/`, built first by the repository's build
 command, writes the claim (`requires.annex`, `repo_id`, `commit`) into
 each packed manifest from its arguments, and writes the tarball and its
