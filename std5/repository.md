@@ -499,7 +499,9 @@ may be tagged at any grade, but no band may fall below the last grade's.
   refuse a release candidate or a final without a green run with proofs
   and property tests, and read the receipt when results came from a
   store; in the release gate the proofs jobs depend on every other job;
-  review checks the departure.
+  review checks the departure. The standard does not set the store's
+  form or the receipt's: a part says in `docs/architecture.md` where its
+  store is, who may write to it, and where its receipts are kept.
   Patterns: [patterns.md](patterns.md) §6.
 - **Decisions with weight are made in proved Rust.** A decision whose
   error costs more than a wrong screen, such as a permission, a

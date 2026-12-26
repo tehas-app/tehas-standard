@@ -6,3 +6,5 @@
   sample of the stored results, and a difference drops that Kani version's
   results. A result from a Kani version withdrawn for a soundness fault is
   never used. The gate keeps a receipt of where each result came from.
+  A part names where its store is, who may write to it and where its
+  receipts are kept; patterns.md §6 gains "Results reused by content".
