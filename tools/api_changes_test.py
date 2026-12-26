@@ -463,5 +463,277 @@ class WorkingTreeAndMissing(Base):
         self.assertIn("api_changes: git", err.getvalue())
 
 
+OPENAPI = """\
+openapi: 3.1.0
+info:
+  title: Things
+  version: 1.0.0
+security:
+  - person: []
+paths:
+  /things/{id}:
+    parameters:
+      - $ref: "#/components/parameters/id"
+    get:
+      summary: One thing.
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, maximum: 100}}
+      responses:
+        200:
+          description: The thing.
+          headers:
+            ETag: {schema: {type: string}}
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Thing"}
+        404: &problem
+          description: No such thing.
+          content:
+            application/problem+json:
+              schema: {$ref: problem.schema.json}
+    put:
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string}
+      responses:
+        204: {description: Kept.}
+        404: *problem
+    delete:
+      x-building: bin
+      responses:
+        204: {description: Gone.}
+components:
+  parameters:
+    id: {name: id, in: path, required: true, schema: {type: string}}
+  securitySchemes:
+    person: {type: http, scheme: bearer, description: A person.}
+  schemas:
+    Thing:
+      type: object
+      properties:
+        name: {type: string}
+        parts:
+          type: array
+          items: {$ref: "#/components/schemas/Thing"}
+"""
+GET, PUT = "GET /things/{id}", "PUT /things/{id}"
+
+
+class Routes(Base):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Repo(pathlib.Path(self.tmp.name))
+        self.repo.commit({"openapi.yaml": OPENAPI}, "v1.0.0")
+
+    def told(self, *pairs: tuple[str, str]) -> list[tuple[str, str, str, bool]]:
+        """What a minor says of the document with these words changed."""
+        text = OPENAPI
+        for old, new in pairs:
+            self.assertEqual(text.count(old), 1, old)
+            text = text.replace(old, new)
+        self.repo.commit({"openapi.yaml": text}, "head")
+        for change in self.changes("--kind", "patch"):
+            self.assertIn("marked", change)
+        return [(c["what"], c["name"], c.get("detail", ""), "marked" in c)
+                for c in self.changes("--kind", "minor")]
+
+    def test_an_added_answer_is_marked_in_a_patch_alone(self):
+        new = ("        204: {description: Kept.}\n",
+               "        204: {description: Kept.}\n        503: {description: Later.}\n")
+        self.assertEqual(self.told(new), [("added", f"{PUT} 503", "", False)])
+        self.assertEqual(self.run_tool("--kind", "patch", "--strict")[0], 1)
+        self.assertEqual(self.run_tool("--kind", "minor", "--strict")[0], 0)
+        self.repo.commit({"openapi.yaml": OPENAPI}, "head")
+        self.assertEqual(self.run_tool("--kind", "patch", "--strict")[0], 0)
+
+    def test_each_part_of_a_route_is_compared(self):
+        limit = "        - {name: limit, in: query, schema: {type: integer, maximum: 100}}\n"
+        etag = "            ETag: {schema: {type: string}}\n"
+        body = "      requestBody:\n        content:"
+        for old, new, want in (
+            # A route.
+            ("    delete:\n      x-building: bin", "    delete:", [("added", "DELETE /things/{id}", "", False)]),
+            ("    put:\n", "    patch:\n",
+             [("added", "PATCH /things/{id}", "", False), ("removed", PUT, "", True)]),
+            # A parameter.
+            (limit, limit + "        - {name: q, in: query, schema: {type: string}}\n",
+             [("added", f"{GET} query q", "", False)]),
+            (limit, limit + "        - {name: q, in: query, required: true}\n",
+             [("added", f"{GET} query q", "required", True)]),
+            ("      parameters:\n" + limit, "", [("removed", f"{GET} query limit", "", True)]),
+            ("in: query,", "in: query, required: true,", [("changed", f"{GET} query limit", "now required", True)]),
+            ("in: query,", "in: header,",
+             [("added", f"{GET} header limit", "", False), ("removed", f"{GET} query limit", "", True)]),
+            ("in: query,", "in: query, explode: false,",
+             [("changed", f"{GET} query limit", "explode: none -> false", True)]),
+            ("maximum: 100", "maximum: 50",
+             [("changed", f"{GET} query limit", "maximum: 100 -> 50, narrowed", True)]),
+            # One of the path counts for each of its methods.
+            ("required: true, schema: {type: string}", "required: true, schema: {type: integer}",
+             [("changed", f"{m} path id", 'type: "string" -> "integer"', True) for m in (GET, PUT)]),
+            # A body.
+            (body, "      requestBody:\n        required: true\n        content:",
+             [("changed", f"{PUT} body", "now required", True)]),
+            ("                name: {type: string}\n      resp", "                name: {type: string}\n"
+             "                note: {type: string}\n      resp",
+             [("added", f"{PUT} body application/json note", 'type "string"', False)]),
+            ("required: [name]\n              properties:\n",
+             "required: [name, note]\n              properties:\n                note: {type: string}\n",
+             [("added", f"{PUT} body application/json note", 'type "string", required', True)]),
+            ("required: [name]\n              properties:\n",
+             "required: [name]\n              properties:\n                note: {required: [a], properties: {a: {}}}\n",
+             [("added", f"{PUT} body application/json note", "", False),
+              ("added", f"{PUT} body application/json note.a", "required", False)]),
+            (body + "\n", body + "\n          text/plain: {}\n", [("added", f"{PUT} body text/plain", "", False)]),
+            # An answer.
+            ("        204: {description: Kept.}\n", "", [("removed", f"{PUT} 204", "", True)]),
+            (etag, "", [("removed", f"{GET} 200 header etag", "", True)]),
+            (etag, etag + "            Age: {required: true}\n",
+             [("added", f"{GET} 200 header age", "", False)]),
+            ("ETag: {schema: {type: string}}", "ETag: {schema: {type: integer}}",
+             [("changed", f"{GET} 200 header etag", 'type: "string" -> "integer"', True)]),
+            ("ETag", "etag", []),
+            ('schema: {$ref: "#/components/schemas/Thing"}\n', "{}\n".replace("{}", "example: 1"),
+             [("changed", f"{GET} 200 application/json", "no schema now", True)]),
+            # What a `$ref` into the document points to, also inside itself.
+            ("    Thing:\n      type: object\n      properties:\n",
+             "    Thing:\n      type: object\n      properties:\n        size: {type: integer}\n",
+             [("added", f"{GET} 200 application/json parts[].size", 'type "integer"', False),
+              ("added", f"{GET} 200 application/json size", 'type "integer"', False)][1:]),
+            ("$ref: problem.schema.json", "$ref: other.schema.json",
+             [("changed", f"{m} 404 application/problem+json",
+               '$ref: "problem.schema.json" -> "other.schema.json"', True) for m in (GET, PUT)]),
+            # Who may ask.
+            ("      security: []\n", "", [("changed", PUT, "security", True)]),
+            ("scheme: bearer", "scheme: basic", [("changed", GET, "security", True)]),
+            # Words.
+            ("One thing.", "A thing.", []),
+            ("description: A person.", "description: Somebody.", []),
+            ("title: Things", "title: Parts", []),
+        ):
+            with self.subTest(old=old, new=new):
+                self.assertEqual(self.told((old, new)), want)
+
+    def test_where_the_shape_stands_is_no_change(self):
+        inline = "schema: {type: string}}\n          content"
+        self.assertEqual(self.told((inline, "$ref: '#/components/headers/tag'}\n          content"),
+                                   ("components:\n", "components:\n  headers:\n    tag: {schema: {type: string}}\n")), [])
+
+    def test_a_change_in_many_places_is_told_once(self):
+        more = "".join(f"  /more/{i}:\n    get:\n      responses:\n        404: *problem\n" for i in range(3))
+        self.repo.commit({"openapi.yaml": OPENAPI.replace("components:\n", more + "components:\n")}, "v1.0.0")
+        text = OPENAPI.replace("components:\n", more + "components:\n").replace(
+            "            application/problem+json:\n", "            text/plain: {}\n            application/problem+json:\n")
+        self.repo.commit({"openapi.yaml": text}, "head")
+        change, = self.changes("--kind", "patch")
+        self.assertEqual((change["name"], change["detail"]),
+                         ("404 text/plain", "in 5 places, the first GET /more/0"))
+        self.assertIn("marked", change)
+
+    def test_a_document_at_one_commit_only_is_added_or_removed(self):
+        self.repo.commit({}, "head")
+        self.assertEqual(self.names("--kind", "minor"), {("openapi.yaml", "removed", "openapi.yaml")})
+        self.repo.commit({}, "v1.0.0")
+        self.repo.commit({"openapi.yaml": OPENAPI}, "head")
+        self.assertEqual(self.names(), {("openapi.yaml", "added", "openapi.yaml")})
+
+    def test_one_that_cannot_be_read_stops_the_run_at_the_head_and_is_said_at_the_base(self):
+        bad = OPENAPI.replace("title: Things", "title: Things: all")
+        self.repo.commit({"openapi.yaml": bad}, "head")
+        rc, out, err = self.run_tool()
+        self.assertEqual((rc, out), (2, ""))
+        self.assertIn("api/openapi.yaml at head: line 3, column 16: ", err)
+        self.repo.commit({"openapi.yaml": bad}, "v1.0.0")
+        self.repo.commit({"openapi.yaml": OPENAPI}, "head")
+        rc, out, _ = self.run_tool("--kind", "patch", "--strict")
+        self.assertEqual(rc, 0)
+        self.assertIn("The routes are not compared: api/openapi.yaml at v1.0.0: line 3, column 16: ", out)
+        self.assertIn("No other API changes.", out)
+        self.assertIn("line 3", json.loads(self.run_tool("--format", "json")[1])["note"])
+
+    def test_a_document_that_does_not_hold_together_is_refused(self):
+        for old, new, why in (
+            ("#/components/parameters/id", "#/components/parameters/no", "points to nothing"),
+            ("id: {name: id, in: path, required: true, schema: {type: string}}",
+             "id: {$ref: '#/components/parameters/id'}", "points to itself"),
+            ("    person: {type", "    robot: {type", "'person' is not in the document"),
+            ("paths:\n  /things/{id}:", "paths: [a]\nmore:\n  /things/{id}:", "`paths` is a map"),
+        ):
+            with self.subTest(why):
+                self.repo.commit({"openapi.yaml": OPENAPI.replace(old, new)}, "head")
+                rc, _, err = self.run_tool()
+                self.assertEqual(rc, 2)
+                self.assertIn(why, err)
+
+
+class YamlReader(unittest.TestCase):
+    def test_it_reads_what_json_says(self):
+        for text, want in (
+            ("a: 1", {"a": 1}),
+            ("---\na: -1.5e3 # more\n200: x", {"a": -1500.0, "200": "x"}),
+            ("a: true\nb: false\nc: null\nd:\ne: 'true'\nf: 1.0.0\ng: a#b\nh: http://x/y?z",
+             {"a": True, "b": False, "c": None, "d": None, "e": "true", "f": "1.0.0", "g": "a#b", "h": "http://x/y?z"}),
+            ("# head\na:\n  b:\n    c: 1\n\n  # between\n  d: 2\ne: 3\n", {"a": {"b": {"c": 1}, "d": 2}, "e": 3}),
+            ("a:\n- 1\n- 2\nb:\n  - c: 1\n    d: 2\n  - - 3\n    - 4\n  -\n    e: 5\n  -\n",
+             {"a": [1, 2], "b": [{"c": 1, "d": 2}, [3, 4], {"e": 5}, None]}),
+            ('"a b": 1\n\'c\' : 2\n/a/{b}: 3\n$ref: 4', {"a b": 1, "c": 2, "/a/{b}": 3, "$ref": 4}),
+            ("a: one\n  two\n\n  three # end\nb: x", {"a": "one two\nthree", "b": "x"}),
+            ('a: "one\n  two \\"q\\" \\u00e4\\n"\nb: \'it\'\'s\n\n  so\'', {"a": 'one two "q" \u00e4\n', "b": "it's\nso"}),
+            ("a: |\n  one\n    two\n\n  three\n\nb: |-\n  x\nc: |+\n  y\n\n",
+             {"a": "one\n  two\n\nthree\n", "b": "x", "c": "y\n\n"}),
+            ("a: >\n  one\n  two\n\n  three: 3 # no comment\n    more\n  four\nb: >-\n  x\n  y\nc: |2\n   z\n",
+             {"a": "one two\nthree: 3 # no comment\n  more\nfour\n", "b": "x y", "c": " z\n"}),
+            ("a: [1, 'b', \"c,\", d e, [f], {g: h}, ]\nb: {c: 1, \"d\":2, 'e': [], f: {}}\nc: [\n  x, # one\n  y\n]",
+             {"a": [1, "b", "c,", "d e", ["f"], {"g": "h"}], "b": {"c": 1, "d": 2, "e": [], "f": {}}, "c": ["x", "y"]}),
+            ("a: &one\n  b: 1\nc: *one\nd: &two x\ne:\n  - *two\n  - &three\n    f: 2\n  - *three",
+             {"a": {"b": 1}, "c": {"b": 1}, "d": "x", "e": ["x", {"f": 2}, {"f": 2}]}),
+            ("a: |\n  x", {"a": "x"}),
+        ):
+            with self.subTest(text):
+                read = ac.Yaml(text).read()
+                self.assertEqual(json.dumps(read), json.dumps(want))
+
+    def test_where_it_stops_is_told_to_the_column(self):
+        for text, where in (("a: b\n  c d: e", "line 2, column 6: "), ("a: b: c", "line 1, column 5: "),
+                            ("a:  %b", "line 1, column 5: "), ("a: [b, *c]", "line 1, column 8: "),
+                            ("a: 1\nb:\tc", "line 2, column 3: "), ("a: 'b' c", "line 1, column 7: ")):
+            with self.subTest(text), self.assertRaises(ac.Failure) as caught:
+                ac.Yaml(text).read()
+            self.assertTrue(str(caught.exception).startswith(where), caught.exception)
+
+    def test_what_it_does_not_take_is_refused_with_its_line(self):
+        for text, line, why in (
+            ("a: 1\n\tb: 2", 2, "a tab"), ("a: 1\r\nb: 2", 1, "character"),
+            ("a: 1\n<<: 2", 2, "'<<'"), ("a: {<<: 2}", 1, "'<<'"), ("a: 1\n? b", 2, "no key"), ("a: 1\n? b: 1", 2, "'?'"),
+            ("a: !x 1", 1, "'!'"), ("a: *b", 1, "no such"), ("a: &b 1\nc: &b 2", 2, "twice"), ("a: &b\n  c: *b", 2, "no such"),
+            ("a:\n  - &b c: 1", 2, "'&b'"), ("a: [*b]", 1, "inside brackets"), ("a: [&b c]", 1, "inside brackets"),
+            ("a: 1\nb: 2\na: 3", 3, "twice"), ("a: {b: 1, b: 2}", 1, "twice"), ("a: 1\n--- \nb: 2", 2, "second document"),
+            ("a: 1\n...", 2, "second document"), ("a: b: c", 1, "': '"), ("a: b\n  c: d", 2, "': '"), ("a: b:", 1, "': '"),
+            ("a: 'b' c", 1, "more after"), ("a: [b] c", 1, "more after"),
+            ("a: 'b", 1, "never ends"), ("a: 'b\nc'", 1, "never ends"), ("a: [b,\n  c", 1, "never ends"),
+            ("a: [b\n  c]", 2, "no ','"), ("a: [b: c]", 1, "no ','"), ("a: {b}", 1, "no key"), ("a: {b: }", 1, "no key"),
+            ("a: [,]", 1, "inside brackets"), ('a: "\\q"', 1, "quoted text"), ('a: "\\ud83d\\ude00"', 1, "half of a character"),
+            ("a:\n  b: 1\n c: 2", 3, "does not belong"), ("a:\n  - 1\n  b: 2", 3, "does not belong"), ("- a", 1, "is a map"),
+            ("a", 1, "is a map"), ("", 1, "is a map"), ("[a]", 1, "is a map"), ("a: |x\n  b", 1, "head of a text"),
+            ("a: |\n    \n  b", 3, "more blanks"), ("a: %b", 1, "'%'"), ("a: @b", 1, "'@'"), ("a: `b", 1, "'`'"),
+            ("a: 1 # b\n  c", 2, "does not belong"),
+            *((f"a: {w}", 1, "one reader of YAML") for w in ("no", "Yes", "on", "OFF", "~", "True", "NULL", "010",
+                                                             "0x1f", "1_000", "+1", ".5", "1.", ".inf", "12:30")),
+            ("a: [no]", 1, "one reader of YAML"), ("a: " + "[" * 99 + "]" * 99, 1, "levels"),
+            ("\n".join(" " * i + "a:" for i in range(99)), 62, "levels"),
+        ):
+            with self.subTest(text):
+                with self.assertRaises(ac.Failure) as caught:
+                    ac.Yaml(text).read()
+                self.assertTrue(str(caught.exception).startswith(f"line {line}, column "), caught.exception)
+                self.assertIn(why, str(caught.exception))
+
+
 if __name__ == "__main__":
     unittest.main()
