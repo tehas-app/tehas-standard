@@ -1515,25 +1515,37 @@ any annex; it names no annex.
    on a machine that runs it. C10 of [contracts.md](contracts.md) demands
    the part's whole version: `<program> <version>`, the tag's without its
    `v`, prerelease part included; `+<commit>` MAY follow, all 40 digits of
-   `COMMIT`. Before an annex's first release candidate, not in it, a program MAY
-   leave the prerelease part out, but only with the commit:
+   `COMMIT`. In an annex's alphas and betas, up to but not including its
+   first release candidate, a program MAY leave the prerelease part out,
+   but only with the commit:
    `<program> <major>.<minor>.<patch>+<commit>`. The workflow packs none
    that says anything else. So under a prerelease tag the three numbers
    alone are refused: they do not tell one prerelease's program from the
-   next one's.
+   next one's. The vouching party need not ask; it MAY ask each again as
+   it installs, as the annex's own user, before the new set is in force.
 
    The main program is the one the vouching party's entry for the annex
-   names. The vouching party puts the others beside it, where the main
-   program finds them, and starts none of them itself. It never puts them
-   on a path where a program of the system is looked for, as one named
-   like a program of the system would run in its place; the main one then
-   lies off that path too, and MAY be reached by a link on it, which it
-   resolves before it looks beside itself. The
-   vouching party writes each program 0755 and root's own, and takes no
-   owner and no mode from the archive. An annex ships several programs
-   only to a vouching party that takes them: its requires file (item 5)
-   says so, so that an older one refuses the release before it downloads
-   the tarball.
+   names. The vouching party puts all programs of a release together into
+   a folder of that release's own, and writes nothing to it afterwards.
+   It starts the main program from there, and none of the others itself.
+   A new release is a new folder, whole before anything points to it:
+   written over the old one, it would have a running main program start a
+   further program of another release. A link to the main program is turned
+   by a rename, and going back is turning it back. A folder stays as long as a
+   program of it runs. The main program finds the others in the folder it
+   was started from: it MAY be reached by a link, which it follows once,
+   as it starts, and never again, as the link may by then lead to the
+   next release.
+
+   The folder is on no path where a program of the system is looked for,
+   as one named like a program of the system would run in its place; only
+   the link to the main one may lie there. The vouching party writes each
+   program 0755 and root's own, and takes no owner and no mode from the
+   archive.
+
+   An annex ships several programs only to a vouching party that takes
+   them, and its requires file (item 5) says so in the form that party's
+   shape has for it. Until the shape has one, the annex ships one program.
 4. **The claim.** The release workflow writes three fields into each
    packed manifest, from its own inputs and never from the source tree:
    `requires.annex` `{"<annex>": "<major>.<minor>"}` of the tag (`2.0`
@@ -1548,7 +1560,10 @@ any annex; it names no annex.
    party's API and what it serves, the program's own answer. Its shape is
    the vouching party's (§12). The vouching party reads it before the
    tarball, and refuses a release that does not fit it, or carries none,
-   before it downloads the tarball.
+   before it downloads the tarball. It also refuses a requires file that
+   names a key or an API it does not know, and never passes over one: so a
+   release that needs something newer is refused by an older vouching
+   party before the download.
 6. **Signing.** The release workflow signs each tarball and the requires
    file with the annex's release key, in the minisign format, each with
    the trusted comment `<repository> <tag> <file>`, `<file>` the asset's
