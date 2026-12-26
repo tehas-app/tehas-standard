@@ -1505,14 +1505,25 @@ any annex; it names no annex.
    package with one MUST NOT hold it, and is what it was before. Every
    program is named by the one grammar, lower-case ASCII letters, digits
    and single hyphens, a letter first and no hyphen last, 64 at the most,
-   and never `plugin`. All are built from the one `COMMIT`. The release
-   workflow asks each for its `--version` (contracts.md C10) before it
-   packs, and packs none that names another version than the tag's.
+   and never `plugin`.
+
+   All are built from the one `COMMIT`, and the release workflow asks each
+   for its `--version` before it packs. C10 of [contracts.md](contracts.md)
+   demands the part's whole version: `<program> <version>`, the tag's
+   without its `v`, prerelease part included; `+<commit>` MAY follow, and
+   is then `COMMIT`'s. Until an annex's first release candidate a program
+   MAY leave the prerelease part out, but only with the commit:
+   `<program> <major>.<minor>.<patch>+<commit>`. The workflow packs none
+   that says anything else, the three numbers alone included: they do not
+   tell one prerelease's program from the next one's.
 
    The main program is the one the vouching party's entry for the annex
    names. The vouching party puts the others beside it, where the main
-   program finds them, never on a path where a program of the system is
-   looked for, and starts none of them itself. An annex ships several
+   program finds them, and starts none of them itself. It never puts them
+   on a path where a program of the system is looked for, as one named
+   like a program of the system would run in its place. It writes each
+   program 0755 and root's own, and takes no owner and no mode from the
+   archive, the first program's as little as a further one's. An annex ships several
    programs only to a vouching party that takes them: its requires file
    (item 5) says so, so that an older one refuses the release before it
    downloads the tarball.
@@ -1573,9 +1584,11 @@ any annex; it names no annex.
       there only with `PROGRAMS`, a regular file, which ends with a
       newline, names every file under `bin/` once, sorted, and nothing
       that is not there, and whose every digest holds; with one program
-      there is no `PROGRAMS`. All programs together stay under the cap for
-      one. A vouching party that takes one program alone refuses a
-      package with more, whole.
+      there is no `PROGRAMS`. Where there are several, each one's mode in
+      the archive is 0755, with no setuid, setgid or sticky bit. They are
+      eight at the most, and all together stay under the cap for one. A
+      vouching party that takes one program alone refuses a package with
+      more, whole.
    6. Each folder `plugin/<name>/` is named by the host's plugin name
       grammar and holds `tehas-plugin.json`, which holds each key once at
       every depth and names `<name>` as its `name`.

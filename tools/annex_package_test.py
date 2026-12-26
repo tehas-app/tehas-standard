@@ -50,7 +50,8 @@ def build(root):
 
 def tgz(entries, members=1, after=b""):
     """A gzipped tar of ENTRIES, each (name, kind, data): kind 'f' a file,
-    'd' a folder, 'l' a symbolic link to data. Owners 0, time 0."""
+    a number a file of that mode, 'd' a folder, 'l' a symbolic link to data.
+    Owners 0, time 0."""
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w", format=tarfile.PAX_FORMAT) as t:
         for name, kind, data in entries:
@@ -63,7 +64,7 @@ def tgz(entries, members=1, after=b""):
                 info.type, info.linkname = tarfile.SYMTYPE, data
                 t.addfile(info)
             else:
-                info.size, info.mode = len(data), 0o644
+                info.size, info.mode = len(data), kind if isinstance(kind, int) else 0o644
                 t.addfile(info, io.BytesIO(data))
     body = raw.getvalue() + after
     if members == 1:
@@ -832,7 +833,11 @@ class Machine(Case):
 
 class Programs(Case):
     """A package with more than one program lists them all in PROGRAMS at
-    its top; a package with one has no such file."""
+    its top; a package with one has no such file. pack looks at the count
+    and at the size of them all before it reads, and check(), run on the
+    finished bytes at pack's end, looks again: without the early look the
+    late one refuses with the same words, so breaking the early one alone
+    turns no test red. Neither look may go."""
 
     MORE = {"template-ctl": b"#!/bin/sh\necho ctl\n", "a-node": b"#!/bin/sh\necho node\n"}
 
@@ -851,7 +856,7 @@ class Programs(Case):
         if lines is None:
             lines = "".join(f"{sha(programs[n])}  bin/{n}\n" for n in sorted(programs))
         held = [e for e in package(root()) if not e[0].startswith(f"{TOP}/bin/")]
-        held += [(f"{TOP}/bin/{n}", "f", data) for n, data in programs.items()]
+        held += [(f"{TOP}/bin/{n}", 0o755, data) for n, data in programs.items()]
         return held + [(f"{TOP}/PROGRAMS", "f", lines.encode())] + list(extra)
 
     def test_several_programs_pack_and_check(self):
@@ -925,8 +930,27 @@ class Programs(Case):
             with self.subTest(path=path, kind=kind):
                 self.refused_check(self.write(self.listed(both, extra=[(f"{TOP}/{path}", kind, data)])), said)
 
+    def test_every_program_is_0755_in_the_archive(self):
+        both = {PROGRAM: b"one", "other": b"two"}
+        for which in both:
+            for mode in (0o644, 0o700, 0o777, 0o4755, 0o2755, 0o1755):
+                with self.subTest(which=which, mode=oct(mode)):
+                    entries = [(p, mode if p == f"{TOP}/bin/{which}" else kind, data)
+                               for p, kind, data in self.listed(both)]
+                    self.refused_check(self.write(entries), f"bin/{which} has mode {mode:04o}, not 0755")
+
+    def test_a_built_programs_own_mode_is_not_packed(self):
+        files = self.files()
+        for at in (self.program, *files.values()):
+            os.chmod(at, 0o4700)
+        with tarfile.open(self.pack(more=files)) as t:
+            for n in (PROGRAM, *files):
+                self.assertEqual(t.getmember(f"{TOP}/bin/{n}").mode, 0o755)
+
     def test_every_program_is_for_the_machine(self):
-        self.refused_pack("is for aarch64", more=self.files({"other": elf(183)}))
+        self.refused_pack("a-node is for aarch64", program_name="z", more=self.files({"a-node": elf(183)}))
+        self.refused_pack("other is for aarch64", more=self.files({"other": elf(183)}))
+        self.refused_pack("other is for x86_64", arch="aarch64", more=self.files({"other": elf(62)}))
         self.refused_check(self.write(self.listed({PROGRAM: elf(62), "other": elf(183)})), "other is for aarch64")
 
     def test_the_caps_hold_for_all_of_them_together(self):

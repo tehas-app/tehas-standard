@@ -64,8 +64,8 @@ the vouching party takes. It checks the file's name,
 its `.sha256` beside it, the archive's rules, the one top folder
 `<repository>-<tag>/` holding `VERSION`, `COMMIT` and `LICENSE` at its top
 and the program once under `bin/`, further programs only when `PROGRAMS`
-lists them all, each for the architecture the file is named
-for where it is an ELF file, every other entry a regular file or a
+lists them all, each then of mode 0755 in the archive, all for the
+architecture the file is named for where they are ELF files, every other entry a regular file or a
 folder under `plugin/`, each plugin root holding
 what a release package holds, its index complete and holding, and each
 manifest's claim of this annex at this release, with one repository id and
@@ -454,7 +454,8 @@ def pax_records(data, at, name):
 
 
 def entries(raw, name):
-    """The members of the tar RAW, each (path bytes, type, data as stored),
+    """The members of the tar RAW, each (path bytes, type, data as stored,
+    the header's mode field),
     read header by header as the vouching party's reader reads them: a
     GNU long name or else a pax path over the header's path, a ustar prefix
     joined, a pax size over the header's. What that reader would read
@@ -522,7 +523,7 @@ def entries(raw, name):
                 joined = prefix.split(b"\x00", 1)[0]
                 path = (joined + b"/" if joined else b"") + path
         long_name = records = None
-        yield path, kind, data
+        yield path, kind, data, h[100:108]
 
 
 def contents(data, name, repository, tag, program):
@@ -547,9 +548,9 @@ def contents(data, name, repository, tag, program):
         raise Refused(f"{name} holds more than one gzip member, or bytes after it")
     arch = next(a for a in ARCHES if name == tarball_name(repository, tag, a))
     top = f"{repository}-{tag}/"
-    files, dirs, seen, tops, programs = {}, set(), set(), {}, {}
+    files, dirs, seen, tops, programs, modes = {}, set(), set(), {}, {}, {}
     count, size = 0, 0
-    for path, kind, body in entries(raw, name):
+    for path, kind, body, mode in entries(raw, name):
         shown = path.decode("utf-8", "replace")
         regular = kind in REGULAR
         folder = kind == FOLDER_TYPE
@@ -594,7 +595,7 @@ def contents(data, name, repository, tag, program):
                 raise Refused(f"{name} holds more than one {one}")
             if len(programs) == PROGRAMS_MAX:
                 raise Refused(f"{name} holds more than {PROGRAMS_MAX} programs")
-            programs[one] = body
+            programs[one], modes[one] = body, mode
             if sum(map(len, programs.values())) > PROGRAM_MAX:
                 raise Refused(f"{name}: with {one} it holds more than the {PROGRAM_MAX} bytes a program may be, "
                               f"or all of them together")
@@ -639,6 +640,10 @@ def contents(data, name, repository, tag, program):
     if program not in programs:
         raise Refused(f"{name} holds no {BIN}/{program}")
     programs_held(tops.get(PROGRAMS), programs, program, name)
+    for one in sorted(modes) if len(programs) > 1 else ():
+        held = modes[one].strip(b"  ").decode("ascii", "replace").lstrip("0").rjust(4, "0")
+        if held != "0755":
+            raise Refused(f"{name}: {BIN}/{one} has mode {held}, not 0755")
     for top_file in TOP_FILES:
         if top_file not in tops:
             raise Refused(f"{name} holds no {top_file} at the top of its top folder")
