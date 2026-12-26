@@ -693,9 +693,9 @@ def in_order(was: list, now: list, align: typing.Callable[[object, object], obje
     taken, left = set(), []
     texts: dict[str, list[int]] = {}
     for i, branch in reversed(list(enumerate(was))):
-        texts.setdefault(json.dumps(branch, sort_keys=True), []).append(i)
+        texts.setdefault(text_of(branch), []).append(i)
     for branch in now:
-        alike = texts.get(json.dumps(branch, sort_keys=True))
+        alike = texts.get(text_of(branch))
         match = alike.pop() if alike else None
         if match is None:
             left.append(branch)
@@ -755,7 +755,7 @@ def flatten(doc: object, path: str = "", required: bool = False,
         if key in doc:
             here[key] = doc[key]
     if "enum" in doc and isinstance(doc["enum"], list):
-        here["enum"] = sorted(json.dumps(v, sort_keys=True) for v in doc["enum"])
+        here["enum"] = sorted(map(text_of, doc["enum"]))
     walked = {**dict.fromkeys((*NESTED, *SINGLE), dict), "enum": list, "required": list,
               **dict.fromkeys(COMPOSITIONS, list), **dict.fromkeys(("type", "const", "$ref", *BOUNDS), object)}
     here["words"].update((key, value) for key, value in typing.cast(dict, bare(doc)).items()
@@ -769,7 +769,7 @@ def flatten(doc: object, path: str = "", required: bool = False,
         here["words"]["required"] = loose
     at = path or "."
     for name, sub in props.items():
-        below = named(name)
+        below = json.dumps(name) if name in NESTED else named(name)  # beside the keyword of that name
         flatten(sub, f"{path}.{below}" if path else below, name in needed, out, ("properties", at))
     for key, form in SINGLE.items():
         if isinstance(doc.get(key), dict):
@@ -779,7 +779,7 @@ def flatten(doc: object, path: str = "", required: bool = False,
             flatten(sub, f"{path}.{key}[{i}]" if path else f"{key}[{i}]", False, out, (key, at))
     for key in NESTED[1:]:
         for name, sub in doc[key].items() if isinstance(doc.get(key), dict) else ():
-            flatten(sub, f"{path}.{key}.{name}" if path else f"{key}.{name}", False, out, (key, at))
+            flatten(sub, f"{path}.{key}.{named(name)}" if path else f"{key}.{named(name)}", False, out, (key, at))
     return out
 
 

@@ -408,6 +408,11 @@ class Schemas(Base):
             ({"$defs": {"x": text}, "properties": {"a": {"$defs": {"x": text}}}}, {"$defs": {"x": number}, "properties": {"a": {"$defs": {"x": text}}}}),
             ({"$defs": {"x": {"not": text}}, "properties": {"a": {"$defs": {"x": {}}}}}, {"$defs": {"x": {}}, "properties": {"a": {"$defs": {"x": {}}}}}),
             ({"properties": {"a.b": {"default": 1}, "a": {"properties": {"b": {}}}}}, {"properties": {"a.b": {"default": 2}, "a": {"properties": {"b": {}}}}}),
+            ({"$defs": {"A.b": text, "A": {"properties": {"b": text}}}}, {"$defs": {"A.b": number, "A": {"properties": {"b": text}}}}),
+            ({"definitions": {"x": text}, "properties": {"definitions": {"properties": {"x": text}}}},
+             {"definitions": {"x": number}, "properties": {"definitions": {"properties": {"x": text}}}}),
+            ({"$defs": {"x": text}, "properties": {"$defs": {"properties": {"x": text}}}},
+             {"$defs": {"x": text}, "properties": {"$defs": {"properties": {"x": number}}}}),
         ):
             with self.subTest(was=was):
                 self.assertEqual(len(self.told_between(was, now)), 1)
@@ -420,7 +425,7 @@ class Schemas(Base):
 
     def test_the_same_said_otherwise_is_no_change(self):
         for was, now in (
-            ({"minimum": 1}, {"minimum": 1.0}), ({"default": 1}, {"default": 1.0}), ({"const": 2.0}, {"const": 2}),
+            ({"minimum": 1}, {"minimum": 1.0}), ({"default": 1}, {"default": 1.0}), ({"const": 2.0}, {"const": 2}), ({"enum": [1]}, {"enum": [1.0]}),
             ({"not": {"required": ["a", "b"]}}, {"not": {"required": ["b", "a"]}}), ({"if": {"enum": [1, 2]}}, {"if": {"enum": [2, 1]}}),
         ):
             with self.subTest(was=was):
