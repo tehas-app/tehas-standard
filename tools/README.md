@@ -5,7 +5,7 @@
   tests in `annex_package_test.py` ([std5/plugins.md](../std5/plugins.md)
   §11a). Its tests pack the template annex in `testdata/annex-template/`.
 - `api_changes.py`: the API changes between two commits of a part
-  (contracts C3).
+  (contracts C3), its lists, its JSON Schemas and its `openapi.yaml`.
 - `architecture.py`: the architecture script. It runs v2 and v2.1 and the
   draft v3 (coding standard §4 and §5, and
   [v3/architecture-script.md](../v3/architecture-script.md)), with its

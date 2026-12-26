@@ -139,12 +139,18 @@ building, and may change in any release.
 - **The delta is written by a tool, not by hand.** tehas-standard's
   `tools/api_changes.py` reads two commits' `api/` (the newest surface
   list, `commands.txt` and the other lists, every `*.schema.json`: each
-  field's type, enum, const and whether it is required) and writes what
-  was added, removed and changed. A part SHOULD run it:
+  field's type, enum, const and whether it is required; and
+  `openapi.yaml`: each route's parameters, body, answers, headers, schemas
+  and security) and writes what was added, removed and changed. A part SHOULD run it:
   - on every pull request, against the base, into the CI job summary;
   - in its release workflow, tag to tag, as the release notes' "API
     changes in vX.Y.Z", with `--from`, `--to` and `--strict`, so a removal
     or change in a minor, or any change in a patch, stops the tag.
+
+  It ends with 1 when something is not allowed, and with 2 when the changes
+  could not be judged, as by a file that can't be read. Both stop the tag:
+  a caller lets no status but 0 pass, and keeps it where it hands the text
+  on (`set -o pipefail` before `| tee`).
 
   A part copies the file at a tag of tehas-standard and does not edit it;
   a change is made here.
