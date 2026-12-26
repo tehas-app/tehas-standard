@@ -16,6 +16,9 @@
 - `dot_tehas.py`: moves a repository to `.tehas/` (`migrate`) and takes a
   version (`sync`), with its tests in `dot_tehas_test.py`
   ([v2/coding.md](../v2/coding.md) §4.4).
+- `library_test.py`: tests of std5's own check library (`std5/checks/`).
+  It stays here, as a repository vendors the script's tests alone;
+  `vendored_test.py` runs those beside nothing but the vendored files.
 - `release_notes.py`: checks a part's release notes file against the
   one shape of the standard (the opening line, the Changes and Known
   headings, each change's own pull request cited, the counted red
