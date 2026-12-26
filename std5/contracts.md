@@ -139,7 +139,7 @@ building, and may change in any release.
 - **The delta is written by a tool, not by hand.** tehas-standard's
   `tools/api_changes.py` reads two commits' `api/` (the newest surface
   list, `commands.txt` and the other lists, every `*.schema.json`: each
-  field's type, enum, const and whether it is required; and
+  field's words, but for the texts; and
   `openapi.yaml`: each route's parameters, body, answers, headers, schemas
   and security) and writes what was added, removed and changed. A part SHOULD run it:
   - on every pull request, against the base, into the CI job summary;

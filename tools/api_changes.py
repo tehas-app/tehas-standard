@@ -642,11 +642,27 @@ def direction(key: str, old: object, new: object) -> str:
 
 
 COMPOSITIONS = ("allOf", "anyOf", "oneOf")
-NESTED = ("properties", "$defs")
+NESTED = ("properties", "$defs", "definitions")
+SINGLE = {"items": "[]", "additionalProperties": ".*"}
+
+
+def text_of(value: object) -> str:
+    """A value as one text: the keys in order, and 1.0 as the 1 that it is."""
+    def level(one: object) -> object:
+        if isinstance(one, dict):
+            return {key: level(sub) for key, sub in one.items()}
+        if isinstance(one, list):
+            return [level(sub) for sub in one]
+        return int(one) if isinstance(one, float) and one.is_integer() else one
+    return json.dumps(level(value), sort_keys=True, ensure_ascii=False)
 
 
 def same(a: object, b: object) -> bool:
-    return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+    return text_of(a) == text_of(b)
+
+
+def differs(key: str, was: dict, now: dict) -> bool:
+    return (key in was) != (key in now) or not same(was.get(key), now.get(key))
 
 
 def aligned(base: object, head: object) -> object:
@@ -662,8 +678,9 @@ def aligned(base: object, head: object) -> object:
     for key in NESTED:
         if isinstance(base.get(key), dict) and isinstance(head.get(key), dict):
             out[key] = {name: aligned(base[key].get(name), sub) for name, sub in head[key].items()}
-    if isinstance(base.get("items"), dict) and isinstance(head.get("items"), dict):
-        out["items"] = aligned(base["items"], head["items"])
+    for key in SINGLE:
+        if isinstance(base.get(key), dict) and isinstance(head.get(key), dict):
+            out[key] = aligned(base[key], head[key])
     for key in COMPOSITIONS:
         was, now = base.get(key), head.get(key)
         if isinstance(was, list) and isinstance(now, list):
@@ -705,12 +722,15 @@ def bare(schema: object) -> object:
             out[key] = [bare(sub) for sub in value] if isinstance(value, list) else bare(value)
         elif key in MANY and isinstance(value, list):
             out[key] = [bare(sub) for sub in value]
+        elif key in ("required", "enum") and isinstance(value, list):  # their order says nothing
+            out[key] = sorted(value, key=text_of)
     return out
 
 
 def flatten(doc: object, path: str = "", required: bool = False,
             out: dict[str, dict] | None = None, via: tuple[str, str] | None = None) -> dict[str, dict]:
-    """Each property of a JSON Schema by its path: `a.b`, `a[]` for items.
+    """Each property of a JSON Schema by its path: `a.b`, `a[]` for items,
+    `a.*` for the values of a map.
 
     The root is `.`. Each branch of a composition has a path of its own,
     `oneOf[1].source`, so a change in one branch is never hidden by
@@ -736,7 +756,7 @@ def flatten(doc: object, path: str = "", required: bool = False,
             here[key] = doc[key]
     if "enum" in doc and isinstance(doc["enum"], list):
         here["enum"] = sorted(json.dumps(v, sort_keys=True) for v in doc["enum"])
-    walked = {"properties": dict, "items": dict, "$defs": dict, "enum": list, "required": list,
+    walked = {**dict.fromkeys((*NESTED, *SINGLE), dict), "enum": list, "required": list,
               **dict.fromkeys(COMPOSITIONS, list), **dict.fromkeys(("type", "const", "$ref", *BOUNDS), object)}
     here["words"].update((key, value) for key, value in typing.cast(dict, bare(doc)).items()
                          if not isinstance(value, walked.get(key, ())))
@@ -749,17 +769,17 @@ def flatten(doc: object, path: str = "", required: bool = False,
         here["words"]["required"] = loose
     at = path or "."
     for name, sub in props.items():
-        flatten(sub, f"{path}.{name}" if path else name, name in needed, out, ("properties", at))
-    items = doc.get("items")
-    if isinstance(items, dict):
-        flatten(items, f"{path}[]" if path else "[]", False, out, ("items", at))
+        below = named(name)
+        flatten(sub, f"{path}.{below}" if path else below, name in needed, out, ("properties", at))
+    for key, form in SINGLE.items():
+        if isinstance(doc.get(key), dict):
+            flatten(doc[key], path + form if path else form.removeprefix("."), False, out, (key, at))
     for key in ("allOf", "anyOf", "oneOf"):
         for i, sub in enumerate(doc.get(key, []) if isinstance(doc.get(key), list) else []):
             flatten(sub, f"{path}.{key}[{i}]" if path else f"{key}[{i}]", False, out, (key, at))
-    defs = doc.get("$defs")
-    if isinstance(defs, dict):
-        for name, sub in defs.items():
-            flatten(sub, f"$defs.{name}", False, out, ("$defs", at))
+    for key in NESTED[1:]:
+        for name, sub in doc[key].items() if isinstance(doc.get(key), dict) else ():
+            flatten(sub, f"{path}.{key}.{name}" if path else f"{key}.{name}", False, out, (key, at))
     return out
 
 
@@ -858,17 +878,17 @@ def diff_schema(where: str, base: dict[str, dict], head: dict[str, dict]
         if path not in base:
             link, above = head[path]["via"] or ("", "")
             is_one_more = link in ("anyOf", "oneOf") and any(one["via"] == (link, above) for one in base.values())
-            breaks = "" if above not in base or link in ("properties", "$defs") or is_one_more else NOT_JUDGED
+            breaks = "" if above not in base or link in NESTED or is_one_more else NOT_JUDGED
             told = (describe(head[path]), breaks)
             out.append(Change(where, "added", path, "; ".join(x for x in told if x), breaks=breaks))
             continue
         was, now = base[path], head[path]
         for key in ("type", "const", "$ref"):
-            if (key in was) != (key in now) or not same(was.get(key), now.get(key)):
+            if differs(key, was, now):
                 out.append(Change(where, "changed", path,
                                   f"{key}: {show(was.get(key))} -> {show(now.get(key))}"))
         for key in BOUNDS:
-            if was.get(key) != now.get(key):
+            if differs(key, was, now):
                 way = direction(key, was.get(key), now.get(key))
                 if way or key != "uniqueItems":
                     out.append(Change(where, "changed", path,
@@ -891,8 +911,8 @@ def diff_schema(where: str, base: dict[str, dict], head: dict[str, dict]
                               "now required" if now.get("required") else "now optional"))
         words, others = was["words"], now["words"]
         for key in sorted(words.keys() | others.keys()):
-            if (key in words) != (key in others) or not same(words.get(key), others.get(key)):
-                shown = parted(*(json.dumps(one[key], ensure_ascii=False) if key in one else "none" for one in (words, others)))
+            if differs(key, words, others):
+                shown = parted(*(text_of(one[key]) if key in one else "none" for one in (words, others)))
                 out.append(Change(where, "changed", path, f"{key}: {shown[0]} -> {shown[1]}"))
     return out
 
