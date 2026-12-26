@@ -9,6 +9,7 @@ import pathlib
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -54,6 +55,7 @@ class Repo:
 
     def __init__(self, root: pathlib.Path):
         self.root = root
+        self.beside: dict[str, object] = {}  # in each commit
         self.git("init", "-q")
 
     def git(self, *args: str) -> str:
@@ -67,6 +69,8 @@ class Repo:
         if api.exists():
             for p in api.iterdir():
                 p.unlink()
+        if self.beside:
+            files = {**self.beside, **files}
         api.mkdir(exist_ok=True)
         for name, body in files.items():
             text = body if isinstance(body, str) else json.dumps(body)
@@ -529,6 +533,7 @@ class Routes(Base):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.repo = Repo(pathlib.Path(self.tmp.name))
+        self.repo.beside = {name: {} for name in ("problem.schema.json", "other.schema.json")}
         self.repo.commit({"openapi.yaml": OPENAPI}, "v1.0.0")
 
     def told(self, *pairs: tuple[str, str]) -> list[tuple[str, str, str, bool]]:
@@ -648,10 +653,10 @@ class Routes(Base):
             ("{}", "{readOnly: true}", ""), ("{properties: {a: true}}", "{properties: {a: false}}", "a"),
             ("{additionalProperties: {type: string}}", "{additionalProperties: {type: integer}}", "*"),
             ("{patternProperties: {^a: {type: string}}}", "{patternProperties: {^a: {type: integer}}}", '{"^a"}'),
-            ("{not: {type: string}}", "{not: {type: integer}}", "not"),
-            ("{if: {type: string}}", "{if: {type: integer}}", "if"),
+            ("{not: {type: string}}", "{not: {type: integer}}", "(not)"),
+            ("{if: {type: string}}", "{if: {type: integer}}", "(if)"),
             ("{prefixItems: [{type: string}]}", "{prefixItems: [{type: integer}]}", "prefixItems[0]"),
-            ("{contains: {type: string}}", "{contains: {type: integer}}", "contains"),
+            ("{contains: {type: string}}", "{contains: {type: integer}}", "(contains)"),
             ("{allOf: [%s, {type: object}]}" % ref, "{allOf: [%s, {type: object, required: [name]}]}" % ref, "allOf[1]"),
             ("{discriminator: {propertyName: a}}", "{discriminator: {propertyName: b}}", ""),
         ):
@@ -686,6 +691,115 @@ class Routes(Base):
                 self.assertIn(("added", new, marked), body)
                 self.assertFalse([one for one in answer if one[2]])
 
+    def test_a_shape_that_a_discriminator_names_is_followed(self):
+        cat = "    Cat: {allOf: [{$ref: '#/components/schemas/Name'}, {properties: {lives: {type: %s}}}]}\n"
+        extra = (cat % "integer", cat % "string")
+        by_map = "{discriminator: {propertyName: k, mapping: {c: %s}}}"
+        for to in ("'#/components/schemas/Cat'", "Cat"):
+            for told in self.told_of(by_map % to, by_map % to, extra):
+                self.assertEqual(told, [("changed", "when c.allOf[1].lives", True)])
+        # Without a mapping the name of the shape is the value that is sent.
+        by_name = "{oneOf: [{$ref: '#/components/schemas/%s'}], discriminator: {propertyName: k}}"
+        dog = (extra[0], extra[0].replace("Cat", "Dog"))
+        for told in self.told_of(by_name % "Cat", by_name % "Dog", dog):
+            self.assertIn(("removed", "when Cat", True), told)
+        both = by_name.replace("propertyName: k", "propertyName: k, mapping: {c: '#/components/schemas/%s'}")
+        self.assertEqual(self.told_of(both % ("Cat", "Cat"), both % ("Dog", "Dog"), dog), [[], []])
+
+    def test_what_is_put_beside_a_shape_is_judged(self):
+        name = "{$ref: '#/components/schemas/Name'}"
+        for more in ("writeOnly: true", "nullable: true", "default: 1", "x: 1"):
+            for now in ("{$ref: '#/components/schemas/Name', %s}" % more, "{allOf: [%s, {%s}]}" % (name, more)):
+                with self.subTest(now=now):
+                    for told in self.told_of("{allOf: [%s, {}]}" % name if "allOf" in now else name, now):
+                        self.assertTrue([one for one in told if one[2]], told)
+        for was, now in (("{allOf: [{}, {}]}", "{allOf: [{}, {}, {contains: {type: string}}]}"),
+                         ("{type: string}", "{type: string, anyOf: [{maxLength: 3}]}")):
+            for told in self.told_of(was, now):
+                self.assertTrue([one for one in told if one[2]], told)
+        # An answer that promises more is an addition.
+        _, answer = self.told_of(name, "{$ref: '#/components/schemas/Name', required: [name], maxProperties: 3}")
+        self.assertEqual([one[2] for one in answer], [False])
+
+    def test_under_a_not_more_is_less(self):
+        for was, now in (
+            ("{not: {enum: [a]}}", "{not: {enum: [a, b]}}"),
+            ("{not: {anyOf: [{type: string}, {type: integer}]}}",
+             "{not: {anyOf: [{type: string}, {type: integer}, {type: boolean}]}}"),
+            ("{if: {properties: {a: {}}}}", "{if: {properties: {a: {}, b: {type: string}}}}"),
+        ):
+            with self.subTest(now=now):
+                for told in self.told_of(was, now):
+                    self.assertTrue(told)
+                    self.assertTrue(all(one[2] for one in told), told)
+
+    def test_no_two_places_have_one_name(self):
+        for word in ("not", "if", "then", "else", "contains", "propertyNames", "contentSchema"):
+            for form in ("{properties: {%s: {type: %s}}, %s: {type: boolean}}", "{properties: {a: {properties: "
+                         "{%s: {type: %s}}, %s: {type: boolean}}}}"):
+                with self.subTest(word=word):
+                    for told in self.told_of(form % (word, "string", word), form % (word, "integer", word)):
+                        self.assertEqual([(what, is_marked) for what, _, is_marked in told], [("changed", True)])
+        for told in self.told_of("{additionalProperties: true, unevaluatedProperties: false}",
+                                 "{unevaluatedProperties: false}"):
+            self.assertEqual(told, [("removed", "*", True)])
+        two = OPENAPI.replace("name: limit, in: query,", "name: a, in: query, schema: {type: string}}\n"
+                              "        - {name: a b, in: query, schema: {type: string}}\n"
+                              "        - {name: limit, in: query,")
+        self.assertNotEqual(two, OPENAPI)
+        self.repo.commit({"openapi.yaml": two}, "v1.0.0")
+        self.repo.commit({"openapi.yaml": OPENAPI}, "head")
+        self.assertEqual(self.names(), {("openapi.yaml", "removed", 'GET /things/{id} query a'),
+                                        ("openapi.yaml", "removed", 'GET /things/{id} query "a b"')})
+
+    def test_only_what_is_alike_is_told_as_one(self):
+        def doc(shape: str) -> str:
+            body = "requestBody: {content: {a/b: {schema: {properties: {%s}}}}}"
+            answer = "responses: {200: {content: {a/b: {schema: {properties: {%s}}}}}}"
+            return "openapi: 3.1.0\npaths:\n" + "".join(
+                f"  /{i}:\n    put:\n      {(body if i % 2 else answer) % (shape % ('string' if i < 8 else 'integer') if shape else '')}\n"
+                for i in range(16))
+        self.repo.commit({"openapi.yaml": doc("name: {type: %s}")}, "v1.0.0")
+        self.repo.commit({"openapi.yaml": doc("")}, "head")
+        told = [(c["name"], c["detail"]) for c in self.changes()]
+        self.assertEqual(sorted(told), [
+            ("name", 'type "integer"; in 4 places, the first PUT /10 200 a/b'),
+            ("name", 'type "integer"; in 4 places, the first PUT /11 body a/b'),
+            ("name", 'type "string"; in 4 places, the first PUT /0 200 a/b'),
+            ("name", 'type "string"; in 4 places, the first PUT /1 body a/b')])
+
+    def test_what_goes_whole_is_told_once(self):
+        put = "        404: *problem\n"
+        without = OPENAPI.replace(put, "")
+        self.assertNotEqual(without, OPENAPI)
+        for old, new, want in ((OPENAPI, without, "removed"), (without, OPENAPI, "added")):
+            self.repo.commit({"openapi.yaml": old}, "v1.0.0")
+            self.repo.commit({"openapi.yaml": new}, "head")
+            self.assertEqual(self.names(), {("openapi.yaml", want, "PUT /things/{id} 404")})
+        texts = [without.replace("204: {description: Kept.}", "204: {content: {'text/plain%s': {}}}" % more)
+                 for more in ("; charset=utf-8", ";charset=utf-8")]
+        self.repo.commit({"openapi.yaml": texts[0]}, "v1.0.0")
+        self.repo.commit({"openapi.yaml": texts[1]}, "head")
+        self.assertNotEqual(*texts)
+        self.assertEqual(self.changes(), [])
+
+    def test_one_more_way_in_is_an_addition(self):
+        one, two = "      security: [{person: []}]", "      security: [{person: []}, {}]"
+        for old, new, want in ((one, two, "added"), (two, one, "changed")):
+            texts = [OPENAPI.replace("      security: []", x) for x in (old, new)]
+            self.assertNotIn(OPENAPI, texts)
+            self.repo.commit({"openapi.yaml": texts[0]}, "v1.0.0")
+            self.repo.commit({"openapi.yaml": texts[1]}, "head")
+            told = [(c["what"], "marked" in c) for c in self.changes("--kind", "minor")]
+            self.assertEqual(told, [(want, want == "changed")])
+
+    def test_a_long_document_is_compared_in_seconds(self):
+        many = "{oneOf: [%s]}"
+        began = time.monotonic()
+        self.told_of(many % ", ".join(f"{{const: {i}}}" for i in range(1000)),
+                     many % ", ".join(f"{{const: {i}, type: integer}}" for i in range(1000)))
+        self.assertLess(time.monotonic() - began, 20)
+
     def test_the_same_said_in_another_way_is_no_change(self):
         ref = "{$ref: '#/components/schemas/Name'}"
         flat = "{properties: {name: {type: string}}}"
@@ -698,12 +812,15 @@ class Routes(Base):
              "{oneOf: [{type: integer}, {type: string, description: b}]}", ("", "")),
             ("{type: [string, 'null']}", "{type: ['null', string]}", ("", "")), ("{type: [string]}", "{type: string}", ("", "")),
             ("{items: true, nullable: false}", "true", ("", "")), ("{enum: [a, b]}", "{enum: [b, a]}", ("", "")),
+            ("{not: {enum: [a, b]}}", "{not: {enum: [b, a]}}", ("", "")),
             ("{$ref: '#/components/schemas/Tree'}", "{$ref: '#/components/schemas/Wood'}", loop[1:]),
         ):
             with self.subTest(was=was, now=now):
                 self.assertEqual(self.told_of(was, now, extra), [[], []])
         self.repo.commit({"openapi.yaml": OPENAPI}, "v1.0.0")
         for old, new in (
+            ("paths:\n", "paths:\n  x-a: text\n"),
+            ("      responses:\n        200", "      responses:\n        x-a: text\n        200"),
             ("in: query,", "in: query, style: form, explode: true, allowReserved: false,"),
             ("    person: {type", "    human: {type"),
         ):
@@ -722,7 +839,7 @@ class Routes(Base):
 
     def test_whatever_is_wrong_with_a_document_is_two_and_never_one(self):
         put = "openapi: 3.1.0\npaths:\n  /x:\n    put:\n      %s\n"
-        chain = "".join(f"    S{i}: {{$ref: '#/components/schemas/S{i + 1}'}}\n" for i in range(500))
+        chain = "".join(f"    S{i}: {{$ref: '#/components/schemas/S{i + 1}'}}\n" for i in range(500)) + "    S500: {}\n"
         all_of = "".join(f"    S{i}: {{properties: {{" + ", ".join(
             f"p{k}: {{$ref: '#/components/schemas/S{k}'}}" for k in range(12)) + "}}\n" for i in range(12))
         first = put % "requestBody: {content: {a/b: {schema: {$ref: '#/components/schemas/S0'}}}}"
@@ -733,6 +850,10 @@ class Routes(Base):
                      "openapi: 3\npaths: {/x: {$ref: x.yaml}}", put % "requestBody: {$ref: b.yaml}",
                      put % "parameters: [{$ref: p.json}]", put % "requestBody: {content: {a/b: {schema: {$ref: '#Cat'}}}}",
                      put % "requestBody: {$ref: '#/a', required: true}\na: {}",
+                     *(put % ("requestBody: {content: {a/b: {schema: {%s}}}}" % ref) for ref in (
+                         "$ref: shapes/a.schema.json", "$ref: a.yaml", "$ref: ../a.schema.json", "$ref: a.schema.json",
+                         "$ref: 'https://example.org/a.schema.json'", "$dynamicRef: '#a'", "$recursiveRef: '#'",
+                         "$id: a", "discriminator: {propertyName: a, mapping: {b: '#/no'}}")),
                      "a: " + "9" * 5000, "a: 1\nb: \udcff",
                      first + "components:\n  schemas:\n" + chain, first + "components:\n  schemas:\n" + all_of,
                      "a0: &a0 x\n" + twice):
@@ -747,6 +868,7 @@ class Routes(Base):
                         rc, out, _ = self.run_tool("--strict", "--kind", "patch", *more)
                         self.assertEqual(rc, 2 if ref == "head" else 0)
                         self.assertIn("could not be judged" if ref == "head" else "are not compared", out)
+                        self.assertNotIn("Recursion", out)
 
     def test_a_document_that_goes_is_told_also_when_the_released_one_can_t_be_read(self):
         self.repo.commit({"openapi.yaml": "a: b: c"}, "v1.0.0")

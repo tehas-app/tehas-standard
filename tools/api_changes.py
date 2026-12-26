@@ -26,16 +26,18 @@ What it reads, at each of the two commits (contracts C2 and C3):
 - `api/openapi.yaml`: each path and method, its parameters (those of the
   path count for each of its methods), its body, its answers by status with
   their headers, the schema of each of these by media type, and what a caller
-  has to bring to be let in. A `$ref` into the document is followed. One to a
-  file is read in a schema alone, and is kept as written, as that file is
-  compared by itself. A path or method that carries `x-building` is not
-  compared, like a command that is being built.
+  has to bring to be let in. A `$ref` into the document is followed, and so
+  is each shape that a discriminator names. A schema may refer to an
+  `api/*.schema.json` too: that reference is kept as written, as the file is
+  compared by itself. Any other reference is refused. A path or method that
+  carries `x-building` is not compared, like a command that is being built.
   A word that the script does not know is compared too, and a change of it is
   told as one. Not compared is only this: `title`, `summary`, `description`,
   `example`, `examples`, `externalDocs`, `$comment`, `deprecated`,
   `operationId`, `tags`, `servers`, `links`, `callbacks`, `webhooks`, `info`,
-  the names of security schemes and of components, a component that no route
-  uses, and other names that begin with `x-`.
+  `openapi`, `jsonSchemaDialect`, the names of security schemes and of
+  components, a component or an entry of `$defs` that nothing in a route
+  refers to, and other names that begin with `x-`.
   The script reads the part of YAML that such a document needs, and refuses
   any other with its line and column (class Yaml).
 
@@ -156,7 +158,7 @@ WORDS = {"true": True, "false": False, "null": None}
 ESCAPES = {'"': '"', "\\": "\\", "/": "/", "b": "\b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "0": "\0"}
 HEADER = re.compile(r"([|>])(?:([1-9])([-+]?)|([-+])([1-9]?))?")
 DEEP = 60
-MOST_PARTS = 500_000  # of a document, with all that is repeated or referred to
+MOST_PARTS = 100_000  # of a document, with all that is repeated or referred to
 
 
 class Yaml:
@@ -566,7 +568,8 @@ def load(tree: Tree) -> Api:
             api.schemas[name] = doc
         elif name == OPENAPI:
             try:
-                api.routes = OpenApi(Yaml(tree.read(name)).read()).routes()
+                api.routes = OpenApi(Yaml(tree.read(name)).read(),
+                                     [n for n in names if n.endswith(".schema.json")]).routes()
             except Exception as err:  # whatever is wrong with it, it can't be judged
                 api.unread = f"{tree.api}/{name} at {tree.ref or 'the working tree'}: {reason(err)}"
     return api
@@ -663,8 +666,12 @@ def aligned(base: object, head: object) -> object:
 def in_order(was: list, now: list, align: typing.Callable[[object, object], object]) -> list:
     slots: list[object] = [None] * len(was)
     taken, left = set(), []
+    texts: dict[str, list[int]] = {}
+    for i, branch in reversed(list(enumerate(was))):
+        texts.setdefault(json.dumps(branch, sort_keys=True), []).append(i)
     for branch in now:
-        match = next((i for i, b in enumerate(was) if i not in taken and same(b, branch)), None)
+        alike = texts.get(json.dumps(branch, sort_keys=True))
+        match = alike.pop() if alike else None
         if match is None:
             left.append(branch)
         else:
@@ -731,9 +738,10 @@ class Change:
     marked: str = ""  # why C3/C4 forbids it for this release, or empty
     breaks: str = ""  # why callers can't take it, though it is added
     part: str = ""  # of a route: what changed, without where
+    like: object = None  # of a route: what else makes two changes the same one
 
     def as_dict(self) -> dict:
-        return {k: v for k, v in self.__dict__.items() if v and k not in ("breaks", "part")}
+        return {k: v for k, v in self.__dict__.items() if v and k not in ("breaks", "part", "like")}
 
 
 def diff(base: Api, head: Api) -> list[Change]:
@@ -865,11 +873,13 @@ METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace", 
 TEXTS = ("title", "summary", "description", "example", "examples", "externalDocs", "$comment",
          "deprecated", "operationId", "tags")
 # The keywords of a schema that hold schemas: by name, one, or a list of them.
-BY_NAME = {"properties": ".{}", "patternProperties": ".{{{}}}", "dependentSchemas": ".if {}"}
+BY_NAME = {"properties": ".{}", "patternProperties": ".{{{}}}", "dependentSchemas": ".if {}", "mapping": ".when {}"}
 ONE = {"items": "[]", "additionalProperties": ".*", "unevaluatedItems": "[*]", "unevaluatedProperties": ".**",
-       **{key: f".{key}" for key in ("not", "if", "then", "else", "contains", "propertyNames", "contentSchema")}}
+       **{key: f"({key})" for key in ("not", "if", "then", "else", "contains", "propertyNames", "contentSchema")}}
 MANY = (*COMPOSITIONS, "prefixItems", "beside")
 MOST_REFS = 50
+# What, said of an answer beside its shape, only promises more.
+PROMISES = {"type", "enum", "const", "required", *BOUNDS}
 
 
 @dataclass
@@ -907,6 +917,12 @@ def listed(part: object, what: str) -> list:
     return part
 
 
+def named(name: str) -> str:
+    """A name as a part of a path: in quotes when it holds more than letters
+    and the like, so that no two places read alike."""
+    return name if re.fullmatch(r"[\w$@/-]+", name) else json.dumps(name, ensure_ascii=False)
+
+
 def rest(part: dict, *known: str) -> dict:
     """What a map says beside the keys that are known and the texts."""
     return {key: value for key, value in part.items()
@@ -914,9 +930,12 @@ def rest(part: dict, *known: str) -> dict:
 
 
 class OpenApi:
-    def __init__(self, doc: object):
+    def __init__(self, doc: object, files: typing.Iterable[str] = ()):
         self.doc = mapping(doc, "the document")
+        self.files = set(files)  # beside it, each compared by itself
         self.parts = 0
+        # Where these stand, `additionalProperties: true` says something.
+        self.is_counted = '"unevaluated' in json.dumps(doc)
 
     def routes(self) -> dict[str, Facts]:
         """Each public operation, `GET /a/{b}`, with its parts by name: "" for
@@ -925,6 +944,8 @@ class OpenApi:
         out: dict[str, Facts] = {}
         mapping(self.doc.get("components"), "`components`")
         for path, item in mapping(self.doc.get("paths"), "`paths`").items():
+            if path.startswith("x-"):
+                continue
             item = self.whole(item, path, is_item=True)
             for method in METHODS:
                 if method not in item:
@@ -977,7 +998,7 @@ class OpenApi:
         def media(above: str, part: dict) -> None:
             for kind, one in mapping(part.get("content"), f"{name} {above}: `content`").items():
                 one = self.whole(one, f"{name} {above} {kind}")
-                out[f"{above} {kind.lower()}"] = Part(rest(one, "schema"), shape(one))
+                out[f"{above} {kind.lower().replace(' ', '')}"] = Part(rest(one, "schema"), shape(one))
 
         def told(part: str, one: dict, style: str) -> None:
             style = one.get("style", style)
@@ -993,7 +1014,7 @@ class OpenApi:
             for one in listed(owner.get("parameters"), f"{name}: `parameters`"):
                 one = self.whole(one, f"{name}: a parameter")
                 where, called = str(one.get("in")), str(one.get("name"))
-                part = f"{where} {called.lower() if where == 'header' else called}"
+                part = f"{where} {named(called.lower() if where == 'header' else called)}"
                 for old in [old for old in out if old == part or old.startswith(part + " ")]:
                     del out[old]
                 told(part, one, "form" if where in ("query", "cookie") else "simple")
@@ -1002,6 +1023,8 @@ class OpenApi:
             out["body"] = Part({"required": body.get("required") is True, **rest(body, "required", "content")})
             media("body", body)
         for status, answer in mapping(deed.get("responses"), f"{name}: `responses`").items():
+            if status.startswith("x-"):
+                continue
             answer = self.whole(answer, f"{name} {status}")
             out[status] = Part(rest(answer, "headers", "content", "links"))
             media(status, answer)
@@ -1039,8 +1062,18 @@ class OpenApi:
         if isinstance(schema, bool):
             return {} if schema else {"nothing": True}
         out = rest(mapping(schema, "a schema"), "$defs", "definitions")
+        for key in ("$id", "$dynamicRef", "$recursiveRef"):
+            if key in out:
+                raise Failure(f"`{key}` is not read")
+        if "discriminator" in out:
+            self.told_apart(out)
         ref = out.get("$ref")
-        if isinstance(ref, str) and ref.startswith("#"):
+        if "$ref" in out and not (isinstance(ref, str) and ref.startswith("#")):
+            file = str(ref).split("#")[0].removeprefix("./")
+            if file not in self.files:
+                raise Failure(f"{ref}: a $ref to a file is read only to a *.schema.json that stands beside the document")
+            out["$ref"] = str(ref).removeprefix("./")
+        elif "$ref" in out:
             del out["$ref"]
             if len(seen) > MOST_REFS:
                 raise Failure(f"{ref}: more than {MOST_REFS} references, each in the one before")
@@ -1051,7 +1084,7 @@ class OpenApi:
             if key in out:
                 out[key] = {name: self.plain(sub, seen) for name, sub in mapping(out[key], f"`{key}`").items()}
         for key in ONE:
-            if out.get(key) is True and key.endswith(("tems", "Properties")):
+            if out.get(key) is True and not self.is_counted and key.endswith(("tems", "Properties")):
                 del out[key]
             elif key in out:
                 out[key] = self.plain(out[key], seen)
@@ -1071,6 +1104,25 @@ class OpenApi:
         if "enum" in out:
             out["enum"] = sorted({json.dumps(value, sort_keys=True) for value in listed(out["enum"], "`enum`")})
         return out
+
+
+    def told_apart(self, out: dict) -> None:
+        """Puts the shape for each value of a discriminator under `mapping`:
+        those it lists, and each branch by the name of its component, as that
+        is the value which is sent for it."""
+        one = mapping(out["discriminator"], "`discriminator`")
+        shapes = mapping(mapping(self.doc.get("components"), "`components`").get("schemas"), "`schemas`")
+        head = "#/components/schemas/"
+        listed_ = {value: head + to if to in shapes else to
+                   for value, to in mapping(one.get("mapping"), "`mapping`").items()}
+        for key in ("oneOf", "anyOf"):
+            for branch in listed(out.get(key), f"`{key}`"):
+                ref = branch.get("$ref") if isinstance(branch, dict) else None
+                if isinstance(ref, str) and ref.startswith(head) and ref not in listed_.values():
+                    listed_[ref.removeprefix(head)] = ref
+        out["discriminator"] = rest(one, "mapping")
+        if listed_:
+            out["mapping"] = {value: {"$ref": to} for value, to in listed_.items()}
 
 
 def paired(base: object, head: object) -> object:
@@ -1097,17 +1149,16 @@ def places(schema: dict | None, path: str = "", parent: str | None = None, via: 
     if schema is None:
         return out
     here = path or "."
-    named = schema.get("properties", {})
+    props = schema.get("properties", {})
     said = {key: value for key, value in schema.items()
             if key not in BY_NAME and key not in ONE and key not in MANY and key != "required"}
     needed = schema.get("required", [])
-    if (loose := [name for name in needed if name not in named]):
+    if (loose := [name for name in needed if name not in props]):
         said["required"] = loose
     out[here] = Node(said, parent, via, is_needed)
     for key, form in BY_NAME.items():
         for name, sub in schema.get(key, {}).items():
-            name_ = name if re.fullmatch(r"[\w$@/-]+", name) else json.dumps(name, ensure_ascii=False)
-            below = f"{path}{form.format(name_)}"
+            below = f"{path}{form.format(named(name))}"
             places(sub, below if path else below.removeprefix("."), here, key, key == "properties" and name in needed, out)
     for key, form in ONE.items():
         if key in schema:
@@ -1122,16 +1173,38 @@ REFUSED = "an asker without it is refused"
 NOT_JUDGED = "what it does is not judged"
 
 
+def way_up(path: str, shape: dict[str, Node]) -> list[Node]:
+    out = [shape[path]]
+    while (above := out[-1].parent) is not None:
+        out.append(shape[above])
+    return out
+
+
+def is_turned(path: str, shape: dict[str, Node]) -> bool:
+    """Whether a place is in what must not be, or in what only asks."""
+    return any(node.via in ("not", "if") for node in way_up(path, shape))
+
+
+def only_promises(path: str, shape: dict[str, Node]) -> bool:
+    """Whether all that is said at a place and below it is of PROMISES."""
+    return all(node.said.keys() <= PROMISES and (node is shape[path] or node.via in (
+                   "properties", "items", "additionalProperties", *MANY))
+               for at, node in shape.items() if shape[path] in way_up(at, shape))
+
+
 def why_it_breaks(path: str, was: dict[str, Node], now: dict[str, Node], is_asked: bool) -> str:
     """Why callers may not take a place that is new in a shape, or ""."""
     node = now[path]
+    if is_turned(path, now):
+        return NOT_JUDGED
     if node.via != "properties":
         if node.parent not in was:  # told with the place that it is in
             return ""
         beside = [one.via for one in was.values() if one.parent == node.parent]
-        if node.via in ("anyOf", "oneOf") and node.via in beside:  # as a value of an enum
+        if node.via in ("anyOf", "oneOf", "mapping") and node.via in beside:  # as a value of an enum
             return ""
-        return "" if node.via in ("allOf", "beside") and not is_asked else NOT_JUDGED
+        is_more = node.via in ("allOf", "beside") and not is_asked and only_promises(path, now)
+        return "" if is_more else NOT_JUDGED
     while is_asked and node.via in ("allOf", "beside") or node.via == "properties" and node.is_needed:
         if node.parent in was or node.parent is None:
             return REFUSED if is_asked else ""
@@ -1166,7 +1239,7 @@ def gathered(changes: list[Change]) -> list[Change]:
     answers share, is told once, with their number and the first of them."""
     alike: dict[tuple, list[Change]] = {}
     for i, c in enumerate(changes):
-        alike.setdefault((c.what, c.part or i, c.detail, c.breaks), []).append(c)
+        alike.setdefault((c.what, c.part or i, c.detail, c.breaks, c.like), []).append(c)
     out = []
     for same_ones in alike.values():
         first, many = same_ones[0], len(same_ones)
@@ -1194,34 +1267,35 @@ def diff_part(where: str, name: str, was: Part, now: Part, is_asked: bool) -> li
 
     def tell(what: str, path: str, detail: str, breaks: str = "") -> None:
         part = "" if path == "." else path
-        out.append(Change(where, what, f"{name} {part}".rstrip(), detail, breaks=breaks, part=part))
+        out.append(Change(where, what, f"{name} {part}".rstrip(), detail, breaks=breaks, part=part, like=is_asked))
 
     for path in sorted(old.keys() | new.keys()):
         if path not in new:
-            tell("removed", path, "")
+            tell("removed", path, describe({**old[path].said, "required": old[path].is_needed}))
         elif path not in old:
             node, why = new[path], why_it_breaks(path, old, new, is_asked)
             told = describe({**node.said, "required": node.is_needed})
             tell("added", path, "; ".join(x for x in (told, why if why == NOT_JUDGED else "") if x), why)
         else:
-            for what, detail in diff_said(old[path].said, new[path].said):
+            for what, detail in diff_said(old[path].said, new[path].said, is_turned(path, new)):
                 tell(what, path, detail)
             if old[path].is_needed != new[path].is_needed:
                 tell("changed", path, "now required" if new[path].is_needed else "now optional")
     return out
 
 
-def diff_said(was: dict, now: dict) -> typing.Iterator[tuple[str, str]]:
+def diff_said(was: dict, now: dict, is_turned: bool = False) -> typing.Iterator[tuple[str, str]]:
     """What is said of a part or a place, word by word."""
     for key in sorted(was.keys() | now.keys()):
         old, new = was.get(key), now.get(key)
         if key in was and key in now and same(old, new):
             continue
         if key == "security":
-            yield "changed", key
+            is_more = isinstance(old, list) and isinstance(new, list) and set(old) < set(new)
+            yield ("added", "one more way in") if is_more else ("changed", key)
         elif key == "required" and isinstance(new, bool):
             yield "changed", "now required" if new else "now optional"
-        elif key == "enum" and key in was and key in now:
+        elif key == "enum" and key in was and key in now and not is_turned:
             for value in new:
                 if value not in old:
                     yield "added", f"enum value {value}"
