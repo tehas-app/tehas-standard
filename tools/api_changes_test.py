@@ -3,6 +3,7 @@
 """Tests of api_changes.py: python3 -I -m unittest discover -s tools -p '*_test.py'"""
 import contextlib
 import io
+import itertools
 import json
 import os
 import pathlib
@@ -715,6 +716,21 @@ class Routes(Base):
         pet = "{$ref: '#/components/schemas/Pet'}"
         for told in self.told_of(pet, pet, (shapes("integer"), shapes("string"))):
             self.assertEqual(told, [("changed", "when Kitten.allOf[1].lives", True)])
+        # A listed value stands before a component of the same name, whose own
+        # shape is told apart by it no more; and an alias is the shape itself.
+        for pet, dog, where in (
+            ("{discriminator: {propertyName: k, mapping: {Dog: '#/components/schemas/DogV2'}}}", "DogV2", "Dog"),
+            ("{discriminator: {propertyName: k}}", "Dog", "Dog"),
+        ):
+            for order, above in itertools.product((("DogV2", "Dog"), ("Dog", "DogV2")), ("Pet", "Other")):
+                def zoo(lives: str) -> str:
+                    return ("    Pet: %s\n    Other: {$ref: '#/components/schemas/Pet'}\n" % pet + "".join(
+                        "    %s: {allOf: [{$ref: '#/components/schemas/%s'}, {properties: {lives: {type: %s}}}]}\n"
+                        % (name, above, lives if name == dog else "boolean") for name in order))
+                with self.subTest(pet=pet, order=order, above=above):
+                    ref = "{$ref: '#/components/schemas/Pet'}"
+                    for told in self.told_of(ref, ref, (zoo("integer"), zoo("string"))):
+                        self.assertIn(("changed", f"when {where}.allOf[1].lives", True), told)
 
     def test_what_is_put_beside_a_shape_is_judged(self):
         name = "{$ref: '#/components/schemas/Name'}"

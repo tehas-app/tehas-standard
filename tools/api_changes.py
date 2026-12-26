@@ -937,6 +937,7 @@ class OpenApi:
         self.doc = mapping(doc, "the document")
         self.files = set(files)  # beside it, each compared by itself
         self.parts = 0
+        self.heirs: dict[str, list[str]] | None = None  # who refers to a shape as its own
         # Where these stand, `additionalProperties: true` says something.
         self.is_counted = '"unevaluated' in json.dumps(doc)
 
@@ -1123,16 +1124,26 @@ class OpenApi:
             for branch in listed(out.get(key), f"`{key}`"):
                 ref = branch.get("$ref") if isinstance(branch, dict) else None
                 if isinstance(ref, str) and ref.startswith(head) and ref not in listed_.values():
-                    listed_[ref.removeprefix(head)] = ref
-        family = [own]
-        for ref in family:  # which grows
+                    listed_.setdefault(ref.removeprefix(head), ref)
+        if self.heirs is None:
+            self.heirs = {}
             for name, shape in shapes.items():
-                if head + name not in family and isinstance(shape, dict) and any(
-                        isinstance(part, dict) and part.get("$ref") == ref for part in shape.get("allOf") or []):
-                    family.append(head + name)
-        for ref in family[1:]:
-            if ref not in listed_.values():
-                listed_[ref.removeprefix(head)] = ref
+                if isinstance(shape, dict):
+                    # One that is a $ref and no more is another name of it.
+                    for part in (shape, *listed(shape.get("allOf"), "`allOf`")):
+                        if isinstance(part, dict) and "$ref" in part:
+                            self.heirs.setdefault(str(part["$ref"]), []).append(head + name)
+        family = {own: None}  # in order, each once
+        waiting = [own]
+        while waiting:
+            for heir in self.heirs.get(waiting.pop(), []):
+                if heir not in family:
+                    family[heir] = None
+                    waiting.append(heir)
+        values = set(listed_.values())
+        for ref in family:
+            if ref != own and ref not in values:
+                listed_.setdefault(ref.removeprefix(head), ref)
         out["discriminator"] = rest(one, "mapping")
         if listed_:
             out["mapping"] = {value: {"$ref": to} for value, to in listed_.items()}
