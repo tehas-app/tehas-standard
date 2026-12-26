@@ -641,7 +641,7 @@ def contents(data, name, repository, tag, program):
         raise Refused(f"{name} holds no {BIN}/{program}")
     programs_held(tops.get(PROGRAMS), programs, program, name)
     for one in sorted(modes) if len(programs) > 1 else ():
-        held = modes[one].strip(b"  ").decode("ascii", "replace").lstrip("0").rjust(4, "0")
+        held = modes[one].strip(b" \x00").decode("ascii", "replace").lstrip("0").rjust(4, "0")
         if held != "0755":
             raise Refused(f"{name}: {BIN}/{one} has mode {held}, not 0755")
     for top_file in TOP_FILES:
