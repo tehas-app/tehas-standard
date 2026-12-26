@@ -4,7 +4,7 @@
 """Pack an annex release's program tarball, and check one as a vouching party does.
 
     annex_package.py pack  --root DIR --program FILE --repository NAME --program-name NAME
-                           --annex NAME --tag TAG --arch ARCH --repo-id ID --commit SHA --out DIR
+                           [--with-program NAME=FILE]... --annex NAME --tag TAG --arch ARCH --repo-id ID --commit SHA --out DIR
     annex_package.py check TARBALL --annex NAME --repository NAME --program-name NAME --tag TAG [--key FILE]
 
 The plugin standard (std5/plugins.md §11a, and §3a, §4 and §11) says what
@@ -16,10 +16,13 @@ annex, no program and no repository.
 `<repository>-<tag>/`, holding `VERSION` (the tag on its one line), `COMMIT`
 (the commit the release is built from) and `LICENSE` (the repository's own,
 read from its root) at its top, the program in `bin/` as `--program-name`,
-mode 0755, and one root `plugin/<name>/` for each plugin folder of the
+mode 0755, each `--with-program` beside it, and one root `plugin/<name>/` for each plugin folder of the
 repository `--root`: its `tehas-plugin.json`, its built `dist/` whole and
 its `skills/` when the manifest names skills, and the index
-`tehas-package.sha256`; nothing else. Source, tests, the prototype and its
+`tehas-package.sha256`; nothing else. A package with more than one program
+also holds `PROGRAMS` at its top: the line `sha256sum` writes for each file
+under `bin/`, sorted by path as bytes. A package with one has no such file
+and is, byte for byte, what it was before a second could be packed. Source, tests, the prototype and its
 oracle stay in the repository, outside `dist/`. A link, a dot file, a name
 not in UTF-8 or anything but a regular file or a folder in what is packed,
 the manifest, the program and the licence included, is refused, and so is a
@@ -60,7 +63,8 @@ refuses every form it cannot read the same way: anything `check` takes,
 the vouching party takes. It checks the file's name,
 its `.sha256` beside it, the archive's rules, the one top folder
 `<repository>-<tag>/` holding `VERSION`, `COMMIT` and `LICENSE` at its top
-and the program once under `bin/`, for the architecture the file is named
+and the program once under `bin/`, further programs only when `PROGRAMS`
+lists them all, each for the architecture the file is named
 for where it is an ELF file, every other entry a regular file or a
 folder under `plugin/`, each plugin root holding
 what a release package holds, its index complete and holding, and each
@@ -79,7 +83,8 @@ and the trusted comment it prints compared with that line. signify carries
 no trusted comment, so it is not enough on its own.
 
 Exit 0 when the pack or the check holds, 1 when it is refused, naming why,
-and 2 for a bad command line, an option given twice included. Needs
+and 2 for a bad command line, an option given twice included
+(`--with-program` is given once for each further program). Needs
 python3 (3.11 or later) and nothing else.
 """
 # tehas-standard std5
@@ -105,11 +110,13 @@ INDEX = "tehas-package.sha256"
 FOLDER = "plugin"
 BIN = "bin"
 TOP_FILES = ("VERSION", "COMMIT", "LICENSE")
+PROGRAMS = "PROGRAMS"  # at the top beside them, when there is more than one program
 ROOT_FOLDERS = ("dist", "skills")
 ARCHES = ("x86_64", "aarch64")
 MACHINES = {62: "x86_64", 183: "aarch64"}  # e_machine of the ELF header
 CLAIM = ("repo_id", "commit")
-PROGRAM_MAX = 256 * 1024 * 1024  # the vouching party's caps (tehas: the industry's annex apply)
+PROGRAM_MAX = 256 * 1024 * 1024  # all programs together; the vouching party's caps (tehas: the industry's annex apply)
+PROGRAMS_MAX = 8
 PLUGIN_ENTRIES_MAX = 1024
 PLUGIN_BYTES_MAX = 64 * 1024 * 1024
 PADDING_MAX = 1024 * 1024  # zeros after the tar's end; GNU tar pads to its record
@@ -139,6 +146,7 @@ NAME = re.compile(r"[a-z](?:[a-z0-9]|-(?=[a-z0-9]))*")  # the annex name grammar
 PLUGIN_NAME = re.compile(r"[a-z][a-z0-9]{0,11}")  # tehas's manifest schema's plugin name
 COMMIT = re.compile(r"[0-9a-f]{40}")
 HEX64 = re.compile(rb"[0-9a-f]{64}")
+PROGRAMS_LINE = re.compile(rb"([0-9a-f]{64})  bin/([a-z0-9-]+)")
 NAMED_PATHS = ("dist/",)
 SIGNATURE_STEP = ("signatures are not checked here: check the tarball and the requires file each with "
                   "minisign -V -H -p <the annex's release key> -m <file>, prehashed, its trusted comment "
@@ -177,6 +185,46 @@ def program_named(name):
         raise Refused(f"{name!r} is no program name: lower-case letters, digits and single hyphens, "
                       f"a letter first, and never {FOLDER}")
     return name
+
+
+def programs_list(programs):
+    """PROGRAMS for the programs {name: bytes}: one line for each file under
+    bin/, sorted by path as bytes."""
+    return "".join(sum_line(programs[n], f"{BIN}/{n}") for n in sorted(programs, key=str.encode)).encode()
+
+
+def programs_held(listed, programs, program, name):
+    """The PROGRAMS file LISTED, None when there is none, fits the PROGRAMS
+    {name: bytes} the tarball NAME holds: there exactly when there is more
+    than one, each named once, and every digest holds."""
+    if listed is None:
+        if len(programs) > 1:
+            other = next(n for n in sorted(programs) if n != program)
+            raise Refused(f"{name} holds {BIN}/{other}: {BIN}/ holds the program {program} alone when there is "
+                          f"no {PROGRAMS} at the top that lists them all")
+        return
+    if len(programs) < 2:
+        raise Refused(f"{name} holds {PROGRAMS} and one program: the list is there only when there are more")
+    if not listed.endswith(b"\n"):
+        raise Refused(f"{name}: {PROGRAMS} does not end with a newline")
+    named, previous = set(), b""
+    for line in listed[:-1].split(b"\n"):
+        m = PROGRAMS_LINE.fullmatch(line)
+        if not m:
+            raise Refused(f"{name}: {PROGRAMS} holds {line!r}: not the line sha256sum writes, 64 lower-case hex "
+                          f"digits, two spaces and {BIN}/<program>")
+        if previous >= m.group(2):
+            raise Refused(f"{name}: {PROGRAMS} is not sorted by path as bytes, or names a program twice")
+        previous = m.group(2)
+        one = previous.decode("ascii")
+        if one not in programs:
+            raise Refused(f"{name}: {PROGRAMS} names {BIN}/{one}, which is not there")
+        if hashlib.sha256(programs[one]).hexdigest().encode() != m.group(1):
+            raise Refused(f"{name}: {BIN}/{one} is not the one whose digest {PROGRAMS} names")
+        named.add(one)
+    for one in sorted(programs):
+        if one not in named:
+            raise Refused(f"{name}: {PROGRAMS} does not name {BIN}/{one}")
 
 
 def repository_named(name):
@@ -482,7 +530,8 @@ def contents(data, name, repository, tag, program):
     every archive rule checked; nothing is written. The program is for
     the architecture NAME ends in. The package is one
     top folder `<repository>-<tag>/` holding VERSION, COMMIT and LICENSE
-    at its top, the program under bin/ and every other entry under
+    at its top, the program under bin/, with further ones only when
+    PROGRAMS lists them all, and every other entry under
     `plugin/`; the files and folders are given back by their path below
     the top folder."""
     unpacked = zlib.decompressobj(wbits=16 + zlib.MAX_WBITS)
@@ -498,8 +547,7 @@ def contents(data, name, repository, tag, program):
         raise Refused(f"{name} holds more than one gzip member, or bytes after it")
     arch = next(a for a in ARCHES if name == tarball_name(repository, tag, a))
     top = f"{repository}-{tag}/"
-    program_path = f"{BIN}/{program}"
-    found, files, dirs, seen, tops = 0, {}, set(), set(), {}
+    files, dirs, seen, tops, programs = {}, set(), set(), {}, {}
     count, size = 0, 0
     for path, kind, body in entries(raw, name):
         shown = path.decode("utf-8", "replace")
@@ -528,24 +576,31 @@ def contents(data, name, repository, tag, program):
             raise Refused(f"{name}: {shown!r} is not a plain path under {top[:-1]}: only a folder may "
                           f"end in /")
         rest_name = rest[:-1] if rest.endswith("/") else rest
-        if rest_name == program_path:
-            found += 1
-            if found > 1:
-                raise Refused(f"{name} holds more than one {program}")
-            if not regular:
-                raise Refused(f"{name}: {shown!r} is an entry of type {kind.decode()}, not a regular file")
-            if len(body) > PROGRAM_MAX:
-                raise Refused(f"{name}: {program} is more than the {PROGRAM_MAX} bytes a program may be")
-            for_arch(body, f"{name}: {program}", arch)
+        if rest_name == BIN and folder:
+            if body:
+                raise Refused(f"{name}: {shown!r} is a folder that holds bytes")
+            if BIN in seen:
+                raise Refused(f"{name} holds {shown!r} twice")
+            seen.add(BIN)
             continue
         if rest_name == BIN or rest_name.startswith(BIN + "/"):
-            if rest_name != BIN or not folder or body:
-                raise Refused(f"{name} holds {shown!r}: {BIN}/ holds the program {program} alone")
-            if rest in seen:
-                raise Refused(f"{name} holds {shown!r} twice")
-            seen.add(rest)
+            if not regular:
+                raise Refused(f"{name}: {shown!r} is an entry of type {kind.decode()}, not a regular file")
+            try:
+                one = program_named(rest_name[len(BIN) + 1:])
+            except Refused as e:
+                raise Refused(f"{name}: under {BIN}/, {e}") from None
+            if one in programs:
+                raise Refused(f"{name} holds more than one {one}")
+            if len(programs) == PROGRAMS_MAX:
+                raise Refused(f"{name} holds more than {PROGRAMS_MAX} programs")
+            programs[one] = body
+            if sum(map(len, programs.values())) > PROGRAM_MAX:
+                raise Refused(f"{name}: with {one} it holds more than the {PROGRAM_MAX} bytes a program may be, "
+                              f"or all of them together")
+            for_arch(body, f"{name}: {one}", arch)
             continue
-        if rest_name in TOP_FILES:
+        if rest_name in (*TOP_FILES, PROGRAMS):
             if not regular:
                 raise Refused(f"{name}: {shown!r} is an entry of type {kind.decode()}, not a regular file")
             if rest_name in tops:
@@ -581,8 +636,9 @@ def contents(data, name, repository, tag, program):
         if size > PLUGIN_BYTES_MAX:
             raise Refused(f"{name} holds more than {PLUGIN_BYTES_MAX} bytes under plugin/")
         files[stripped] = body
-    if not found:
-        raise Refused(f"{name} holds no {program_path}")
+    if program not in programs:
+        raise Refused(f"{name} holds no {BIN}/{program}")
+    programs_held(tops.get(PROGRAMS), programs, program, name)
     for top_file in TOP_FILES:
         if top_file not in tops:
             raise Refused(f"{name} holds no {top_file} at the top of its top folder")
@@ -1003,9 +1059,10 @@ def entry(name, data=None, executable=False):
     return info
 
 
-def pack(root, program, program_name, repository, annex, tag, arch, repo_id, commit, out):
+def pack(root, program, program_name, repository, annex, tag, arch, repo_id, commit, out, more=None):
     """Pack the annex repository ROOT's release for ARCH into OUT, and
-    return the tarball's path. Everything is read and checked before
+    return the tarball's path. MORE holds the further programs, the file
+    of each by its name under bin/. Everything is read and checked before
     anything is written."""
     program_named(program_name)
     repository_named(repository)
@@ -1017,14 +1074,24 @@ def pack(root, program, program_name, repository, annex, tag, arch, repo_id, com
         raise Refused("repo_id is not one line of 1 to 64 characters: the repository's immutable id")
     if not COMMIT.fullmatch(commit):
         raise Refused(f"commit {commit!r} is not 40 lower-case hex digits: the commit the release is built from")
-    if not os.path.lexists(program):
-        raise Refused(f"no program at {program}")
+    more = more or {}
+    for one in more:
+        if program_named(one) == program_name:
+            raise Refused(f"the program {one} is given twice")
+    if len(more) >= PROGRAMS_MAX:
+        raise Refused(f"these are more than {PROGRAMS_MAX} programs")
+    for at in (program, *more.values()):
+        if not os.path.lexists(at):
+            raise Refused(f"no program at {at}")
     name = tarball_name(repository, tag, arch)
     target = os.path.join(out, name)
     for at in (target, target + ".sha256"):
         if os.path.lexists(at):
             raise Refused(f"{at} is there already, and a pack never overwrites")
-    program_bytes = read_capped(program, program, PROGRAM_MAX, follow=False)
+    programs, room = {}, PROGRAM_MAX
+    for one, at in ((program_name, program), *more.items()):
+        programs[one] = read_capped(at, at, room, follow=False)
+        room -= len(programs[one])
     roots = []
     try:
         top = os.open(root, os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_CLOEXEC", 0))
@@ -1042,10 +1109,14 @@ def pack(root, program, program_name, repository, annex, tag, arch, repo_id, com
     raw = io.BytesIO()
     with tarfile.open(fileobj=raw, mode="w", format=tarfile.PAX_FORMAT) as t:
         t.addfile(entry(f"{folder}/", None))
-        t.addfile(entry(f"{folder}/{BIN}/{program_name}", program_bytes, True), io.BytesIO(program_bytes))
+        main = programs.pop(program_name)
+        t.addfile(entry(f"{folder}/{BIN}/{program_name}", main, True), io.BytesIO(main))
         listed = [(f"{folder}/VERSION", (tag + "\n").encode(), False),
                   (f"{folder}/COMMIT", (commit + "\n").encode(), False),
                   (f"{folder}/LICENSE", licence, False)]
+        if programs:
+            listed.append((f"{folder}/{PROGRAMS}", programs_list({program_name: main, **programs}), False))
+            listed += [(f"{folder}/{BIN}/{one}", data, True) for one, data in programs.items()]
         if roots:
             listed.append((f"{folder}/{FOLDER}", None, False))
         for sub, dirs, held in roots:
@@ -1086,12 +1157,27 @@ class Once(argparse.Action):
         setattr(namespace, self.dest, value)
 
 
+class Further(argparse.Action):
+    """`--with-program NAME=FILE`, once for each further program."""
+
+    def __call__(self, parser, namespace, value, option=None):
+        name, _, at = value.partition("=")
+        if not name or not at:
+            parser.error(f"{option} takes NAME=FILE: the program's name under bin/, and the built program")
+        more = dict(getattr(namespace, self.dest) or {})
+        if name in more:
+            parser.error(f"{option} names {name} a second time")
+        setattr(namespace, self.dest, {**more, name: at})
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="command", required=True)
     p = sub.add_parser("pack", help="pack one architecture's program tarball")
     p.add_argument("--root", action=Once, default=".", help="the annex repository, which holds plugin/")
     p.add_argument("--program", action=Once, required=True, help="the built program for ARCH")
+    p.add_argument("--with-program", action=Further, metavar="NAME=FILE",
+                   help="a further program for ARCH and its name under bin/; once for each")
     p.add_argument("--out", action=Once, required=True, help="the folder the tarball and its .sha256 go to")
     for a in ("--repo-id", "--commit", "--arch"):
         p.add_argument(a, action=Once, required=True)
@@ -1109,7 +1195,7 @@ def main(argv=None):
     try:
         if a.command == "pack":
             print(pack(a.root, a.program, a.program_name, a.repository, a.annex, a.tag, a.arch, a.repo_id,
-                       a.commit, a.out))
+                       a.commit, a.out, a.with_program))
         else:
             vouched = check(a.tarball, a.annex, a.repository, a.program_name, a.tag, a.key)
             print(json.dumps(vouched, indent=2))

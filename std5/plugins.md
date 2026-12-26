@@ -1488,6 +1488,34 @@ any annex; it names no annex.
    program and cannot be taken from another build. Each architecture's
    tarball SHOULD carry the same plugin roots, byte for byte. An annex
    with no plugin packs the program alone, under the same top folder.
+
+   **Several programs.** An annex whose work is more than one task ships
+   a program for each (architecture rule A8) in the one tarball, so that
+   they are of one version and signed together. Such a package holds the
+   further programs beside the first, and one file more at its top:
+
+   ```
+   bin/<further>                        each further program, a regular file, mode 0755
+   PROGRAMS                             every file under bin/, the lines sha256sum writes
+   ```
+
+   `PROGRAMS` names every file under `bin/` by its path from the top
+   folder, the first program included, each once and sorted by path as
+   bytes. It is there exactly when there is more than one program: a
+   package with one MUST NOT hold it, and is what it was before. Every
+   program is named by the one grammar, lower-case ASCII letters, digits
+   and single hyphens, a letter first and no hyphen last, 64 at the most,
+   and never `plugin`. All are built from the one `COMMIT`. The release
+   workflow asks each for its `--version` (contracts.md C10) before it
+   packs, and packs none that names another version than the tag's.
+
+   The main program is the one the vouching party's entry for the annex
+   names. The vouching party puts the others beside it, where the main
+   program finds them, never on a path where a program of the system is
+   looked for, and starts none of them itself. An annex ships several
+   programs only to a vouching party that takes them: its requires file
+   (item 5) says so, so that an older one refuses the release before it
+   downloads the tarball.
 4. **The claim.** The release workflow writes three fields into each
    packed manifest, from its own inputs and never from the source tree:
    `requires.annex` `{"<annex>": "<major>.<minor>"}` of the tag (`2.0`
@@ -1541,7 +1569,13 @@ any annex; it names no annex.
       it `VERSION` is there, the tag on its one line, and `COMMIT` and
       `LICENSE` are there, each a regular file; the program is there
       once, a regular file under `bin/`; every other entry sits under
-      `plugin/`, and no file sits directly under it.
+      `plugin/`, and no file sits directly under it. Further programs are
+      there only with `PROGRAMS`, a regular file, which ends with a
+      newline, names every file under `bin/` once, sorted, and nothing
+      that is not there, and whose every digest holds; with one program
+      there is no `PROGRAMS`. All programs together stay under the cap for
+      one. A vouching party that takes one program alone refuses a
+      package with more, whole.
    6. Each folder `plugin/<name>/` is named by the host's plugin name
       grammar and holds `tehas-plugin.json`, which holds each key once at
       every depth and names `<name>` as its `name`.
