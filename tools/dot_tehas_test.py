@@ -677,7 +677,7 @@ class LivingLine(unittest.TestCase):
         s, r = self.followed()
         text = r.read(".tehas/tehas.toml").decode()
         r.write(".tehas/tehas.toml", "".join(x for x in text.splitlines(True) if not x.startswith('"scripts/architecture.py"')).encode())
-        r.write("scripts/architecture.py", b"# an older one, kept by hand\n")
+        r.write("scripts/architecture.py", b"# an older one, kept by hand \xff\n")
         self.assertEqual(run("sync", "--version", "std4", "--root", r.root, "--from", s.root, "--no-run")[0], 0)
         self.assertNotIn("synced", tomllib.loads(r.read(".tehas/tehas.toml").decode())["checks"])
 

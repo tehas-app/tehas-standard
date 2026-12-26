@@ -407,6 +407,11 @@ def read(root, path):
         return f.read()
 
 
+def read_bytes(root, path):
+    with open(os.path.join(root, path), "rb") as f:
+        return f.read()
+
+
 def write(root, path, text):
     full = os.path.join(root, path)
     if os.path.islink(full):
@@ -569,7 +574,7 @@ def synced_at(root, standard, follow, taken):
     that reads the pointer does not know the key and would refuse it: the
     line's own, or one that the repository keeps by hand."""
     here = "scripts/architecture.py"
-    script = standard.read("tools/architecture.py") if here in taken or here not in tracked(root) else read(root, here).encode()
+    script = standard.read("tools/architecture.py") if here in taken or here not in tracked(root) else read_bytes(root, here)
     return follow if follow and b'"synced"' in (script or b"") else None
 
 

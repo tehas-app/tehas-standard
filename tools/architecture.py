@@ -1749,9 +1749,13 @@ class Line:
 
     def stamped(self, tag):
         """The commit of a stamp of this line, or None. The standard is asked
-        each time; the one read before stands in only when it can't be."""
+        each time; the one read before stands in only when it can't be, and
+        not for a tag that the standard doesn't have."""
         ref = f"refs/tehas/stamps/{tag}"
-        quiet_git("fetch", "--quiet", "--depth=1", "--no-tags", self.source, f"+refs/tags/{tag}:{ref}", cwd=self.repo)
+        if quiet_git("fetch", "--quiet", "--depth=1", "--no-tags", self.source, f"+refs/tags/{tag}:{ref}", cwd=self.repo)[0] != 0:
+            code, listed = quiet_git("ls-remote", self.source, f"refs/tags/{tag}", cwd=self.repo)
+            if code == 0 and not listed.strip():
+                return None
         subject = quiet_git("for-each-ref", "--format=%(objecttype) %(contents:subject)", ref, cwd=self.repo)[1].strip()
         if not re.fullmatch(rf"tag tehas-standard {re.escape(self.line)}(\.[0-9]+)?", subject):
             return None
@@ -1792,14 +1796,20 @@ def script_behind(root, sums, line):
 
 PINNED_FROM_TOOLS = re.compile(r"scripts/([\w-]+\.py)|prototype/(oracle/kit/[\w.-]+)")
 # what a sync gives; another script of the standard's name may be the repository's own
-GIVEN = re.compile(r"scripts/(architecture|api_changes)(_test)?\.py|prototype/oracle/kit/[\w.-]+")
+GIVEN = re.compile(r"scripts/(architecture|api_changes)(_test)?\.py|prototype/oracle/kit(/[\w.-]+|\.sha256)")
+
+
+def in_tools(path):
+    """The path under the standard's tools/ of a file that it gives, or None."""
+    m = PINNED_FROM_TOOLS.fullmatch(path)
+    return "oracle.sha256" if path == "prototype/oracle/kit.sha256" else m and (m.group(1) or m.group(2))
 
 
 def not_pinned(root, sums, commit, line):
     """Notes naming the files of the standard's that are here and not pinned."""
     here = [p for p in sorted(tracked(root)) if p not in sums and GIVEN.fullmatch(p)]
     return [f"Note: {p} has the name of a file of the standard's and is not pinned, so it was not compared."
-            for p in here if quiet_git("cat-file", "-e", f"{commit}:tools/{p.split('/', 1)[1]}", cwd=line.repo)[0] == 0]
+            for p in here if quiet_git("cat-file", "-e", f"{commit}:tools/{in_tools(p)}", cwd=line.repo)[0] == 0]
 
 
 def pinned_against_stamp(root, sums, synced, line):
@@ -1818,8 +1828,7 @@ def pinned_against_stamp(root, sums, synced, line):
         return [f"{not_compared}{synced} can't be read as a stamp of {line.line} from {line.source}."]
     notes = []
     for path in sorted(sums):
-        m = PINNED_FROM_TOOLS.fullmatch(path)
-        theirs = "oracle.sha256" if path == "prototype/oracle/kit.sha256" else m and (m.group(1) or m.group(2))
+        theirs = in_tools(path)
         if not theirs:
             notes.append(f"Warning: {path} is pinned, and not a file that the standard gives; it was not compared.")
             continue
@@ -2157,8 +2166,10 @@ def main(argv=None):
         if line is not None:
             notes += live[line].notes + script_behind(a.root, sums, live[line])
             notes += pinned_against_stamp(a.root, sums, doc.get("checks", {}).get("synced"), live[line])
-        elif stamp and sums:
-            notes.append(f"Note: the pinned files were not compared: frozen at {stamp}, and a frozen run fetches nothing.")
+        elif sums:
+            notes.append(f"Note: the pinned files were not compared: frozen at {stamp or named}, and a frozen run fetches nothing.")
+        elif found is not None and rank(found) >= rank(ENFORCED):
+            notes.append("Note: no file is pinned, so none was compared with the standard's.")
         if a.base:
             verify_base(a.root, a.base)
             base = Commit(a.root, a.base)

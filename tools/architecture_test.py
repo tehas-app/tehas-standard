@@ -2524,9 +2524,14 @@ class Following(unittest.TestCase):
         code, out = self.run_from(r, None)
         self.assertEqual(code, 0, out)
         self.assertIn("Note: the pinned files were not compared: frozen at 2026-12-05, and a frozen run fetches nothing", out)
+        r.write(".tehas/tehas.toml", FOLLOWER.replace('"v3"', '"v3.2"') + f'\n[sha256]\n".tehas/checks/rust.toml" = "{sha(lib)}"\n')
+        self.assertIn("Note: the pinned files were not compared: frozen at v3.2, and a frozen run fetches nothing", self.run_from(r, None)[1])
+        r.write(".tehas/tehas.toml", '[standard]\nurl = "https://github.com/tehas-app/tehas-standard"\nversion = "v3.2"\n')
+        r.write(".tehas/architecture.toml", "version = 1\n" + RS_ESCAPE)
+        self.assertIn("Note: no file is pinned, so none was compared", self.run_from(r, None)[1])
 
     def test_a_file_of_the_standards_that_is_here_and_not_pinned_is_named(self):
-        for path in ("scripts/api_changes.py", "prototype/oracle/kit/run.js"):
+        for path in ("scripts/api_changes.py", "prototype/oracle/kit/run.js", "prototype/oracle/kit.sha256"):
             with self.subTest(path=path):
                 s, r = self.vendoring("2026-12-05.2", **{path: "// changed here\n"})
                 text = open(os.path.join(r.root, ".tehas/tehas.toml")).read()
@@ -2546,6 +2551,18 @@ class Following(unittest.TestCase):
         s.git("tag", "-a", "-m", "tehas-standard v3.9", "2026-12-07")
         subprocess.run(["git", "fetch", "-q", s.root, "+refs/tags/2026-12-07:refs/tehas/stamps/2026-12-05.2"], cwd=cache, check=True)
         self.assertIn("Warning: scripts/api_changes.py is not the file", self.run_from(r, s)[1])
+
+    def test_a_cached_stamp_that_the_standard_never_had_is_not_compared_with(self):
+        s, r = self.vendoring("2026-12-03", **{"scripts/api_changes.py": "// changed here\n"})
+        self.run_from(r, s)
+        good = subprocess.run(["git", "rev-parse", "HEAD"], cwd=s.root, capture_output=True, text=True, check=True).stdout.strip()
+        s.write("tools/api_changes.py", "// changed here\n")
+        s.commit()
+        s.git("tag", "-a", "-m", "tehas-standard v3.9", "poison")
+        subprocess.run(["git", "fetch", "-q", s.root, "+refs/tags/poison:refs/tehas/stamps/2026-12-03"],
+                       cwd=architecture.cache_dir(s.root), check=True)
+        s.git("reset", "-q", "--hard", good)
+        self.assertIn("Warning: the pinned files were not compared: 2026-12-03", self.run_from(r, s)[1])
 
     def test_a_tag_that_is_not_a_stamps_is_not_compared_with(self):
         s, r = self.vendoring("2026-12-03")
