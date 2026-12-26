@@ -1564,18 +1564,56 @@ any annex; it names no annex.
    names a key or an API it does not know, and never passes over one: so a
    release that needs something newer is refused by an older vouching
    party before the download.
-6. **Signing.** The release workflow signs each tarball and the requires
-   file with the annex's release key, in the minisign format, each with
-   the trusted comment `<repository> <tag> <file>`, `<file>` the asset's
-   full name, and checks each signature with the public half before it
-   publishes anything. Each signature is prehashed, minisign's default; a
-   legacy signature (`minisign -S -l`) is refused, and the check that
-   matches the vouching party's is `minisign -V -H -p <key> -m <file>`. The key is the annex's own: never the vouching
-   party's or another annex's. Its secret half is held only by the
-   release workflow's secrets, never in a repository, a command line or
-   a log; its password reaches the signer on standard input. The public
-   half reaches the vouching party through its own settings, never from
-   the annex.
+6. **Signing.** Each tarball and the requires file is signed with the
+   annex's release key, in the minisign format, each with the trusted
+   comment `<repository> <tag> <file>`, `<file>` the asset's full name,
+   and each signature is checked with the public half before anything is
+   published. Each signature is prehashed, minisign's default; a legacy
+   signature (`minisign -S -l`) is refused, and the check that matches the
+   vouching party's is `minisign -V -H -p <key> -m <file>`. The key is the
+   annex's own: never the vouching party's or another annex's. Its secret
+   half is never in a repository, a command line or a log, and its
+   password reaches the signer on standard input or is typed by the person
+   who signs. The public half reaches the vouching party through its own
+   settings, never from the annex.
+
+   The release workflow always builds. An annex signs in one of two ways,
+   says in its release page which, and keeps to it for every release:
+
+   - **In the workflow.** The key and its password are secrets of a
+     deployment environment that only a release tag may use and that waits
+     for the approval of a named person; no other secret of the repository
+     or its organization holds them. This way is allowed only where the
+     code host enforces that approval for this repository, which not every
+     host does on every plan: where the rule can't be set, or is shown and
+     not enforced, the annex signs at home. The job that signs is not the
+     job that builds, and runs nothing that was built.
+   - **At home.** The key is on a machine of the person who signs, and in
+     no secret of any repository or organization. The workflow builds,
+     leaves the files as the run's artifact, and signs and publishes
+     nothing. The person signs with one command, and the command refuses
+     unless all of this holds, before it asks for the password:
+     - the run is of the release workflow, known by its file and not by its
+       name, started by the push of this tag, on the tag's commit as the
+       code host has it now;
+     - every job of every attempt of that run was on a runner of the code
+       host's own, by the host's record of the run and not by what the job
+       says of itself, and the jobs that build and test passed;
+     - the files come from that run, their digest is the one that the host
+       recorded for them, and they are the expected files and no other;
+     - each tarball fits its `.sha256`, passes the check of item 8, and
+       names the tag's commit in `COMMIT`.
+
+     The command runs nothing that it fetched. It and the public key it
+     checks with lie outside the checkout, on the person's own machine, as
+     whoever may push can change what is in the repository. It shows the
+     tag, the commit, each file's sha256 and what changed since the last
+     release in the workflows and the release's scripts. After the password
+     it looks once more that the tag is where it was, and publishes as item
+     7 has it.
+
+   A vouching party can't tell the two apart and needn't: it checks the
+   same signature either way.
 7. **The release.** A release of the tag on the code host carries, for
    each architecture, the tarball, its `.sha256` and its `.minisig`, and
    once the requires file and its `.minisig`. It SHOULD be published only
@@ -1647,8 +1685,10 @@ compared with the line above. Its tests pack a template annex of their
 own, so nothing in this route is any one annex's.
 
 *Checked:* the annex's release workflow packs with the tool, or with its
-own packer whose tarballs the tool's check takes, and runs the check on
-each tarball before it signs. What each of several programs says as its
+own packer whose tarballs the tool's check takes, and the check is run on
+each tarball before it is signed. Which way an annex signs is asked in
+review, with the environment's rules or the command of item 6 at hand; the
+command's tests show a refusal for each of its points. What each of several programs says as its
 version is the workflow's to look at: the tool runs no program, and
 neither command asks. The vouching party's tests show a release
 refused at each step of item 8, with nothing of it vouched for or run.

@@ -75,7 +75,8 @@ earns, in the vouching party's fields and order: `annex`, `tag`,
 `annex_release`, `key_sha256` (with `--key`, the annex's minisign public
 key file) and `plugins`.
 
-Signatures are not this tool's. The release workflow signs the tarball and
+Signatures are not this tool's. The release workflow, or the
+annex's owner at home, signs the tarball and
 the release's requires file with the annex's release key, each with the
 trusted comment `<repository> <tag> <file>`, prehashed (minisign's default;
 a legacy signature, `minisign -S -l`, is refused), and the vouching party

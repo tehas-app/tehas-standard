@@ -186,7 +186,8 @@ from `<repository>/plugin/`, built first by the repository's build
 command, writes the claim (`requires.annex`, `repo_id`, `commit`) into
 each packed manifest from its arguments, and writes the tarball and its
 `.sha256` the same way every time. `check` prints the vouched entry the
-tarball earns. Neither touches a signature: the workflow signs each
+tarball earns. Neither touches a signature: the workflow, or the annex's owner
+at home, signs each
 tarball and the requires file with `minisign -S
 -t "<repository> <tag> <file>"`, prehashed (never `-l`), and checks each
 with `minisign -V -H`.
