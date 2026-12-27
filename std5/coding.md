@@ -220,7 +220,8 @@ built on the tehas kit:
   changes through `press.js`, shared state through `state.js`;
 - styles on `kit.css` and the `tehas-` custom properties.
 
-Under architecture rule A7 only the industry serves pages. Another part's
+Under architecture rule A7 only the industry's release serves pages,
+through the Interface's program. Another part's
 page that predates its move to v3 is held to R11 while it stays, and takes
 no new features.
 

@@ -403,8 +403,27 @@ def kit_of(standard, version):
 
 
 def read(root, path):
-    with open(os.path.join(root, path), encoding="utf-8", newline="") as f:
-        return f.read()
+    try:
+        with open(os.path.join(root, path), encoding="utf-8", newline="") as f:
+            return f.read()
+    except UnicodeDecodeError:
+        raise Refused(f"{path}: not UTF-8; this tool rewrites text it can read") from None
+
+
+def plain(root, path):
+    """Refuses a path this tool would write or remove unless it is plain:
+    relative, with no empty, `.` or `..` part, and with no symlink on the
+    way to it or at it. A pointer names its pinned files, and a name that
+    climbs out of its folder, or a folder that is a link, would have the
+    tool write or remove what is not the repository's vendored file."""
+    parts = path.split("/")
+    if os.path.isabs(path) or "\\" in path or any(part in ("", ".", "..") for part in parts):
+        raise Refused(f"{path}: not a plain path inside the repository")
+    at = root
+    for i, part in enumerate(parts):
+        at = os.path.join(at, part)
+        if os.path.islink(at):
+            raise Refused(f"{'/'.join(parts[:i + 1])}: a symlink; a vendored file is the file itself")
 
 
 def read_bytes(root, path):
@@ -413,9 +432,8 @@ def read_bytes(root, path):
 
 
 def write(root, path, text):
+    plain(root, path)
     full = os.path.join(root, path)
-    if os.path.islink(full):
-        raise Refused(f"{path}: a symlink; a vendored file is the file itself")
     os.makedirs(os.path.dirname(full), exist_ok=True)
     with open(full, "wb") as f:
         f.write(text if isinstance(text, bytes) else text.encode("utf-8"))
@@ -610,16 +628,14 @@ def migrate(root, version, standard, directory, stamp, follow=False):
         kit_folder(root, set(kit))
         vendored.update(kit)
     pointer = read(root, POINTER)
-    os.makedirs(os.path.join(root, DOT), exist_ok=True)
-    git("mv", POINTER, f"{DOT}/{POINTER}", cwd=root)
-    git("mv", CONFIG, f"{DOT}/{CONFIG}", cwd=root)
-    write(root, f"{DOT}/{CONFIG}", comment_mentions(config))
-    for path, data in vendored.items():
-        write(root, path, data)
-    write(root, f"{DOT}/{POINTER}", pointer_text(comment_mentions(pointer), version, used,
-                                                 {p: sha(d) for p, d in vendored.items()}, stamp,
-                                                 synced_at(root, standard, follow, vendored)))
-    changed = [f"{DOT}/{POINTER}", f"{DOT}/{CONFIG}", *sorted(vendored)]
+    # Everything is read and checked before the first move, so a run that
+    # is refused leaves the repository as it was.
+    for name in (POINTER, CONFIG):
+        if os.path.lexists(os.path.join(root, DOT, name)):
+            raise Refused(f"{DOT}/{name}: here already and not tracked; move it away first")
+    for path in (f"{DOT}/{POINTER}", f"{DOT}/{CONFIG}", *vendored):
+        plain(root, path)
+    rewritten = {}
     for path in sorted(files):
         if path in MENTIONS or (path.startswith(".github/workflows/") and path.endswith((".yml", ".yaml"))):
             if path in vendored:
@@ -629,8 +645,20 @@ def migrate(root, version, standard, directory, stamp, follow=False):
             if path == "AGENTS.md":
                 new = agents(new, version, link_tag(version, standard, stamp, follow), directory)
             if new != text:
-                write(root, path, new)
-                changed.append(path)
+                plain(root, path)
+                rewritten[path] = new
+    os.makedirs(os.path.join(root, DOT), exist_ok=True)
+    git("mv", POINTER, f"{DOT}/{POINTER}", cwd=root)
+    git("mv", CONFIG, f"{DOT}/{CONFIG}", cwd=root)
+    write(root, f"{DOT}/{CONFIG}", comment_mentions(config))
+    for path, data in vendored.items():
+        write(root, path, data)
+    write(root, f"{DOT}/{POINTER}", pointer_text(comment_mentions(pointer), version, used,
+                                                 {p: sha(d) for p, d in vendored.items()}, stamp,
+                                                 synced_at(root, standard, follow, vendored)))
+    changed = [f"{DOT}/{POINTER}", f"{DOT}/{CONFIG}", *sorted(vendored), *sorted(rewritten)]
+    for path, new in sorted(rewritten.items()):
+        write(root, path, new)
     git("add", "--", *changed, cwd=root)
     return taken, sorted(vendored)
 
@@ -650,44 +678,50 @@ def sync(root, version, standard, directory, stamp, follow=False):
         if kit is None and pinned_kit:
             raise Refused(f"{pinned_kit[0]}: pinned, and the standard at {version} has no {KIT_LIST}")
         kit_folder(root, {*pinned_kit, *(kit or {})})
+    for p in sorted(sums):
+        plain(root, p)
     # the files to take: the pinned scripts, and the libraries unless the
     # repository follows the line (it then reads them from the head)
     libs = {f"{LIBRARY_DIR}/{p}.toml" for p in profiles}
     wanted = {p for p in sums if not p.startswith(f"{ORACLE}/") and not p.startswith(f"{JIGS}/") and p not in libs}
     if not follow:
         wanted |= libs
-    new = {}
+    # Every file is read from the standard and every path checked before
+    # the first write, so a run that is refused has written nothing.
+    take = {}
     for p in sorted(wanted):
         data = standard.read(source_of(p, directory))
         if data is None:
             raise Refused(f"{p}: the standard at {version} has no {source_of(p, directory)}")
-        write(root, p, data)
-        new[p] = sha(data)
-    for p, data in sorted((kit or {}).items()):
-        write(root, p, data)
-        new[p] = sha(data)
+        take[p] = data
+    take.update(kit or {})
     # the standard's jigs (repository.md §10): a frozen repository vendors
     # and pins them, a follower reads them from the line and keeps none
     pinned_jigs = sorted(p for p in sums if p.startswith(f"{JIGS}/"))
     if not follow:
-        for p, data in sorted(jigs_of(standard, directory, shared_jigs(root, directory), version).items()):
-            if os.path.islink(os.path.join(root, p)):
-                raise Refused(f"{p}: a symlink; a vendored file is the file itself")
-            write(root, p, data)
-            new[p] = sha(data)
-    gone = [p for p in sorted({*pinned_kit, *pinned_jigs, *(libs if follow else ())}) if p not in new]
+        take.update(jigs_of(standard, directory, shared_jigs(root, directory), version))
+    gone = [p for p in sorted({*pinned_kit, *pinned_jigs, *(libs if follow else ())}) if p not in take]
+    new_agents = None
+    if "AGENTS.md" in tracked(root):
+        agents_text = read(root, "AGENTS.md")
+        new_agents = agents(agents_text, version, link_tag(version, standard, stamp, follow), directory)
+        if new_agents == agents_text:
+            new_agents = None
+    for p in (path, *take, *gone, *(["AGENTS.md"] if new_agents is not None else [])):
+        plain(root, p)
+    new = {}
+    for p, data in sorted(take.items()):
+        write(root, p, data)
+        new[p] = sha(data)
     for p in gone:
         git("rm", "-q", "-f", "--ignore-unmatch", "--", p, cwd=root)
         if os.path.exists(os.path.join(root, p)):
             os.remove(os.path.join(root, p))
     write(root, path, pointer_text(text, version, profiles, new, stamp, synced_at(root, standard, follow, new)))
     changed = [path, *sorted(new)]
-    if "AGENTS.md" in tracked(root):
-        agents_text = read(root, "AGENTS.md")
-        new_agents = agents(agents_text, version, link_tag(version, standard, stamp, follow), directory)
-        if new_agents != agents_text:
-            write(root, "AGENTS.md", new_agents)
-            changed.append("AGENTS.md")
+    if new_agents is not None:
+        write(root, "AGENTS.md", new_agents)
+        changed.append("AGENTS.md")
     git("add", "--", *changed, cwd=root)
     return sorted(new)
 
