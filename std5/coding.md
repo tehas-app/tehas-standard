@@ -409,7 +409,7 @@ host itself never builds.
 ### R15. The prototype is the oracle
 
 SHOULD, for interface work: a repository that serves pages (under
-architecture rule A7, the Interface's) and a plugin with a view. A
+architecture rule A7, the industry) and a plugin with a view. A
 repository MAY develop its interface without the oracle; where it keeps
 one, the rest of this rule holds. The interface is designed in a prototype first, and the prototype stays
 binding:

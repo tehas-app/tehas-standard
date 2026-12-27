@@ -7,6 +7,6 @@
   is the same: one place serves pages, and every other part offers APIs
   and declares its views as data. Where the standard says the industry
   serves a page, draws a view or keeps the shell, it means the industry's
-  release with that program in it. Coding rules R11 and R15 and the
-  review question for A7 (repository conventions §5) say the same. No
+  release with that program in it. Coding rule R11 and the review
+  question for A7 (repository conventions §5) say the same. No
   check and no count changes.
