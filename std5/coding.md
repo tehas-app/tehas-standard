@@ -214,7 +214,8 @@ built on the tehas kit:
   changes through `press.js`, shared state through `state.js`;
 - styles on `kit.css` and the `tehas-` custom properties.
 
-Under architecture rule A7 only the industry serves pages. Another part's
+Under architecture rule A7 only the industry's release serves pages,
+through the Interface's program. Another part's
 page that predates its move to v3 is held to R11 while it stays, and takes
 no new features.
 
@@ -408,7 +409,7 @@ host itself never builds.
 ### R15. The prototype is the oracle
 
 SHOULD, for interface work: a repository that serves pages (under
-architecture rule A7, the industry) and a plugin with a view. A
+architecture rule A7, the Interface's) and a plugin with a view. A
 repository MAY develop its interface without the oracle; where it keeps
 one, the rest of this rule holds. The interface is designed in a prototype first, and the prototype stays
 binding:
