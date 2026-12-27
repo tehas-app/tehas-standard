@@ -63,13 +63,17 @@ of `.tehas/coding-standard`; that file is read only for `v1`.
 | [Repository conventions](v3/repository.md): the files, CI jobs, review and grading every repository keeps | in v2/coding.md | v3/repository.md |
 | [The architecture script](v3/architecture-script.md) | knows v1, v2 | knows v1 to v3 |
 
-The std5 line stands open as a draft (2026-12-09, the owner):
-`std5/` holds std4's text and the architecture standard's confinement
-rules A9 to A11, and four changes for front ends to the coding rules
-R11 and R13 and the architecture rule A7. No part declares it yet. Its
-first stamp is made when work on the factory's and the industry's 2.2
-starts, and 2.2 follows it; 2.1.0 freezes at a std4 stamp (owner,
-2026-12-13). How 2.2 meets A9 to A11 before their build gates in
+The std5 line is stamped. `std5/` holds std4's text and the
+architecture standard's confinement rules A9 to A11, and four changes
+for front ends to the coding rules R11 and R13 and the architecture
+rule A7, with what its minors added since. Its first stamp, std5.0, is
+`2026-12-14`, and its latest, std5.7, is `2026-12-27`, where the head
+`std5` sits. Each stamp is not verified: no release of a reference
+declares std5 yet. The released 2.1 and 2.2 of the factory and the
+industry declare std4. On 2026-12-27 the `v2.3` branches of
+tehas-app/tehas-factory and tehas-app/tehas-industry declare
+`version = "std5"`, and so does tehas-app/tehas-interface. How a
+follower meets A9 to A11 before their build gates in
 [proposals/std5-confinement.md](proposals/std5-confinement.md) hold is
 open.
 
