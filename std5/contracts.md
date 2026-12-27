@@ -713,16 +713,16 @@ is tagged into tehas-standard only when it has:
 - **The UI layer's view contract** (A7). It is public, since plugin
   builders write against it, and the industry that keeps it is private.
   Its document therefore belongs in this standard, as the plugin host
-  API's does, at a minor of v3 once the industry's renderer is specified.
+  API's does, at a minor of this line once the industry's renderer is specified.
   The same holds for the kit, which today ships with the factory, once the
   factory has no pages of its own.
 
 - **Earlier surface lists.** Parts that renamed their list at a major
   (`surface-1.0.txt` became `surface-2.0.txt`) recover the earlier files
-  from their release tags when they move to v3, as far as the tags allow.
+  from their release tags when they move to v3 or a later line, as far as the tags allow.
 - **MCP tool schemas.** tehas's MCP server keeps its tools' schemas in its
   code, and its surface list has no tool lines (2026-11-25). It writes them
-  into `api/` and its surface list when it moves to v3. An industry or
+  into `api/` and its surface list when it moves to v3 or a later line. An industry or
   annex plant that serves MCP does the same; a part that is only an MCP
   client has nothing to record.
 - **The two description documents.** On 2026-12-13 one part, the

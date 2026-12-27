@@ -13,7 +13,7 @@ copy. A repository copies it byte for byte at the tag it follows, and its
 first line after the docstring names that tag:
 
 ```
-# tehas-standard v3
+# tehas-standard std5
 ```
 
 The `architecture` job checks the file's sha256 against the one the tag
@@ -31,7 +31,7 @@ the repository has pages or views, and `model-imports` and
 gate and the tagging tool (the proofs, the property tests at their
 larger number) and asked in review. A check may be filed under R1 to
 R16. Two of the three are counted by the script's standard counters,
-named with `standard` as `rust-inward` and the others are: `model-imports`
+named with `standard`, as `rust-inward` and the others are: `model-imports`
 by `js-inward`, its `only` the models and pure modules
 (`**/*.model.js`, `**/*.pure.js`, `**/*.pure.ts`), and
 `model-property-test` by `js-property-test`, one place for each model or

@@ -2033,5 +2033,5 @@ timeouts and bulkheads, origin isolation.
 - **Advisory grants.** `issue:advisory`, an admin's grant to file one
   issue per package and advisory with public facts only (package, advisory
   id and link, installed and fixed versions; a daily cap), and the input
-  grant `feed:advisories` it reads. Not in v3; a later minor adds them
+  grant `feed:advisories` it reads. Not in std5; a later minor adds them
   once the owner decides.
