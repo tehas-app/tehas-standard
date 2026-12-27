@@ -27,7 +27,7 @@ rules would change what they require:
 
 | std5 rule | What it says | What this proposal needs |
 | --- | --- | --- |
-| Architecture A7 | A part never ships code into the shell | An annex's component runs in the shell's page |
+| Architecture A7 | A part never ships code into the shell, and its screens are drawn from one catalog | A7 is rewritten: Industry, through Interface, is the only page server; parts bring components or HTML under the methods here; the catalog holds for `data` alone |
 | Plugin standard §14, output | HTML in a run's output is escaped | A view's HTML is cleaned against a list and shown |
 | Plugin standard §9, placement | A page view is one frame the size of the page | Only `component` and `frame` views are in a frame |
 | Plugin standard §14, WebAssembly | A view's module only computes, in a worker, and binds no web API | A module may draw, inside the view's sandbox |
@@ -182,11 +182,12 @@ place and selection stay.
 ### 4.5 `data`
 
 - The view is a document checked against the view schema and drawn from the
-  renderer's catalog, as architecture rule A7 has it for a declared view.
+  renderer's catalog. This is the one method the catalog of architecture rule
+  A7 holds for (section 2).
 - This settles an open point of std5's plugin standard: a plugin's view MAY
   be an A2UI surface.
 
-*Checked:* as A7.
+*Checked:* the host's schema and catalog tests.
 
 ### 4.6 `component`
 
@@ -366,8 +367,9 @@ device. The results are on tehas-app/tehas-interface#193, #194 and #195.
   context.
 
 Decided by the owner on 2026-12-27: only apps with no sign-in at first,
-links for every plugin, manifest number 3, and the HTML list in this
-standard with a check that fails a plugin that goes off it.
+links for every plugin, manifest number 3, the HTML list in this
+standard with a check that fails a plugin that goes off it, and A7 rewritten
+in std6 with its catalog kept for `data` alone.
 
 The cleaning and the accessibility rules follow
 [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance)
