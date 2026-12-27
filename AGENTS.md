@@ -15,10 +15,13 @@ every major from `v3`. Read README.md and VERSIONS.md first.
   CHANGELOG.md.
 - **v3 is closed at v3.5.** `v3/` takes no addition and no fix: it
   stays as at its last stamp, `2026-12-06.3`, and `scripts/check.py`
-  fails if it changes. A rule or a fix goes to `std4/`, which holds all
-  of v3.5. The references (the factory, the industry, the obeya) move
-  to std4 now, in the factory's and the industry's 2.1 and the obeya's
-  2.0, during the alphas (owner, 2026-12-07).
+  fails if it changes. What came after it went to `std4/`, which holds
+  all of v3.5, and now goes to the latest line.
+- **A rule or a fix lands in the latest line**, `std5/` today
+  (VERSIONS.md names the lines). A change to an earlier living line
+  (`std4/`) is a minor of that line too: it gets its own section in
+  CHANGELOG.md and its own stamp, and every later line takes the same
+  text in the same pull request.
 - **A living line is edited on purpose.** `v2/` from v2.1 and, from
   `v3`, each major is one directory that lives: a minor is a change to
   `vN/` plus a stamp, never a copied directory. The change lands
@@ -52,7 +55,13 @@ every major from `v3`. Read README.md and VERSIONS.md first.
   footers. Every change lands through a pull request.
 - **Check before you push:** `python3 -I scripts/check.py`,
   `python3 -I -m unittest discover -s tools -p '*_test.py'` and
-  `python3 -I -m unittest discover -s scripts -p '*_test.py'`.
+  `python3 -I -m unittest discover -s scripts -p '*_test.py'`. A change
+  under `tools/oracle/` also runs the steps of
+  `.github/workflows/oracle.yml`. The three jobs `check`, `oracle` and
+  `zizmor` are required on main.
+- **A date tag never moves and is never removed.** A ruleset on GitHub
+  refuses both for every tag that starts with `20`; the heads (`v2`,
+  `v3`, `std4`, `std5`) move.
 - **A change adds its changelog entry as a file**, not in `CHANGELOG.md`,
   where two open pull requests conflict: `changelog.d/<issue>.md`, or with no
   issue the branch's name with each `/` a `-`, written as the entry will
