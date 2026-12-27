@@ -40,6 +40,107 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
+## std5.8
+
+- `scripts/check.py` refuses a named stamp of a line from std4 too
+  (`std5.8`), where it knew only `vN.M`, and it names a stamp that
+  VERSIONS.md's table writes and no tag holds: each date a row of a line
+  from v3 writes as code is a date tag stamping a version of that line.
+  A removed date tag passed before. The script has tests of its own,
+  `scripts/check_test.py`. It changes no rule.
+- The pages about this repository say what it holds now. README.md's
+  table has a column for std5 and its layout names `std5/`,
+  `proposals/`, `changelog.d/`, `scripts/collect_changelog.py`, every
+  tool and the workflows. tools/README.md says the architecture script
+  runs every line from v2 to std5. VERSIONS.md's row for std5 names C1
+  to C16. AGENTS.md says a rule or a fix lands in the latest line, that
+  a change to an earlier living line is a minor of that line carried
+  into every later one, and that date tags are held by a ruleset. It
+  changes no rule.
+- Repository conventions §2.4, package names: a part is named without an
+  article, its repository in brackets at the first mention, as Factory
+  (tehas-factory), Industry (tehas-industry), Interface (tehas-interface),
+  Infra (tehas-infra), Obeya Annex (tehas-annex-obeya) and GitHub Plugin
+  (tehas-plugin-github). A README's first line is `# <Name> (<repository>)`.
+- `tools/dot_tehas.py` writes and removes only plain paths inside the
+  repository, and a run that is refused has changed nothing. `sync`
+  refuses a symlink on any part of a path it would write, where it
+  checked only the last part and wrote through a linked folder. It
+  refuses a pinned path with an empty, `.` or `..` part, where it removed
+  the tracked file such a path named. `sync` and `migrate` read every file
+  and check every path before the first write or move: `migrate` refuses a
+  `.tehas/tehas.toml` or `.tehas/architecture.toml` that is there and not
+  tracked, and a file to rewrite that is not UTF-8, where each left the
+  repository half moved. The tool's tests cover each case. It changes no
+  rule.
+- A part that attaches its proof receipt to a release names it
+  `<repository>-<tag>-proof-receipt.json`, with its `.sha256` and, where
+  the release's files are signed, its `.minisig` (repository conventions,
+  one name and one shape for release files). The receipt's form stays the
+  part's own.
+- A release gate may take a Kani proof's result from a store of earlier
+  results, keyed on the proof's compiled program, the Kani version, the
+  solver options and the solver (repository conventions, proofs before a
+  release candidate or a final tag). The first final of each minor runs
+  every proof fresh; a release candidate and a later final re-run a random
+  sample of the stored results, and a difference drops that Kani version's
+  results. A result from a Kani version withdrawn for a soundness fault is
+  never used. The gate keeps a receipt of where each result came from.
+  A part names where its store is, who may write to it and where its
+  receipts are kept; patterns.md §6 gains "Results reused by content".
+- A draft proposal for std5, `proposals/std5-infrastructure.md`: fifteen
+  rules, I1 to I15, for running the system on Incus and on Kubernetes
+  behind one platform port, with the keys by which a program says what it
+  needs from its platform. It changes no rule.
+- A draft proposal for std6, `proposals/std6-plugin-views.md`:
+  how a view gets onto a page. An annex's component runs in the page; a
+  plugin's view is cleaned HTML by default, or data, a sandboxed component
+  or a framed app; names carry their source; each view lists its access. It
+  changes no rule.
+- The README's paragraph on std5 says what VERSIONS.md and the tags show:
+  the line is stamped, from std5.0 (`2026-12-14`) to std5.7
+  (`2026-12-27`), no released reference declares it yet, and the released
+  2.1 and 2.2 of the factory and the industry declare std4. It said the
+  line was an unstamped draft that 2.2 would follow. It changes no rule.
+- std5 takes the upstream protocol and the credential port from `std4/`,
+  in the same words (tehas-app/tehas-standard#148 added them to `std4/`
+  alone): the upstream protocol as a private seam of the catalogue at
+  version 2, its transport HTTP (contracts.md, the catalogue and its
+  rules), and an adapter plugin's credential port, with no host function
+  that returns a signature and no key material in the plugin (plugins.md
+  §2a, §6). `std4/` is unchanged; its entry is std4.5.
+- Architecture rule A7 names the program that serves pages to people: the
+  Interface's, `industry-interface` (tehas-app/tehas-interface), shipped
+  inside the industry's release (owner, 2026-12-27). It said "Only the
+  industry serves pages to people", and since the 2.3 line the industry's
+  release serves them through that program, which asks the industry for
+  all it shows and has no setting, secret or store of its own. The rule
+  is the same: one place serves pages, and every other part offers APIs
+  and declares its views as data. Where the standard says the industry
+  serves a page, draws a view or keeps the shell, it means the industry's
+  release with that program in it. Coding rule R11 and the review
+  question for A7 (repository conventions §5) say the same. No
+  check and no count changes.
+- Wording in `std5/` that still spoke for an earlier line now says what
+  std5 holds. It changes no rule.
+  - coding.md opens by saying what std4 added to v3 and what std5 adds
+    to std4; it said std5 was the first major named `stdN`. Its §8 is
+    headed as std4's changes from v3, and its row on R13 points at §9,
+    which ends the departure that row names. Its table names the jigs
+    and the codemods of `std5/`.
+  - repository.md §1's pointer table has a row for `"std4"`, which the
+    script takes; the table read as if it were refused.
+  - patterns.md names the rules as A1 to A11 and C1 to C16, and says
+    std4 added property-based testing.
+  - architecture-script.md shows the script's line as
+    `# tehas-standard std5`, as the file has it.
+  - contracts.md and plugins.md say "this line", "v3 or a later line"
+    and "std5" where they said v3.
+- A check for UI plugins against the view rules drafted for std6,
+  `tools/ui_plugin.py`, with a first draft of the HTML list and a test that
+  breaks every rule. A draft tool: it changes no rule and asks nothing of
+  any repository.
+
 ## std5.7
 
 - `tools/api_changes.py` compares every word of an `api/*.schema.json`
@@ -412,6 +513,27 @@ with `version = "std5"`, or freezes at it with `version = "std5"`,
   part moving to std5 writes both, each missing one a departure until
   then. C13 follows C12, moving a feature between parts
   (tehas-app/tehas-standard#130).
+
+## std4.5
+
+It records text that main's `std4/` has held since 2026-12-16
+(tehas-app/tehas-standard#148) with no entry and no stamp. It changes no
+line of `std4/`.
+
+- The upstream protocol is a seam of the catalogue, private, at version 2
+  (contracts, the catalogue and its rules): the industry's external API
+  that the factory's adapter host speaks when the factory sends through an
+  upstream. A request names the version it speaks. The upstream renders
+  the request from the vetted route, attaches the credential and takes
+  every secret out of the answer. The credential classes are held to the
+  vetted routes.
+- An adapter plugin MAY implement a credential port (plugins §2a): the
+  credential calls of its outside system as exports that take no
+  argument, asked in the manifest and granted in the vetted entry. No
+  host function returns a signature, the plugin never holds key material,
+  and the host, or the upstream it sends through, renders the request,
+  attaches the credential and takes the secrets out of the answer
+  (plugins §2a, §6).
 
 ## std4.4
 

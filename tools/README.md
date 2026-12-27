@@ -6,16 +6,17 @@
   §11a). Its tests pack the template annex in `testdata/annex-template/`.
 - `api_changes.py`: the API changes between two commits of a part
   (contracts C3), its lists, its JSON Schemas and its `openapi.yaml`.
-- `architecture.py`: the architecture script. It runs v2 and v2.1 and the
-  draft v3 (coding standard §4 and §5, and
-  [v3/architecture-script.md](../v3/architecture-script.md)), with its
+- `architecture.py`: the architecture script. It runs every line from v2
+  to std5
+  ([std5/architecture-script.md](../std5/architecture-script.md)), with its
   tests in `architecture_test.py`. It knows no repository: what it checks
   is the repository's own `.tehas/architecture.toml` (or `architecture.toml`
   at the root, before the move), merged with the check libraries the
-  repository vendors ([v2/coding.md](../v2/coding.md) §4.2).
+  repository vendors or follows
+  ([std5/repository.md](../std5/repository.md) §1.3).
 - `dot_tehas.py`: moves a repository to `.tehas/` (`migrate`) and takes a
   version (`sync`), with its tests in `dot_tehas_test.py`
-  ([v2/coding.md](../v2/coding.md) §4.4).
+  ([std5/repository.md](../std5/repository.md) §1.4).
 - `library_test.py`: tests of std5's own check library (`std5/checks/`).
   It stays here, as a repository vendors the script's tests alone;
   `vendored_test.py` runs those beside nothing but the vendored files.

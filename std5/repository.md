@@ -52,6 +52,7 @@ version = "std5"      # the line: each run resolves its latest stamp
 | no file, or `"v1"` | the code as it is, with no formal definition. The architecture test is skipped and passes, saying so |
 | `"v2"` or `"std2"` | tehas-standard v2: coding standard v2, the architecture standard and the external contracts |
 | `"v3"` or `"std3"`, with or without `stamp` | the v3 line, as [../v3/repository.md](../v3/repository.md) §1 defines it; `std3` is the same line spelled as the majors from std4 are |
+| `"std4"`, with or without `stamp` | the std4 line, as [../std4/repository.md](../std4/repository.md) §1 defines it |
 | `"std5"` | the std5 line, followed: `std5/coding.md` at the line's latest stamp, and the files it names: the architecture, contract and plugin standards std5 and these conventions. Each run of the architecture test resolves the latest stamp and reads its check libraries (§1.3) |
 | `"std5"`, with `stamp = "<date tag>"` | the std5 line, frozen at that stamp: `std5/coding.md` in the stamp's tree and the files it names. The libraries are vendored and pinned, and the run reads nothing from the network |
 | `"v4"` and later | refused: from std4 a major is named `stdN` (`"std4"`, `"std5"`), so a standard's version is never read as a product's release |
@@ -418,7 +419,7 @@ answers what is mechanical; a review never re-checks it by hand.
 | R16 | Does a page or a view add code the repository or the kit already has, use a script, an older pattern or a library where the browser has a native feature, or change without the Modern Web Guidance 1.x guides for the features it touches being read? |
 | §7 proofs | Does the change add or change a decision with weight (a permission, a record's state transition, money-like arithmetic, a limit) in JavaScript or TypeScript, where Rust with proofs, in the serving program or a plugin's WebAssembly module, would hold it? Does it move code into WebAssembly whose boundary costs more than the proof buys? Does Rust that makes such a decision change without its proofs? |
 | C1-C9 | Does an external API change without its document, schema, surface line or "Changed in" entry? Does a private one change without its readers' version pins and the manifest's new set? |
-| A7 | Does a part other than the industry now serve a new page, or add a feature that only a page reaches? |
+| A7 | Does any program other than the Interface's `industry-interface` now serve a new page, or does a part add a feature that only a page reaches? |
 | A8 | Does a program now take a command for a second task, copy or vendor another program's code, depend on another repository by path or unpinned reference, or read another program's files? |
 | C10 | Does a command now print its help, version, wrong usage, errors, prompts or files other than the common way, or use an exit status outside the table? |
 | §2.2, §2.3 | Does a new or changed page under `docs/` lack its `Kind:` line? Does the change rename, move or delete a dated record, or leave a plan's, spec's or decision record's status line saying what is no longer so? |

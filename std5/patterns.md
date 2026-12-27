@@ -22,7 +22,7 @@ for the reader; the wording here is ours, not quoted.
 ## Normative references
 
 - BCP 14: [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174), the key words.
-- The rules that apply the patterns: [coding.md](coding.md) (R1 to R16), [architecture.md](architecture.md) (A1 to A8), [contracts.md](contracts.md) (C1 to C11), [plugins.md](plugins.md).
+- The rules that apply the patterns: [coding.md](coding.md) (R1 to R16), [architecture.md](architecture.md) (A1 to A11), [contracts.md](contracts.md) (C1 to C16), [plugins.md](plugins.md).
 
 ## 1. Modules and knowledge
 
@@ -130,6 +130,6 @@ Baseline rests R16.
 
 ## Changes from v3
 
-std5 adds property-based testing to §6 (R13) and extends the proofs of
+std4 added property-based testing to §6 (R13) and extended the proofs of
 the core by bounded model checking to release candidates and to the
-decisions with weight that a page or a plugin needs.
+decisions with weight that a page or a plugin needs. std5 keeps both.

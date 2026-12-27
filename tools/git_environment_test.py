@@ -18,6 +18,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 # Each test file that starts git, and how it makes a repository of its own.
 MAKES = {
+    "scripts/check_test.py": "c = t.Line('test_a_line_with_its_stamps_its_head_and_its_row_holds'); c.setUp(); c.doCleanups()",
     "scripts/tag_test.py": "assert (t.make_repo(pathlib.Path(d) / 'r') / '.git').is_dir()",
     "tools/api_changes_test.py": "t.Repo(pathlib.Path(d)).commit({}, 'v1')",
     "tools/architecture_test.py": "r = t.Repo(); r.write('a', 'a'); r.commit()",

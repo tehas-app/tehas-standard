@@ -53,21 +53,21 @@ of `.tehas/coding-standard`; that file is read only for `v1`.
 
 ## What a version holds
 
-| | v2 | v3 |
-| --- | --- | --- |
-| [Coding standard](v3/coding.md): rules for code inside one repository | R1 to R10 | R1 to R16: v2 and v2.1 plus pages, types, pure models, plugins, the prototype as oracle, native features and Modern Web Guidance for front ends |
-| [Architecture standard](v3/architecture.md): rules across repositories | A1 to A6 | A1 to A8: v2 plus one UI layer, one task for each program |
-| [External contracts](v3/contracts.md): the rules for external APIs and the catalogue of the system's seams | C1 to C9 | C1 to C11, the plugin host API added, public and private APIs, one command line, a flag for every feature |
-| [Architecture patterns](v3/patterns.md): the published patterns the rules rest on (deep modules, ports and adapters, functional core, parse don't validate, parallel change, ...) | §1 to §6 | §1 to §9: v2's plus microkernel, capabilities, islands, micro frontends |
-| [Plugin standard](v3/plugins.md): what a plugin and its host meet | none | manifest `"plugin": 2` |
-| [Repository conventions](v3/repository.md): the files, CI jobs, review and grading every repository keeps | in v2/coding.md | v3/repository.md |
-| [The architecture script](v3/architecture-script.md) | knows v1, v2 | knows v1 to v3 |
+| | v2 | v3 | std5 |
+| --- | --- | --- | --- |
+| [Coding standard](std5/coding.md): rules for code inside one repository | R1 to R10 | R1 to R16: v2 and v2.1 plus pages, types, pure models, plugins, the prototype as oracle, native features and Modern Web Guidance for front ends | R1 to R16: std4's rules, with models pure through every import and their property tests (R13), plugin views drawn only in render files (R11), unsafe Rust denied (R12) |
+| [Architecture standard](std5/architecture.md): rules across repositories | A1 to A6 | A1 to A8: v2 plus one UI layer, one task for each program | A1 to A11: A9 to A11 the confinement rules |
+| [External contracts](std5/contracts.md): the rules for external APIs and the catalogue of the system's seams | C1 to C9 | C1 to C11, the plugin host API added, public and private APIs, one command line, a flag for every feature | C1 to C16: moving a feature between parts, transports, names, settling an API, majors |
+| [Architecture patterns](std5/patterns.md): the published patterns the rules rest on (deep modules, ports and adapters, functional core, parse don't validate, parallel change, ...) | §1 to §6 | §1 to §9: v2's plus microkernel, capabilities, islands, micro frontends | §1 to §9, with property-based testing in §6 |
+| [Plugin standard](std5/plugins.md): what a plugin and its host meet | none | manifest `"plugin": 2` | manifest `"plugin": 2`, with adapter and embedded annex plugins |
+| [Repository conventions](std5/repository.md): the files, CI jobs, review and grading every repository keeps | in v2/coding.md | v3/repository.md | std5/repository.md, with release stages, proofs before a release candidate, generated files and jigs |
+| [The architecture script](std5/architecture-script.md) | knows v1, v2 | knows v1 to v3 | knows v1 to std5 |
 
 The std5 line is stamped. `std5/` holds std4's text and the
 architecture standard's confinement rules A9 to A11, and four changes
 for front ends to the coding rules R11 and R13 and the architecture
 rule A7, with what its minors added since. Its first stamp, std5.0, is
-`2026-12-14`, and its latest, std5.7, is `2026-12-27`, where the head
+`2026-12-14`, and its latest, std5.8, is `2026-12-27.2`, where the head
 `std5` sits. Each stamp is not verified: no release of a reference
 declares std5 yet. The released 2.1 and 2.2 of the factory and the
 industry declare std4. On 2026-12-27 the `v2.3` branches of
@@ -126,20 +126,36 @@ v3/                 tehas-standard v3: v2 and v2.1 plus R11 to R16: coding,
                     architecture, contracts, plugins, repository conventions,
                     patterns, the check libraries (v3/checks/), the architecture
                     script's spec
-std4/               tehas-standard std4, head std4.4 2026-12-11: v3 plus proofs before a
-                    release candidate, property tests (R13) and decisions
-                    with weight in proved Rust
+std4/               tehas-standard std4: v3 plus proofs before a release
+                    candidate, property tests (R13) and decisions with
+                    weight in proved Rust
+std5/               tehas-standard std5, the current line: std4 plus the
+                    confinement rules A9 to A11 and the front-end changes
+                    to R11 to R13, its check libraries (std5/checks/), jigs
+                    (std5/jigs/) and codemods (std5/codemods/)
+proposals/          drafts for a later line; a proposal changes no rule
+changelog.d/        one file for each change's changelog entry, until the
+                    pull request that readies a version collects them
 scripts/check.py    the repository's own check: links, frozen directories
                     unchanged, living-line stamps and head,
-                    the architecture script's hash
+                    the architecture script's hash, the oracle kit's hashes
+scripts/collect_changelog.py
+                    moves the entries of changelog.d/ into a section of
+                    CHANGELOG.md
 scripts/tag.py      the rounds and the stamp: verify runs each reference
                     (the latest stable release declaring the version)
                     under the canonical script; <version> makes the
                     date tag, its note telling whether the round was
                     clean, and moves the line's head onto it
-tools/              tools a part runs: api_changes.py, the API delta between two commits;
-                    architecture.py, the architecture script; dot_tehas.py, which
-                    moves a repository to .tehas/ and takes a version (tools/README.md)
+tools/              tools a part runs (tools/README.md): architecture.py, the
+                    architecture script; api_changes.py, the API delta
+                    between two commits; dot_tehas.py, which moves a
+                    repository to .tehas/ and takes a version;
+                    release_notes.py and annex_package.py, which hold the
+                    shape of release notes and of an annex's package;
+                    oracle/, the oracle kit; ui_plugin.py, a draft check
+                    for std6
+.github/workflows/  the jobs every pull request passes: check, oracle, zizmor
 AGENTS.md           the rules for changing this repository
 LICENSE             CC-BY-4.0, for the text
 LICENSES/           Apache-2.0, for the scripts

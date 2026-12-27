@@ -10,12 +10,16 @@ v3 is v2 plus rules for code that runs in a browser or in a plugin
 (R11 to R16), with the plugin rules written for the plugin standard of
 this version ([std5/plugins.md](plugins.md), manifest `"plugin": 2`).
 
-std5 is v3 with stronger proof: property tests for every model (R13),
+std4 is v3 with stronger proof: property tests for every model (R13),
 the Rust proofs before a release candidate as well as a final, and
 decisions with weight made in proved Rust
 ([std5/repository.md](repository.md) §7; §8 below). It is the first
 major named `stdN`, never `vN`, so a version of the standard is not read
-as a product's release. It names:
+as a product's release.
+
+std5 is std4 with the changes of §9 below to R11, R12 and R13, beside
+the architecture standard's A7 and its confinement rules A9 to A11. It
+names:
 
 | With coding standard std5 | Valid version |
 | --- | --- |
@@ -26,6 +30,8 @@ as a product's release. It names:
 | Architecture patterns | [std5/patterns.md](patterns.md): the published patterns the rules rest on |
 | Check libraries | [std5/checks/rust.toml](checks/rust.toml) (repository conventions §1.3) |
 | The architecture script | [std5/architecture-script.md](architecture-script.md) |
+| Jigs | [std5/jigs/](jigs/README.md) (repository conventions §10) |
+| Codemods | [std5/codemods/](codemods/) (repository conventions §10) |
 
 So a reader who finds `std5` in a repository knows every rule its code
 follows from the directory `std5/` alone.
@@ -214,7 +220,8 @@ built on the tehas kit:
   changes through `press.js`, shared state through `state.js`;
 - styles on `kit.css` and the `tehas-` custom properties.
 
-Under architecture rule A7 only the industry serves pages. Another part's
+Under architecture rule A7 only the industry's release serves pages,
+through the Interface's program. Another part's
 page that predates its move to v3 is held to R11 while it stays, and takes
 no new features.
 
@@ -545,11 +552,13 @@ it does not ship a component into that page.
 | `.tehas/coding-standard`: `v1` or `v2`, one line | `.tehas/tehas.toml`, `[standard] version`: adds the line `"v3"`, followed at each run or frozen with `stamp`; one owner per table ([std5/repository.md](repository.md) §1.1) |
 | `tehas.toml` and `architecture.toml` at the root, every check defined in the repository | the metadata under `.tehas/`, the check libraries ([std5/checks/rust.toml](checks/rust.toml)) and the pin ([std5/repository.md](repository.md) §1.3); taking a version by `tools/dot_tehas.py` (§1.4) |
 
-## 8. Changes from v3
+## 8. Changes from v3, made in std4
 
-| v3 | std5 |
+std5 keeps them, but for what §9 changes.
+
+| v3 | std4 |
 | --- | --- |
-| R13: each model and pure driver module has tests | R13: and property tests, pinned, with a small number of cases on each pull request and a larger number in the release gate; an older module without one is a departure |
+| R13: each model and pure driver module has tests | R13: and property tests, pinned, with a small number of cases on each pull request and a larger number in the release gate; an older module without one is a departure (std5 ends that, §9) |
 | The Rust proofs before a final; a release candidate MAY skip them | The proofs, and the property tests at their larger number, before a release candidate and a final; an alpha or a beta MAY skip them ([std5/repository.md](repository.md) §7) |
 | The proofs rule names Rust code | It names Rust built into a WebAssembly module too |
 | No rule for where a weighty decision lives | A permission, a record's state transition, money-like arithmetic or a limit SHOULD be decided in Rust with proofs, in the serving program or a plugin's WebAssembly module; review asks on every pull request ([std5/repository.md](repository.md) §5, §7) |

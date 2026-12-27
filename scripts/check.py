@@ -41,7 +41,7 @@ VERSION_DIR = re.compile(r"(?:v|std)[1-9][0-9]*(\.[0-9]+)?")  # vN before std4, 
 LIVING_FROM = 3  # majors from here are born living lines, first stamp vN.0 (proposals/v4-living-line.md §8, revised by the owner 2026-12-04: from v3)
 LIVING_SINCE = {"v2": "v2.1"}  # earlier majors ruled living: the line's first living stamp
 FROZEN_UNTIL = {"v2": "2026-11-30"}  # and the last date tag of its frozen history, which stays as it is
-STAMP_TAG = re.compile(r"v([1-9][0-9]*)\.([0-9][0-9]*)")  # a living line's named stamp
+STAMP_TAG = re.compile(r"((?:v|std)[1-9][0-9]*)\.([0-9][0-9]*)")  # a living line's named stamp, `v3.6` or `std5.8`
 HEAD_TAG = re.compile(r"(?:v|std)([1-9][0-9]*)")  # a living line's head: not a version, the moving marker
 HEAD_AT = re.compile(r"tehas-standard ((?:v|std)[1-9][0-9]*) head at ([0-9]{4}-[0-9]{2}-[0-9]{2}(?:\.(?:[2-9]|[1-9][0-9]+))?)")
 CLOSED = {"v3": "2026-12-06.3"}  # a line closed to additions: its directory stays as at its last stamp (owner 2026-12-06)
@@ -212,7 +212,7 @@ def living_lines() -> list[str]:
         m = STAMP_TAG.fullmatch(tag)
         if not m or not living(tag):
             continue
-        majors.add(f"v{m[1]}")
+        majors.add(m[1])
         if tag not in LEGACY_STAMPS:
             bad.append(f"{tag}: a named stamp; a stamp is a date tag naming its version "
                        f"(scripts/tag.py {tag} makes it), and no named stamp is made")
@@ -266,7 +266,9 @@ def stamp_rows() -> list[str]:
     sentence there that names it says "not verified" exactly when the
     tag's note records NOT VERIFIED. The row on main is written by the
     pull request after the stamp (VERSIONS.md "Tags"), so until it lands
-    this check names the stamp it misses."""
+    this check names the stamp it misses. And back, for a line born living
+    (from v3): each date its row writes as code is a date tag stamping a
+    version of that line, so a stamp that was removed is named."""
     text = (ROOT / "VERSIONS.md").read_text(encoding="utf-8")
     if "\n## The versions\n" not in text:
         return ["VERSIONS.md: no section \"The versions\" holding the version table"]
@@ -278,6 +280,7 @@ def stamp_rows() -> list[str]:
     bad = []
     tags = subprocess.run(["git", "tag", "--list"], cwd=ROOT, capture_output=True,
                           text=True, check=True).stdout.split()
+    stamped = {}  # date tag -> the version of a living line it stamps
     for tag in tags:
         if not TAG.fullmatch(tag) or kind_of(tag) != "tag":
             continue
@@ -285,6 +288,7 @@ def stamp_rows() -> list[str]:
         if len(named) != 1 or "." not in named[0] or not living(named[0]) or history(tag, named[0]):
             continue
         version = named[0]
+        stamped[tag] = version
         row = rows.get(version) or rows.get(version.split(".")[0])
         if row is None:
             bad.append(f"VERSIONS.md: no row for {version}, stamped {tag}")
@@ -297,6 +301,18 @@ def stamp_rows() -> list[str]:
         if unverified != ("not verified" in said[0].lower()):
             bad.append(f"VERSIONS.md: the row says {tag} is {'not verified' if 'not verified' in said[0].lower() else 'verified'}, "
                        f"and its note says {'NOT VERIFIED' if unverified else 'conformant'}")
+    # And back: a date a born-living line's row writes as code is one of
+    # the line's stamps. A stamp never moves and is never removed, so a row
+    # that names a date with no tag names a stamp that is gone.
+    for line, row in rows.items():
+        if "." in line or rank_of(line)[0] < LIVING_FROM:
+            continue  # a row of frozen history also names its rounds' dates
+        for date in dict.fromkeys(m[1] for m in re.finditer(rf"`({TAG.pattern})`", row)):
+            if date not in stamped:
+                bad.append(f"VERSIONS.md: the row for {line} names `{date}`, and there is no such tag "
+                           f"stamping a version of {line}; a stamp is never removed")
+            elif stamped[date].split(".")[0] != line:
+                bad.append(f"VERSIONS.md: the row for {line} names `{date}`, and that tag stamps {stamped[date]}")
     return bad
 
 
