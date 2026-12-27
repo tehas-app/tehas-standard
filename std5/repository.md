@@ -139,11 +139,14 @@ argument lists, its statuses, a language's shapes - never a repository's
 own modules, paths, helpers or words. A repository MAY keep checks of its
 own, with ids the libraries do not use.
 
-std5's library is [checks/rust.toml](checks/rust.toml), v3's unchanged: the five of v2.1,
-`github-rest`, `gh-argv`, `raw-statuses`, `docker-argv` and
-`systemd-calls`, with the same definitions, so a part at v2.1 that takes
-v3 or std5 keeps every count. Its checks also count in the shell scripts a
-repository names in `files`.
+std5's library is [checks/rust.toml](checks/rust.toml): the five of v2.1,
+`github-rest`, `gh-argv`, `raw-statuses`, `docker-argv` and `systemd-calls`.
+Four have the same definitions as in v2.1 and v3, so a part that takes std5
+keeps their counts. `github-rest` counts `--json` only as an argument of
+`gh`, with the fields after it: the same flag of another program does not
+count, and a flag and its fields on two lines count once, so a part lowers
+its `max` by those. Its checks also count in the shell scripts a repository
+names in `files`.
 
 The pointer pins what the repository vendors. A follower lists its
 profiles and pins only its scripts; a frozen repository pins its
@@ -158,8 +161,35 @@ profiles = ["rust"]
 "scripts/architecture.py" = "<sha256 of tools/architecture.py at the tag>"
 ```
 
+A follower's names the stamp in place of the library:
+
+```toml
+[checks]
+profiles = ["rust"]
+synced = "2026-12-05"
+
+[sha256]
+"scripts/architecture.py" = "<sha256 of tools/architecture.py at the stamp>"
+```
+
 - `[checks] profiles` names the libraries the repository uses, and only
   those: the script refuses a profile that no check uses.
+- `[checks] synced` is a follower's: the stamp that its pinned files were
+  synced from, written by `dot_tehas.py sync`. A hash stands in the same
+  repository as its file, so a change to both would pass on the hash
+  alone. Each run therefore compares the pinned files with those of that
+  stamp, and names each one that differs, that the standard doesn't give,
+  or that could not be compared; in std5 that is a warning. A run that
+  compares none says so in the same place. A file that a repository
+  changes on purpose isn't vendored: it leaves `[sha256]`, and each run
+  notes that it was not compared. A frozen repository's
+  `[standard] stamp` says where its files are from; its runs fetch nothing
+  and compare nothing, and say so.
+- That comparison has its limits. `scripts/architecture.py` makes it, so a
+  changed one judges itself: review reads a change to it. Any stamp of the
+  line may be named, an old one too; how far the scripts are behind is a
+  note of its own. Without a network the stamp as it was last read is
+  used.
 - `[sha256]` maps each vendored file to its sha256: every library named
   (the script refuses one with no hash), and every script the repository
   copies from the standard's `tools/` and runs, in CI or in its own
@@ -444,7 +474,21 @@ may be tagged at any grade, but no band may fall below the last grade's.
   fails anyway. The gate MAY split the proofs across runners, one or
   more proofs to each (Kani lists its proofs and checks one by name), on
   whatever machines the part has, each using all of its cores; the tag
-  waits for every one of them on that commit. The proofs run on CPUs:
+  waits for every one of them on that commit. The gate MAY take a
+  proof's result from a store of earlier results instead of running it
+  again, when the result was recorded under a key that matches this
+  commit exactly: the hash of the program Kani compiled for that proof,
+  the Kani version, the options Kani passes to the solver, and the
+  solver and its version. A result from a Kani version withdrawn for a
+  soundness fault MUST NOT be used. The first final of each minor
+  version (`v2.4.0`) MUST run every proof fresh. A release candidate,
+  and a later final of the same minor (`v2.4.1`), MAY use stored
+  results, and then MUST also run fresh a random sample of the stored
+  ones, two or a tenth of them, whichever is more; if a fresh result
+  differs from the stored one, every stored result of that Kani version
+  MUST be dropped and every proof run fresh. The gate keeps a receipt
+  with the tag's run: each proof, its key, its result, and whether it
+  ran fresh or came from the store, naming the run that recorded it. The proofs run on CPUs:
   their solvers have no GPU back end in use today, but a machine rented
   for its GPU has cores the proofs can use. Pull requests do not run the
   proofs: they are long and need runners of their own. A part that has
@@ -453,8 +497,11 @@ may be tagged at any grade, but no band may fall below the last grade's.
   the pure core (R3), where a decision has no input but its arguments.
   How it is checked: the release gate and the tagging tool, gate files,
   refuse a release candidate or a final without a green run with proofs
-  and property tests; in the release gate the proofs jobs depend on
-  every other job; review checks the departure.
+  and property tests, and read the receipt when results came from a
+  store; in the release gate the proofs jobs depend on every other job;
+  review checks the departure. The standard does not set the store's
+  form or the receipt's: a part says in `docs/architecture.md` where its
+  store is, who may write to it, and where its receipts are kept.
   Patterns: [patterns.md](patterns.md) §6.
 - **Decisions with weight are made in proved Rust.** A decision whose
   error costs more than a wrong screen, such as a permission, a

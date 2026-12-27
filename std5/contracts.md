@@ -139,12 +139,18 @@ building, and may change in any release.
 - **The delta is written by a tool, not by hand.** tehas-standard's
   `tools/api_changes.py` reads two commits' `api/` (the newest surface
   list, `commands.txt` and the other lists, every `*.schema.json`: each
-  field's type, enum, const and whether it is required) and writes what
-  was added, removed and changed. A part SHOULD run it:
+  field's words, but for the texts; and
+  `openapi.yaml`: each route's parameters, body, answers, headers, schemas
+  and security) and writes what was added, removed and changed. A part SHOULD run it:
   - on every pull request, against the base, into the CI job summary;
   - in its release workflow, tag to tag, as the release notes' "API
     changes in vX.Y.Z", with `--from`, `--to` and `--strict`, so a removal
     or change in a minor, or any change in a patch, stops the tag.
+
+  It ends with 1 when something is not allowed, and with 2 when the changes
+  could not be judged, as by a file that can't be read. Both stop the tag:
+  a caller lets no status but 0 pass, and keeps it where it hands the text
+  on (`set -o pipefail` before `| tee`).
 
   A part copies the file at a tag of tehas-standard and does not edit it;
   a change is made here.
@@ -194,6 +200,17 @@ table that narrows access (an allow list, a deny rule, a limit on a
 scope) is refused, so an ignored field never widens what is allowed;
 and an unknown value or field in a gate's answer holds the act, never
 allows it.
+
+A published schema says the same to a reader that validates with it. The
+schema of what a part answers, and of an event it raises, SHOULD allow
+fields it does not name, at every level (no `additionalProperties: false`),
+so that last month's copy still takes an answer that C4 let grow. A word
+that an `enum` of an answer may gain is named in its description as one a
+reader treats as unknown. The schemas of what a caller sends and of
+settings stay closed, and so do those of the three exceptions, a gate's
+answer among them. The part's own tests hold its answers and samples to
+the closed form, so that openness hides no misspelt field. The next major
+of the standard makes this a MUST.
 
 *Patterns* ([patterns.md](patterns.md) §3): tolerant reader.
 
@@ -253,8 +270,9 @@ person who knows one knows the rest:
    command with what it does, in plain words.
 2. **Version.** `--version` prints one line, `<program> <version>`,
    to stdout and exits 0; a `version` command MAY print the same. The
-   version is the part's semantic version (C3). `-v` and `-V` never
-   print the version.
+   version is the part's semantic version (C3); [plugins.md](plugins.md)
+   §11a has the one exception, for an annex with several programs until
+   its first release candidate. `-v` and `-V` never print the version.
 3. **Wrong usage.** An unknown command or flag, or a missing argument,
    prints `<program>: <what was wrong>` as the first line on stderr,
    then the usage line, and exits 2. It never starts anything.

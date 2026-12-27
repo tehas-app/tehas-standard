@@ -23,6 +23,11 @@ import dot_tehas  # noqa: E402
 
 URL = dot_tehas.STANDARD_URL
 
+# git sets these for a hook, and they win over `-C` and the working
+# directory: what is made here would land in the repository they name.
+for name in [n for n in os.environ if n.startswith("GIT_")]:
+    del os.environ[name]
+
 LIBRARY = '''version = 1
 profile = "rust"
 
@@ -655,6 +660,33 @@ class LivingLine(unittest.TestCase):
         agents = r.read("AGENTS.md").decode()
         self.assertIn("tehas-standard std4 (`.tehas/tehas.toml`)", agents)
         self.assertIn("tree/std4/std4", agents)
+
+    def test_the_pointer_records_the_stamp_that_its_files_are_from(self):
+        s, r = self.followed()
+        def checks():
+            return tomllib.loads(r.read(".tehas/tehas.toml").decode())["checks"]
+        self.assertEqual(checks(), {"profiles": ["rust"], "synced": "2026-12-04"})
+        next_stamp(s, 1, "2026-12-05", script=b"# a newer test script\n")
+        self.assertEqual(run("sync", "--version", "std4", "--root", r.root, "--from", s.root, "--no-run")[0], 0)
+        self.assertEqual(checks()["synced"], "2026-12-05")
+        # A frozen repository names it once, as [standard] stamp.
+        self.assertEqual(run("sync", "--version", "std4", "--stamp", "2026-12-04", "--root", r.root, "--from", s.root, "--no-run")[0], 0)
+        self.assertEqual(checks(), {"profiles": ["rust"]})
+
+    def test_a_repository_whose_script_is_not_taken_gets_no_key(self):
+        s, r = self.followed()
+        text = r.read(".tehas/tehas.toml").decode()
+        r.write(".tehas/tehas.toml", "".join(x for x in text.splitlines(True) if not x.startswith('"scripts/architecture.py"')).encode())
+        r.write("scripts/architecture.py", b"# an older one, kept by hand \xff\n")
+        self.assertEqual(run("sync", "--version", "std4", "--root", r.root, "--from", s.root, "--no-run")[0], 0)
+        self.assertNotIn("synced", tomllib.loads(r.read(".tehas/tehas.toml").decode())["checks"])
+
+    def test_a_line_whose_script_does_not_know_the_key_gets_none(self):
+        s, r = self.followed()
+        s.write("tools/architecture.py", b"# std4's own, from before\n")
+        next_stamp(s, 1, "2026-12-05")
+        self.assertEqual(run("sync", "--version", "std4", "--root", r.root, "--from", s.root, "--no-run")[0], 0)
+        self.assertEqual(tomllib.loads(r.read(".tehas/tehas.toml").decode())["checks"], {"profiles": ["rust"]})
 
     def test_check_names_the_sync_when_the_heads_scripts_moved(self):
         s, r = self.followed()

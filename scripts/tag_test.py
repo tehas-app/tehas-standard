@@ -19,6 +19,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import tag  # noqa: E402
 
+# git sets these for a hook, and they win over `-C` and the working
+# directory: what is made here would land in the repository they name.
+for name in [n for n in os.environ if n.startswith("GIT_")]:
+    del os.environ[name]
+
 
 def make_repo(path: pathlib.Path) -> pathlib.Path:
     path.mkdir(parents=True)

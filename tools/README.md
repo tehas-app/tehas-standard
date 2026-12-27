@@ -5,7 +5,7 @@
   tests in `annex_package_test.py` ([std5/plugins.md](../std5/plugins.md)
   §11a). Its tests pack the template annex in `testdata/annex-template/`.
 - `api_changes.py`: the API changes between two commits of a part
-  (contracts C3).
+  (contracts C3), its lists, its JSON Schemas and its `openapi.yaml`.
 - `architecture.py`: the architecture script. It runs v2 and v2.1 and the
   draft v3 (coding standard §4 and §5, and
   [v3/architecture-script.md](../v3/architecture-script.md)), with its
@@ -16,12 +16,24 @@
 - `dot_tehas.py`: moves a repository to `.tehas/` (`migrate`) and takes a
   version (`sync`), with its tests in `dot_tehas_test.py`
   ([v2/coding.md](../v2/coding.md) §4.4).
+- `library_test.py`: tests of std5's own check library (`std5/checks/`).
+  It stays here, as a repository vendors the script's tests alone;
+  `vendored_test.py` runs those beside nothing but the vendored files.
 - `release_notes.py`: checks a part's release notes file against the
   one shape of the standard (the opening line, the Changes and Known
   headings, each change's own pull request cited, the counted red
   tests, the compare link), with its tests in `release_notes_test.py`
   ([std5/repository.md](../std5/repository.md) §7). Its good cases are
   the real notes in `testdata/release-notes/`.
+- `ui_plugin.py`: checks a UI plugin's built package against the view
+  rules drafted for std6
+  ([proposals/std6-plugin-views.md](../proposals/std6-plugin-views.md)):
+  names, the HTML list, addresses, style sheets, declared access, and what
+  a view's code may reach. It reads files alone, ends with 1 on any break,
+  and treats what it cannot read as a break. The HTML list is
+  `ui_plugin_html_list.json`, a draft in the Sanitizer API's form. Its
+  tests in `ui_plugin_test.py` hold a case that keeps each rule and cases
+  that break it. No repository has to run it before std6.
 - `oracle/`: the oracle kit, which runs a product's scenarios on its
   prototype and on its built pages, with a starter template and the kit's
   own tests. Its hashes are in `oracle.sha256`.
@@ -175,12 +187,15 @@ Both subcommands take the repository's own name, which names the release
 file and its one top folder: the file is the repository's name with the
 tag and the platform, and the archive holds one top folder named for the
 repository and the tag, with the version, the commit and the licence at
-its top and the program under its `bin/`. `pack` takes the plugin roots
+its top and the program under its `bin/`. A further program is one more
+`--with-program <name>=<built program>` for `pack`, once for each: they
+stand beside the first under `bin/`, and `PROGRAMS` at the top lists them
+all. `check` needs no option for them. `pack` takes the plugin roots
 from `<repository>/plugin/`, built first by the repository's build
 command, writes the claim (`requires.annex`, `repo_id`, `commit`) into
 each packed manifest from its arguments, and writes the tarball and its
 `.sha256` the same way every time. `check` prints the vouched entry the
-tarball earns. Neither touches a signature: the workflow signs each
-tarball and the requires file with `minisign -S
+tarball earns. Neither touches a signature: the workflow, or the annex's
+owner at home, signs each tarball and the requires file with `minisign -S
 -t "<repository> <tag> <file>"`, prehashed (never `-l`), and checks each
 with `minisign -V -H`.
