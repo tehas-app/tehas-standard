@@ -7,8 +7,13 @@ extended to include something for infrastructure, and ruled on
 document of its own, `std5/infrastructure.md`, with rules numbered I1
 and up. This page holds the proposed rules, the why and the gates.
 The rules join the std5 line by a minor (a minor adds, and this adds)
-when the gates of §2 hold. No adapter exists and nothing below has run
-on a host.
+when the gates of §2 hold. On 2026-12-27 the owner confirmed that line
+and answered five of this page's open points (§6, §7).
+
+What has run: the port, its fake and its conformance kit exist, and an
+adapter for Incus and one for Kubernetes have each passed the kit, on
+one host and on one cluster of a single node. Nothing has run on
+several hosts, on OVN or on a managed cluster.
 
 It builds on the confinement rules A9 to A11
 ([std5/architecture.md](../std5/architecture.md),
@@ -41,14 +46,20 @@ profiles, one a platform.
 After the confinement proposal's own gates:
 
 1. The platform port exists with a fake and the conformance kit of
-   I14, and the fake passes. [PLANNED]
-2. One adapter passes the kit on a real host. [PLANNED]
-3. The second adapter passes the same kit. [PLANNED]
+   I14, and the fake passes. Holds since 2026-12-24.
+2. One adapter passes the kit on a real host. Holds since 2026-12-24,
+   for Incus.
+3. The second adapter passes the same kit. Holds since 2026-12-26, for
+   Kubernetes.
 4. The new document has what A6 asks of a standard for adapters: its
-   terms, guarantees, contracts and conformance checklist.
+   terms, guarantees, contracts and conformance checklist. [PLANNED]
 
-The rules join the line at gate 2 or 3, the owner's choice. Until then
+Gate 4 is what is left, with the owner's yes to the rules. Until then
 this page may change freely.
+
+The kit's runs so far were started by hand. I14's jobs in CI, and the
+end-to-end run on both platforms (A5), do not exist yet. They are what
+the rules ask for, and not gates.
 
 ## 3. Terms
 
@@ -189,7 +200,8 @@ rule says how a platform holds that:
   a run: the gateway ends TLS and resolves names itself;
 - a platform that cannot fence one instance from its neighbours on the
   same network says so in its capabilities, and a `start` whose class
-  needs that fence is refused there.
+  needs that fence is refused there. What counts as that fence on each
+  platform is in its profile (§5).
 
 *Checked:* the kit starts a run and tries each way out: an address off
 the list, a name that resolves to a private address, a direct
@@ -224,13 +236,40 @@ the setup for an unpinned source.
 
 **I11. A program says what it needs from its platform.** The
 `[platform]` table of `.tehas/tehas.toml` gains what the repository
-conventions already say will join it: the operating system and its
-init system, the CPU architectures, the runtimes, the resources. This
-standard names the keys and the reader, which is the infrastructure
-tooling. A key it does not know is refused, as the table's rule says.
+conventions already say will join it. The keys (owner, 2026-12-27):
+
+```toml
+[platform]
+rust = "1.x"                  # the toolchains stay as they are
+
+os = "linux"
+init = "systemd"              # or "none"
+arch = ["x86_64"]
+virtualization = "required"   # the program starts runs or machines
+class = "machine"             # the class of A10 it runs as
+
+[platform.resources]
+cpus = 2
+memory_mib = 4096
+disk_gib = 20
+```
+
+- Every key is optional. A key left out asks for nothing, so a file
+  that is valid today stays valid.
+- `arch` lists the architectures the program runs on; the host has one
+  of them. The resources are the least it runs with.
+- The reader of these keys is the infrastructure tooling, and the
+  architecture script stays the reader of the toolchains. The keys of
+  both are one closed list, and both refuse a key outside it.
+- `[platform]` then has two readers, where §1.1 gives a table one
+  owner. The script owns the table and its list of names. It checks
+  the names of these keys and leaves their values to the tooling.
+- The container runtimes that §1.1 also names are not a key. `class`
+  and `virtualization` say what a program needs, and A10 and the
+  adapter choose the runtime.
 
 *Checked:* the setup tool reads the table of each program it installs
-and refuses a host that does not meet it.
+and refuses a host that does not meet it, by the name of the key.
 
 *Rests on:* [std5/repository.md](../std5/repository.md) §1.1. Score
 and devcontainer `hostRequirements` are the nearest published shapes;
@@ -301,17 +340,17 @@ run of a name starts from its image.
 ## 5. The two profiles
 
 A profile says how one platform meets the rules. The rows marked
-(owner) were ruled on 2026-12-23; the others are this page's. Two are
-to be measured on a host before they are fixed, and say so.
+(owner) were ruled on 2026-12-23 or 2026-12-27; the others are this
+page's.
 
 | Rule | Incus | Kubernetes |
 | --- | --- | --- |
 | I2, a machine | an Incus virtual machine | a KubeVirt `VirtualMachine` |
-| A9, a run | an Incus virtual machine first (owner); to be measured beside the microVM numbers of the confinement proposal's §2 | a plain pod with a Kata runtime class, made and owned by the adapter (owner); no `Job` object, since the port never restarts a run unasked |
+| A9, a run | an Incus virtual machine (owner) | a plain pod with a Kata runtime class, made and owned by the adapter (owner); no `Job` object, since the port never restarts a run unasked |
 | I5, the floor | Incus 7.0, the long-term release, or later (owner); `/dev/kvm` | a minor its project still supports; `/dev/kvm` on labelled nodes; KubeVirt and Kata installed |
 | I7, the boundary | a restricted project with `limits.*` | a namespace with a quota |
 | I7, the identity | the REST API under a TLS client certificate restricted to its projects (owner), never the administrator socket | a service account with roles in its namespaces |
-| I8, deny by default | OVN with access control lists where instances must be fenced from one another (owner); a bridge only where they need not be, with what it does not fence written down; to be tried on a host | `NetworkPolicy`, egress to the gateway's pods only |
+| I8, deny by default | on one host, a bridge with all of: an access list that drops by default, its DNS resolver off, port isolation on each instance, and no IPv6 (owner). On more than one host, OVN (owner), not tried yet | `NetworkPolicy`, egress to the gateway's pods only |
 | I9, labels | `user.tehas.*` settings, listed by filter | labels, listed by selector |
 | I2, `run` and `put` | the guest agent | SSH |
 | Read back for `confirm` | the instance's expanded settings and state | the object as applied, and the pod's own runtime class |
@@ -320,35 +359,47 @@ to be measured on a host before they are fixed, and say so.
 Direct kernel boot on Incus needs a release later than the floor, so
 it is a capability of I4 and never assumed.
 
-## 6. What it asks of A9 to A11
+A bridge's four settings are needed together. An access list alone
+does not see traffic between two instances of one bridge, and leaves
+the bridge's own resolver open. Not tried yet: a guest that fakes its
+address.
 
-Three places where these rules and the confinement rules do not yet
-read as one. Each is for the owner, and none is changed by this page.
+## 6. What it asks of A9 and A10
 
-1. **A9's `start` "returns a run id"; I3 has the caller choose the
-   name.** A name the caller chose is what makes a lost answer safe to
-   ask again. One of the two sentences changes.
-2. **A10 asks an own-kernel microVM for the `cycle` class.** Incus
-   has no microVM. Its own virtual machine gives a run its own kernel
-   and is slower to start. Either A10's word is read as "a virtual
-   machine with a kernel of its own", or the Incus profile drives a
-   microVM beside Incus. The profile above takes the first and
-   measures it.
-3. **Whether I2's steps for a machine are part of A9's port or a
-   second port beside it.** A9 names "a factory's container" among
-   what the port starts; A10 makes a machine a virtual machine.
+Two sentences of the confinement rules change with the minor that adds
+these rules (owner, 2026-12-27). This page does not change them.
+
+1. **A9: the caller chooses a run's name.** `start(class, image, argv,
+   env, mounts, limits)` "returns a run id" becomes
+   `start(run_id, class, image, argv, env, mounts, limits)`, where the
+   caller chose `run_id`. A name the caller chose is what makes a lost
+   answer safe to ask again (I3): with an id from the platform, a
+   second `start` makes a second run.
+2. **A10: a virtual machine with a kernel of its own.** The `cycle`
+   class asks for "an own-kernel microVM". Incus has no microVM; its
+   own virtual machine gives a run its own kernel and starts slower.
+   The words become "a virtual machine with a kernel of its own, a
+   microVM or not", and the sentence on the one runtime family follows
+   ("microVMs for the one-shots").
+
+The second only widens what is allowed, so nobody who meets A10 today
+stops meeting it. The first changes a signature that A9 states. An
+adapter whose `start` makes up the id must take one, so the minor's
+review has to say whether that is a sharpened rule or a breaking one,
+which VERSIONS.md keeps for a major. If it is breaking, A9 can allow
+both in std5, with the caller's name asked for by I3 only.
+
+The steps for a machine are a second interface beside A9's (I2): the
+two share `fingerprint` and `owned_by`, and one adapter answers both.
+That is how it was built, and A9's port keeps its six words.
 
 ## 7. Open
 
 1. The capability names of I4 and the label names of I9.
-2. The keys of I11.
-3. Whether I5 names releases (Incus 7.0, a Kubernetes minor) in the
+2. Whether I5 names releases (Incus 7.0, a Kubernetes minor) in the
    rule or only in the profile.
-4. A10 gives a worker host with no hardware virtualisation a
+3. A10 gives a worker host with no hardware virtualisation a
    gVisor-class runtime. I5 does not touch it: it binds the two
    platforms, not a worker host.
-5. Whether a bridge-only Incus host, which cannot fence one instance
-   from its neighbours, may run confined runs at all under I8, or only
-   machines.
-6. Whether the profiles are normative, and whether each is a file of
+4. Whether the profiles are normative, and whether each is a file of
    its own.
