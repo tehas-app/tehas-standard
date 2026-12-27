@@ -52,6 +52,7 @@ version = "std5"      # the line: each run resolves its latest stamp
 | no file, or `"v1"` | the code as it is, with no formal definition. The architecture test is skipped and passes, saying so |
 | `"v2"` or `"std2"` | tehas-standard v2: coding standard v2, the architecture standard and the external contracts |
 | `"v3"` or `"std3"`, with or without `stamp` | the v3 line, as [../v3/repository.md](../v3/repository.md) §1 defines it; `std3` is the same line spelled as the majors from std4 are |
+| `"std4"`, with or without `stamp` | the std4 line, as [../std4/repository.md](../std4/repository.md) §1 defines it |
 | `"std5"` | the std5 line, followed: `std5/coding.md` at the line's latest stamp, and the files it names: the architecture, contract and plugin standards std5 and these conventions. Each run of the architecture test resolves the latest stamp and reads its check libraries (§1.3) |
 | `"std5"`, with `stamp = "<date tag>"` | the std5 line, frozen at that stamp: `std5/coding.md` in the stamp's tree and the files it names. The libraries are vendored and pinned, and the run reads nothing from the network |
 | `"v4"` and later | refused: from std4 a major is named `stdN` (`"std4"`, `"std5"`), so a standard's version is never read as a product's release |
