@@ -35,6 +35,11 @@
   `ui_plugin_html_list.json`, a draft in the Sanitizer API's form. Its
   tests in `ui_plugin_test.py` hold a case that keeps each rule and cases
   that break it. No repository has to run it before std6.
+- `ui_plugin_hostile.json` and `ui_plugin_hostile.mjs`: hostile documents,
+  each with its reason and the text that may be left of it, and the module
+  that runs them in a page through a host's own cleaning. A host's browser
+  tests load both. `ui_plugin_test.py` holds that the package check refuses
+  every one of them.
 - `oracle/`: the oracle kit, which runs a product's scenarios on its
   prototype and on its built pages, with a starter template and the kit's
   own tests. Its hashes are in `oracle.sha256`.

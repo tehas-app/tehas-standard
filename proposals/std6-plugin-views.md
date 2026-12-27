@@ -27,7 +27,7 @@ rules would change what they require:
 
 | std5 rule | What it says | What this proposal needs |
 | --- | --- | --- |
-| Architecture A7 | A part never ships code into the shell | An annex's component runs in the shell's page |
+| Architecture A7 | A part never ships code into the shell, and its screens are drawn from one catalog | A7 is rewritten: Industry, through Interface, is the only page server; parts bring components or HTML under the methods here; the catalog holds for `data` alone |
 | Plugin standard §14, output | HTML in a run's output is escaped | A view's HTML is cleaned against a list and shown |
 | Plugin standard §9, placement | A page view is one frame the size of the page | Only `component` and `frame` views are in a frame |
 | Plugin standard §14, WebAssembly | A view's module only computes, in a worker, and binds no web API | A module may draw, inside the view's sandbox |
@@ -121,7 +121,9 @@ plugin offers.
   before. No plugin code stays running to feed the page.
 - **The HTML list is this standard's.** It is one file in the line's
   `checks/`, written as a configuration of the browser's Sanitizer API, with
-  a set of hostile documents beside it. A host or a plugin MUST NOT widen it.
+  a pattern for the values of some attributes and a set of hostile documents
+  beside it. A host or a plugin MUST NOT widen it. The reason for each unusual
+  entry is in [std6-html-list.md](std6-html-list.md).
 - **A plugin that uses anything off the list does not conform.** A check of
   this standard runs over the HTML and the style sheets the plugin's tests
   produce, and fails on the first thing the list does not name. A plugin
@@ -129,24 +131,40 @@ plugin offers.
 - **The host cleans all the same,** at every output, since a run can write
   what no test showed. It MUST use `setHTML()` with the list. Where a
   browser lacks it, the host MUST use DOMPurify, as a verified vendor
-  library (coding rule R11), set to give the same result. It MUST NOT use a
-  cleaner of its own, `innerHTML` with uncleaned text, or a method whose
-  name ends in `Unsafe`. What is dropped is recorded, so the plugin's author
-  can see it.
+  library (coding rule R11), with the same list. It MUST NOT use a
+  cleaner of its own in their place, `innerHTML` with uncleaned text, or a
+  method whose name ends in `Unsafe`. What is dropped is recorded, so the
+  plugin's author can see it.
+- **The cleaning happens in a document that is not shown,** so nothing in it
+  loads. Before the host moves the result into the page it MUST go through
+  what is left once more: an element or an attribute the list does not name,
+  by namespace and name, is removed, and so is an attribute whose value does
+  not match the list's pattern. This is needed with both cleaners: they keep
+  `src="/sign-out"` and `fill="url(/anything)"`, and a browser fetches both
+  with the person's cookies.
+- The two cleaners do not leave the same text for every hostile document, and
+  need not. What is left MUST be on the list, and MUST show nothing the
+  hostile document's entry does not allow.
 - The list MUST NOT hold: `script`, `iframe`, `object`, `embed`, `base`,
   `meta`, `link`; any event handler attribute; any address that is not the
   view's own file, an inline image or an `https` link (4.9); a form's `action`; a password field.
-- A plugin's style sheet is an output of its own, never inside the HTML,
-  under the same list and check: no `@import` and no address from elsewhere.
+- A plugin's style sheet is an output of its own, never inside the HTML. It
+  loads nothing: no `@import`, no `@font-face`, no `url()`, and no escape that
+  could hide one. The host MUST refuse a sheet that breaks this, whole, and
+  show the view without it.
 - The host MUST put the result in a shadow root of the element, with the
   kit's styles and the theme's variables inside, so a plugin's styles do not
-  reach the page. The element MUST clip what it holds, so a view cannot
-  cover the page.
+  reach the page. The host MUST clip the view with a box outside the element:
+  a plugin's `:host` rule can undo a clip on the element itself.
 - A button names an action of the manifest and its arguments. The element
   sends the press; std5's rules on presses hold, the host's own confirm for
   a press that acts as the person included.
 - **People who use a keyboard or a screen reader.** Replacing the HTML MUST
-  NOT move or lose the focus. While a view loads, the element sets
+  NOT move or lose the focus, move what the person is reading, or open or
+  close a part they closed or opened. The host puts these back by `id`. While
+  the person has text selected in the view, the host MUST hold the new output,
+  since a selection cannot be put back. An output that is the same as the last
+  changes nothing. While a view loads, the element sets
   `aria-busy="true"`; a progress note stands outside the busy part, in a
   live region, and never uses `role="alert"`.
 - The page's policy MUST refuse inline script, so a fault in the cleaning
@@ -157,18 +175,19 @@ cleaning and the page's policy are.
 
 *Checked:* the standard's check in the plugin's CI. Host tests run the
 hostile documents through the cleaning in each supported browser, with
-`setHTML()` and with DOMPurify, and show the same result from both, that
-nothing runs, loads from elsewhere or is drawn outside the element, and that
-focus stays.
+`setHTML()` and with DOMPurify, and show that what is left is on the list,
+that nothing runs, loads or is drawn outside the view's box, and that focus,
+place and selection stay.
 
 ### 4.5 `data`
 
 - The view is a document checked against the view schema and drawn from the
-  renderer's catalog, as architecture rule A7 has it for a declared view.
+  renderer's catalog. This is the one method the catalog of architecture rule
+  A7 holds for (section 2).
 - This settles an open point of std5's plugin standard: a plugin's view MAY
   be an A2UI surface.
 
-*Checked:* as A7.
+*Checked:* the host's schema and catalog tests.
 
 ### 4.6 `component`
 
@@ -247,10 +266,16 @@ make, and a version that asks for more.
 - `stream`: a live two-way stream with a named source of the host. The
   element holds the connection and passes messages over the port. The view
   never learns an address. The host sets caps in bytes a second, apart from
-  the caps on ordinary messages.
+  the caps on ordinary messages: a draft is 4 MiB a second to the view and
+  256 KiB a second from it, 200 messages a second each way, and 256 KiB in one
+  message. The view acknowledges what it has used, and the host sends at most
+  1 MiB ahead of that, so a slow view slows its source and nothing is lost.
 - `device:<feature>`, such as `device:microphone`: std5's two keys stay.
   The admin grants it, the browser asks the person, and the element shows a
-  sign while the device is in use.
+  sign while the device is in use. **The element uses the device, not the
+  view:** browsers refuse a microphone to an opaque frame, whatever its
+  `allow` says. The element records and passes the sound over the port as a
+  `stream`.
 - Both are for `component` views.
 
 *Checked:* host tests that a link opens on a click only, that a plugin off
@@ -314,31 +339,37 @@ name, in a repository that has a page or a view.
 
 ## 5. Tried before any of this is a rule
 
-Each is a small throwaway test, in every browser a host supports:
+Each is a small throwaway test, in every browser a host supports. On
+2026-12-27 they ran in headless Chrome 159, Firefox 162 and WebKit 27.2:
 
-1. The cleaning, against a set of hostile documents, and with one large
-   document of about 2 MB for speed.
-2. Replacing a view's HTML while a person is using it: focus, scrolling and
-   selected text.
-3. A WebAssembly app that draws in the sandbox, with its bytes handed over
-   the port.
-4. The microphone in an opaque frame. If a browser refuses it, the element
-   has to record and pass the sound on as a `stream`.
-5. A terminal over `stream`, to set the caps.
+| | What was tried | Result |
+| --- | --- | --- |
+| 1 | The cleaning, against the hostile documents | Holds with both cleaners once values are checked too (4.4). Without that, 21 to 23 faults |
+| 1 | A page of 1 MiB, cleaned and shown | 0.24 to 0.47 s; at worst 0.68 s |
+| 2 | Replacing the HTML under a person | Focus, place and closed parts can be put back by `id`. Selected text cannot |
+| 3 | A WebAssembly module that draws in the sandbox | Works, its bytes handed over the port |
+| 4 | The microphone in an opaque frame | Refused in all three. Recorded by the element and passed on: works in Chrome, 50 messages and 31 KiB a second |
+| 5 | A terminal over `stream` | 1 MiB a second for a minute, and a key answered within 0.05 s |
 
-If 1 fails, the default has to be decided again.
+**Not tried yet:** real Safari, a screen reader over a replacement, and a
+person's speech, in Firefox and Safari too. Each needs a person at the
+device. The results are on tehas-app/tehas-interface#193, #194 and #195.
 
 ## 6. To decide in review
 
-- The first contents of the HTML list. A button's action needs a `data-`
-  attribute, which the Sanitizer API drops unless the list names it.
+- The first contents of the HTML list ([std6-html-list.md](std6-html-list.md)).
+- How the names in `reads` and `acts` relate to the plugin's `asks`. Proposed:
+  a read from `factory` or `industry` uses the word of the ask that grants it,
+  a read from `self` names an output of the plugin's own run and needs no ask,
+  and an act from `self` names an action of the manifest.
 - How long a host goes on reading manifest number 2.
 - The address of a plugin's page, and whether the path joins the view's
   context.
 
 Decided by the owner on 2026-12-27: only apps with no sign-in at first,
-links for every plugin, manifest number 3, and the HTML list in this
-standard with a check that fails a plugin that goes off it.
+links for every plugin, manifest number 3, the HTML list in this
+standard with a check that fails a plugin that goes off it, and A7 rewritten
+in std6 with its catalog kept for `data` alone.
 
 The cleaning and the accessibility rules follow
 [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance)
