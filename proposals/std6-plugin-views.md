@@ -32,6 +32,7 @@ rules would change what they require:
 | Plugin standard §9, placement | A page view is one frame the size of the page | Only `component` and `frame` views are in a frame |
 | Plugin standard §14, WebAssembly | A view's module only computes, in a worker, and binds no web API | A module may draw, inside the view's sandbox |
 | Plugin standard §2, guarantee 7 | A view loads nothing from another site itself | A `frame` view shows an app from its own address |
+| Coding rule R16 | Modern Web Guidance is a strong SHOULD | A MUST for every front end |
 | Plugin standard §5, devices | An admin may grant a device to any plugin | Only a plugin on the vetted list may hold one |
 
 What does not conflict, such as names and the list of methods, could go to
@@ -295,6 +296,21 @@ A full page is the same view with more room. The method does not change.
 *Checked:* host tests of the route, the menu and the way out around each
 method, a path passed to the view, and a view that cannot change the
 address.
+
+### 4.12 Modern Web Guidance
+
+- Coding rule R16 becomes a MUST. It holds for every front end: a host's
+  pages, an annex's component, and a plugin's view in any method but
+  `frame`.
+- Whoever changes a page or a view reads the
+  [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance)
+  1.x guides for the features the change touches, before writing and again
+  in review. The repository's `AGENTS.md` says so.
+- R16's last point stays: where a guide and the kit's rules differ, the
+  kit's rules hold.
+
+*Checked:* as R16. The architecture test also reads `AGENTS.md` for the
+name, in a repository that has a page or a view.
 
 ## 5. Tried before any of this is a rule
 
