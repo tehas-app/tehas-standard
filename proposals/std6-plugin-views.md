@@ -45,9 +45,10 @@ std5 alone. It is kept here so that the subject changes once.
 | a view | One piece of a page that a part other than the host supplies |
 | the element | The custom element that stands for one view in the page. For a plugin it is always the host's code |
 | a method | How a plugin's view reaches its element: `html`, `data`, `component` or `frame` |
-| cleaning | Parsing a plugin's HTML where nothing runs, and keeping only what a published list names |
+| cleaning | Keeping only what the HTML list names, before a plugin's HTML enters the page |
 | the sandbox | An opaque frame served by the host, as std5 plugin standard §14 defines it |
-| an extra | A power the sandbox takes away that the element carries out for a view: `stream`, `device:<feature>` or `link` |
+| the HTML list | The elements, attributes and style rules a plugin's HTML may use, kept in this standard |
+| an extra | A power the sandbox takes away that the element carries out for a vetted plugin's view: `stream` or `device:<feature>` |
 | a vetted plugin | A plugin on the host's signed list (std5 plugin standard §11), also called blessed |
 
 ## 4. Draft rules
@@ -96,7 +97,9 @@ plugin offers.
 
 ### 4.3 A plugin's methods
 
-- The manifest names each view's `method`. With none named, it is `html`.
+- The manifest's number moves to `"plugin": 3`. It names each view's
+  `method`. With none named, it is `html`.
+- A host MAY go on reading number 2, where every view is `component`.
 - A plugin SHOULD use the first method in this list that can do the job:
 
   | Method | The plugin supplies | Its code in the browser |
@@ -115,14 +118,25 @@ plugin offers.
 
 - A run writes the view's HTML as output. Each new output replaces the one
   before. No plugin code stays running to feed the page.
-- The host MUST clean the HTML before it enters the page: parse it in an
-  inert document, and copy over only the elements and attributes on a list
-  published in the host's `api/`. What the list does not name is dropped.
+- **The HTML list is this standard's.** It is one file in the line's
+  `checks/`, written as a configuration of the browser's Sanitizer API, with
+  a set of hostile documents beside it. A host or a plugin MUST NOT widen it.
+- **A plugin that uses anything off the list does not conform.** A check of
+  this standard runs over the HTML and the style sheets the plugin's tests
+  produce, and fails on the first thing the list does not name. A plugin
+  that fails is not vetted.
+- **The host cleans all the same,** at every output, since a run can write
+  what no test showed. It MUST use `setHTML()` with the list. Where a
+  browser lacks it, the host MUST use DOMPurify, as a verified vendor
+  library (coding rule R11), set to give the same result. It MUST NOT use a
+  cleaner of its own, `innerHTML` with uncleaned text, or a method whose
+  name ends in `Unsafe`. What is dropped is recorded, so the plugin's author
+  can see it.
 - The list MUST NOT hold: `script`, `iframe`, `object`, `embed`, `base`,
   `meta`, `link`; any event handler attribute; any address that is not the
-  view's own file or an inline image; a form's `action`; a password field.
-- A plugin's style sheet MUST be cleaned the same way: no `@import` and no
-  address from elsewhere.
+  view's own file, an inline image or an `https` link (4.9); a form's `action`; a password field.
+- A plugin's style sheet is an output of its own, never inside the HTML,
+  under the same list and check: no `@import` and no address from elsewhere.
 - The host MUST put the result in a shadow root of the element, with the
   kit's styles and the theme's variables inside, so a plugin's styles do not
   reach the page. The element MUST clip what it holds, so a view cannot
@@ -130,15 +144,21 @@ plugin offers.
 - A button names an action of the manifest and its arguments. The element
   sends the press; std5's rules on presses hold, the host's own confirm for
   a press that acts as the person included.
+- **People who use a keyboard or a screen reader.** Replacing the HTML MUST
+  NOT move or lose the focus. While a view loads, the element sets
+  `aria-busy="true"`; a progress note stands outside the busy part, in a
+  live region, and never uses `role="alert"`.
 - The page's policy MUST refuse inline script, so a fault in the cleaning
   is stopped a second time.
 
 A shadow root keeps styles apart. It is not what makes this safe: the
 cleaning and the page's policy are.
 
-*Checked:* host tests run a published set of hostile documents through the
-cleaning, in each supported browser, and show that nothing runs, nothing
-loads from elsewhere and nothing is drawn outside the element.
+*Checked:* the standard's check in the plugin's CI. Host tests run the
+hostile documents through the cleaning in each supported browser, with
+`setHTML()` and with DOMPurify, and show the same result from both, that
+nothing runs, loads from elsewhere or is drawn outside the element, and that
+focus stays.
 
 ### 4.5 `data`
 
@@ -172,15 +192,19 @@ page, session, storage or network.
 
 ### 4.7 `frame`
 
-- For an app that runs on its own and has its own pages. The manifest names
-  one exact `https` origin, and an admin MUST approve that origin.
+- For an app that runs on its own, has its own pages and **needs no
+  sign-in**. An app that needs one is not supported in this version.
+- Such an app is open to anyone who can reach its address, so it MUST NOT
+  show private data on the strength of being framed.
+- The manifest names one exact `https` origin, and an admin MUST approve
+  that origin.
 - The origin MUST NOT be the host's, and MUST NOT be able to read a cookie
   of the host.
 - The host SHOULD show it on a route of its own, in one frame the size of
   the page, or open it in a new tab. Where it stands among other views, its
   frame has a fixed size the host sets.
 - The host MUST NOT give the app a session, a token or the person's
-  identity. How a person signs in to such an app is open (section 6).
+  identity.
 - The frame gets no message port and none of the extras.
 
 *Checked:* host tests of the route, the refused origins and the absent
@@ -211,8 +235,12 @@ A draft of the shape:
 *Checked:* host tests of a call off the list, a call the person may not
 make, and a version that asks for more.
 
-### 4.9 Extras
+### 4.9 Links and extras
 
+- **Links are for every plugin,** vetted or not, in an `html`, `data` or
+  `component` view. The element opens an `https` address in a new tab, with
+  no opener and no referrer, only on the person's own click, and shows the
+  address first. A view cannot open one by itself.
 - Only a vetted plugin MAY hold an extra, and only for a view that asks for
   it by name. A third-party plugin off the list MUST NOT.
 - `stream`: a live two-way stream with a named source of the host. The
@@ -222,13 +250,10 @@ make, and a version that asks for more.
 - `device:<feature>`, such as `device:microphone`: std5's two keys stay.
   The admin grants it, the browser asks the person, and the element shows a
   sign while the device is in use.
-- `link`: the element shows the address and opens it in a new tab, with no
-  opener, on the person's own click.
-- `stream` and `device:<feature>` are for `component` views. `link` is also
-  for `html` and `data`.
+- Both are for `component` views.
 
-*Checked:* host tests that a plugin off the list is refused each extra, and
-that a stream over its cap is ended.
+*Checked:* host tests that a link opens on a click only, that a plugin off
+the list is refused each extra, and that a stream over its cap is ended.
 
 ### 4.10 The look
 
@@ -238,6 +263,38 @@ that a stream over its cap is ended.
 - A `frame` view keeps its own look.
 
 *Checked:* in review.
+
+### 4.11 A full page
+
+A full page is the same view with more room. The method does not change.
+
+- A view's manifest says how it opens, as in std5: `dock`, a panel among
+  others; `page`, a page of its own; `full`, over the whole page.
+- **The industry and the factory** supply data, so their full page is a page
+  of the host, or a `data` view they declare (4.5). They ship no page code.
+- **An annex or a plugin** that opens a view as `page` gets a route of the
+  host's, one address for each source and view (tehas: `/v/<annex>/<view>`
+  today for an annex; `/p/<plugin>/<view>` is proposed for a plugin). The
+  factory it is shown for is in the query.
+- The host MUST keep its own menu and sign-in around the page. The element
+  fills the area below the menu: for `html` and `data` the page scrolls as
+  any page does; for `component` and `frame` one frame fills the area, so
+  there is no content size to follow.
+- The source supplies the menu entry's label. The host draws the entry and
+  decides where it stands.
+- **Pages within a page.** A view MAY have paths below its own route. The
+  host passes the path to the view with its context, and for `html` to the
+  run that makes the HTML. A view asks the host to go to another of its
+  paths; it never changes the address itself. Back, reload and a shared
+  link then work.
+- `full` is for a view that needs the whole window for a while, such as a
+  terminal. The host draws the way out, and the view cannot remove it.
+- A view that is wanted both as a panel and as a page is two views in the
+  manifest.
+
+*Checked:* host tests of the route, the menu and the way out around each
+method, a path passed to the view, and a view that cannot change the
+address.
 
 ## 5. Tried before any of this is a rule
 
@@ -257,18 +314,25 @@ If 1 fails, the default has to be decided again.
 
 ## 6. To decide in review
 
-- Whether the manifest's number moves to `"plugin": 3`, or a host reads
-  `method` in a number 2 manifest, where a view with none is `component`.
-- How a person signs in to a `frame` app.
-- Whether `link` could be safe for every plugin, since a person clicks and
-  sees the address.
-- Who keeps the cleaning list and the hostile documents: this repository,
-  as a shared check, or the host.
+- The first contents of the HTML list. A button's action needs a `data-`
+  attribute, which the Sanitizer API drops unless the list names it.
+- How long a host goes on reading manifest number 2.
+- The address of a plugin's page, and whether the path joins the view's
+  context.
+
+Decided by the owner on 2026-12-27: only apps with no sign-in at first,
+links for every plugin, manifest number 3, and the HTML list in this
+standard with a check that fails a plugin that goes off it.
+
+The cleaning and the accessibility rules follow
+[Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance)
+1.0.5, its guides on sanitizing HTML and on streaming it.
 
 ## 7. Moving from std5
 
-- A plugin's view written for std5 is a `component` view. It adds `method`
-  and its lists. Its code does not have to change.
+- A plugin's view written for std5 is a `component` view. Its manifest moves
+  to number 3 and adds `method` and its lists. Its code does not have to
+  change.
 - An embedded annex plugin's framed view becomes the annex's component. The
   relay that carries its calls stays until then.
 - A host's own elements take their prefix. `<tehas-plugin-view>` has to be
