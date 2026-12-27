@@ -342,6 +342,28 @@ so its path and its status line are what they read.
 shows it: a pull request that renames or deletes a file under
 `docs/adr/`, `docs/plans/` or `docs/specs/` is a "no" to the question.
 
+### 2.4 Package names
+
+A part of the tehas system is named the same way in every repository:
+by its name, with no article, and with its repository in brackets at
+its first mention in a file. A core package is its name alone: Factory
+(tehas-factory), Industry (tehas-industry), Interface (tehas-interface),
+Infra (tehas-infra). An annex is its name and the word Annex, as Obeya
+Annex (tehas-annex-obeya). A plugin is its name and the word Plugin, as
+GitHub Plugin (tehas-plugin-github). Never "the Factory" or "the
+Industry".
+
+The README's first line is the heading `# <Name> (<repository>)`, as
+`# Interface (tehas-interface)`. A repository's GitHub description
+starts with the name, as "Shipping Annex: ...".
+
+Lower case "the factory" (one running install) and "the industry" (one
+running tehas-industry) name a running thing, not a package, and stay.
+Dated records (§2.3) and changelogs keep the names they were written
+with.
+
+*Checked:* in review (§5).
+
 ## 3. CI jobs
 
 Named the same in every repository, run on every pull request, with no
