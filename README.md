@@ -67,7 +67,7 @@ The std5 line is stamped. `std5/` holds std4's text and the
 architecture standard's confinement rules A9 to A11, and four changes
 for front ends to the coding rules R11 and R13 and the architecture
 rule A7, with what its minors added since. Its first stamp, std5.0, is
-`2026-12-14`, and its latest, std5.7, is `2026-12-27`, where the head
+`2026-12-14`, and its latest, std5.8, is `2026-12-27.2`, where the head
 `std5` sits. Each stamp is not verified: no release of a reference
 declares std5 yet. The released 2.1 and 2.2 of the factory and the
 industry declare std4. On 2026-12-27 the `v2.3` branches of
