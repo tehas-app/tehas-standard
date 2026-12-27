@@ -186,7 +186,10 @@ line's latest stamp, and the line's directory on main is complete and
 always valid; nothing ties main to a stamp.
 It also reads each living stamp's note against the table of "The
 versions": the row names the stamp, and the first sentence that names it
-says "not verified" exactly when the note says NOT VERIFIED. Until the
+says "not verified" exactly when the note says NOT VERIFIED. It reads
+the other way too, for the lines from v3: each date such a row writes as
+code is a date tag stamping a version of that line, so a stamp that was
+removed is named. Until the
 pull request that records a new stamp lands, it names that stamp, so
 that pull request is the next to land after a stamp.
 
