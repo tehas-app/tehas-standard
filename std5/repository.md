@@ -342,6 +342,28 @@ so its path and its status line are what they read.
 shows it: a pull request that renames or deletes a file under
 `docs/adr/`, `docs/plans/` or `docs/specs/` is a "no" to the question.
 
+### 2.4 Package names
+
+A part of the tehas system is named the same way in every repository:
+by its name, with no article, and with its repository in brackets at
+its first mention in a file. A core package is its name alone: Factory
+(tehas-factory), Industry (tehas-industry), Interface (tehas-interface),
+Infra (tehas-infra). An annex is its name and the word Annex, as Obeya
+Annex (tehas-annex-obeya). A plugin is its name and the word Plugin, as
+GitHub Plugin (tehas-plugin-github). Never "the Factory" or "the
+Industry".
+
+The README's first line is the heading `# <Name> (<repository>)`, as
+`# Interface (tehas-interface)`. A repository's GitHub description
+starts with the name, as "Shipping Annex: ...".
+
+Lower case "the factory" (one running install) and "the industry" (one
+running tehas-industry) name a running thing, not a package, and stay.
+Dated records (§2.3) and changelogs keep the names they were written
+with.
+
+*Checked:* in review (§5).
+
 ## 3. CI jobs
 
 Named the same in every repository, run on every pull request, with no
@@ -396,7 +418,7 @@ answers what is mechanical; a review never re-checks it by hand.
 | R16 | Does a page or a view add code the repository or the kit already has, use a script, an older pattern or a library where the browser has a native feature, or change without the Modern Web Guidance 1.x guides for the features it touches being read? |
 | §7 proofs | Does the change add or change a decision with weight (a permission, a record's state transition, money-like arithmetic, a limit) in JavaScript or TypeScript, where Rust with proofs, in the serving program or a plugin's WebAssembly module, would hold it? Does it move code into WebAssembly whose boundary costs more than the proof buys? Does Rust that makes such a decision change without its proofs? |
 | C1-C9 | Does an external API change without its document, schema, surface line or "Changed in" entry? Does a private one change without its readers' version pins and the manifest's new set? |
-| A7 | Does a part other than the industry now serve a new page, or add a feature that only a page reaches? |
+| A7 | Does any program other than the Interface's `industry-interface` now serve a new page, or does a part add a feature that only a page reaches? |
 | A8 | Does a program now take a command for a second task, copy or vendor another program's code, depend on another repository by path or unpinned reference, or read another program's files? |
 | C10 | Does a command now print its help, version, wrong usage, errors, prompts or files other than the common way, or use an exit status outside the table? |
 | §2.2, §2.3 | Does a new or changed page under `docs/` lack its `Kind:` line? Does the change rename, move or delete a dated record, or leave a plan's, spec's or decision record's status line saying what is no longer so? |
@@ -526,8 +548,12 @@ may be tagged at any grade, but no band may fall below the last grade's.
   A plugin's release package keeps its own shape
   ([plugins.md](plugins.md) §3a). An annex's program tarball and its
   requires file carry the same name and the same top folder, as
-  [plugins.md](plugins.md) §11a gives them. How it is checked: the
-  release workflow writes the names and compares the comment whole,
+  [plugins.md](plugins.md) §11a gives them. A part that attaches its
+  proof receipt to a release names it
+  `<repository>-<tag>-proof-receipt.json`, with its `.sha256` beside it
+  and its `.minisig` where the release's files are signed. How it is
+  checked: the release workflow writes the names and compares the
+  comment whole,
   and the tool `tools/annex_package.py` holds an annex's tarball to
   the shape (§11a); what no checker can reach is asked in review (§5).
   Patterns: [patterns.md](patterns.md) §8.

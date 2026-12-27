@@ -413,6 +413,27 @@ with `version = "std5"`, or freezes at it with `version = "std5"`,
   then. C13 follows C12, moving a feature between parts
   (tehas-app/tehas-standard#130).
 
+## std4.5 (draft)
+
+Not stamped yet. It records text that main's `std4/` has held since
+2026-12-16 (tehas-app/tehas-standard#148) with no entry and no stamp. It
+changes no line of `std4/`.
+
+- The upstream protocol is a seam of the catalogue, private, at version 2
+  (contracts, the catalogue and its rules): the industry's external API
+  that the factory's adapter host speaks when the factory sends through an
+  upstream. A request names the version it speaks. The upstream renders
+  the request from the vetted route, attaches the credential and takes
+  every secret out of the answer. The credential classes are held to the
+  vetted routes.
+- An adapter plugin MAY implement a credential port (plugins §2a): the
+  credential calls of its outside system as exports that take no
+  argument, asked in the manifest and granted in the vetted entry. No
+  host function returns a signature, the plugin never holds key material,
+  and the host, or the upstream it sends through, renders the request,
+  attaches the credential and takes the secrets out of the answer
+  (plugins §2a, §6).
+
 ## std4.4
 
 Stamped as `2026-12-11` at 8a9bc5b, not verified: no released
