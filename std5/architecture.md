@@ -71,9 +71,14 @@ tehas-standard tag ([std5/contracts.md](contracts.md) §4).
 
 *Patterns* ([patterns.md](patterns.md) §7): microkernel.
 
-**A7. One UI layer: the industry serves the pages, every other part offers
-APIs.** Only the industry serves pages to people. The factory, an annex's
-plant and every other part offer their features through external APIs
+**A7. One UI layer: the industry's release serves the pages, every other
+part offers APIs.** One program serves pages to people: the Interface's,
+`industry-interface` (tehas-app/tehas-interface), shipped inside the
+industry's release (owner, 2026-12-27). It asks the industry for all it
+shows, and has no setting, secret or store of its own. Where this
+standard says the industry serves a page, draws a view or keeps the
+shell, it means the industry's release with that program in it. The
+factory, an annex's plant and every other part offer their features through external APIs
 (commands and their `--json` objects, HTTP routes, events, MCP), and no
 feature is reachable through a page alone. A part's screens reach people
 as views it declares, an A2UI surface or a plugin view

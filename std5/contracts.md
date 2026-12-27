@@ -621,7 +621,8 @@ table says what crosses, which way, and where the reader looks.
 Public: the factory API, factory settings, factory events, the factory's
 MCP server, the host bridge, the plugin host API, the vetted list, the kit,
 the UI layer's view contract and a plugin surface request. Private: the
-industry API, the annex door, the model gateway and an annex's wire.
+industry API, the annex door, the model gateway, the upstream
+protocol and an annex's wire.
 
 The transport column names C13's: commands, HTTP, SSE, MCP, WIT or a
 listed file; a plugin surface request is an issue form, not a
@@ -637,6 +638,7 @@ transport.
 | **The industry API** | the industry | its operator, annexes, the factories' pages, end-to-end tests | commands; HTTP; SSE; MCP | its commands and `--json` objects, its routes, its settings, the events it raises from its polls | the industry's `docs/contract.md`, `docs/mcp.md` | the industry's `api/*.schema.json`, `api/surface-<v>.txt` |
 | **The annex door** | the industry | annex plants | HTTP; SSE | the industry's routes an annex plant calls, under `/annex/<name>/`: reads of a factory's queue, tickets and releases, a person's presses, the stream, each by the grant the annex's key carries; the plant's key and the person's session (C8) | the industry's `docs/contract.md` | the industry's `api/openapi.yaml`, `api/asyncapi.yaml` (not yet written), `api/*.schema.json` |
 | **The model gateway** | the industry | factories, annex plants | HTTP | a model call in a supported shape (`openai-completions`, `anthropic-messages`) with the caller's budget; an endpoint's address from the industry's settings | the industry's gateway document | the shapes are the suppliers' published APIs; budgets in the industry's settings schema |
+| **The upstream protocol** | the industry (its gateway today) | the factory's adapter host | HTTP | adapter requests by credential class, a mint, a sign-in exchange, the outside system's account facts; each request names the protocol version, which is 2 | the upstream's document, and this standard's [std5/plugins.md](plugins.md) §2a and §14 | the routes' object schemas in the upstream's `api/` (not yet written) |
 | **An annex's wire** | the annex | its plugin, the industry that runs its plant | HTTP; SSE | the types between the plant and its plugin, and the plant's routes the industry fronts | the annex's `docs/contract.md` | the annex's `api/` |
 | **The plugin host API** | the plugin host (the factory today) | plugins | WIT | the manifest, the grants, the host functions, `ctx`, a run's outputs, a gate's answer, the view's frame contract | [std5/plugins.md](plugins.md); the host's plugin spec | the host's `api/` WIT world `tehas:plugin`, `plugin-manifest`, `plugin-context`, `gate-answer`, `plugin-review` schemas. Specified, not built (2026-11-25) |
 | **The vetted list** | the plugins' list | hosts | files | entries (repo, commit, release tag, package digest, grants, state), its serial, expiry and signature | [std5/plugins.md](plugins.md) §11 | the list's own schema (not yet written) |
@@ -670,6 +672,28 @@ Rules for each seam:
   the schema versions it takes, refusing the rest (C7).
 - **A plugin reaches its host only through the plugin host API.** Nothing
   else exists inside the engine.
+- **The upstream protocol carries version 2.** The upstream protocol is
+  the industry's external API that the factory's adapter host speaks when
+  the factory sends through an upstream ([std5/plugins.md](plugins.md)
+  §14). The protocol is at version 2; a request names the version it
+  speaks, and the upstream serves an earlier version only while a
+  followed release of a speaker still needs it. The upstream is the last
+  trusted program of the tehas system to hold a credential-bearing
+  request before it leaves: it renders the request from the vetted route
+  of the call in flight, attaches the credential, and takes every secret
+  out of the answer before it answers. The host is then shown only the
+  members that route names, and the plugin nothing of a secret (the
+  credential port and its rules: [std5/plugins.md](plugins.md) §2a). The
+  credential classes are held to the vetted routes: a class is reached
+  only by routes whose credential the vetted entry marks for it, and the
+  class reserved for a host's own credential calls is reached only by the
+  host that opened the call, and only while that call is in flight. A
+  factory's certificate gives no way to send a free request to an outside
+  system from the system's address.
+  *Checked:* the upstream's tests show a request of each class refused
+  off the routes marked for it, the reserved class refused to every other
+  certificate, and no secret of the outside system's answer in anything
+  the upstream returns; a factory mints over it end to end (C9).
 - **A third party writes against these documents alone.** A plugin or a
   program outside the tehas system needs nothing internal to use an
   external API.
@@ -713,16 +737,16 @@ is tagged into tehas-standard only when it has:
 - **The UI layer's view contract** (A7). It is public, since plugin
   builders write against it, and the industry that keeps it is private.
   Its document therefore belongs in this standard, as the plugin host
-  API's does, at a minor of v3 once the industry's renderer is specified.
+  API's does, at a minor of this line once the industry's renderer is specified.
   The same holds for the kit, which today ships with the factory, once the
   factory has no pages of its own.
 
 - **Earlier surface lists.** Parts that renamed their list at a major
   (`surface-1.0.txt` became `surface-2.0.txt`) recover the earlier files
-  from their release tags when they move to v3, as far as the tags allow.
+  from their release tags when they move to v3 or a later line, as far as the tags allow.
 - **MCP tool schemas.** tehas's MCP server keeps its tools' schemas in its
   code, and its surface list has no tool lines (2026-11-25). It writes them
-  into `api/` and its surface list when it moves to v3. An industry or
+  into `api/` and its surface list when it moves to v3 or a later line. An industry or
   annex plant that serves MCP does the same; a part that is only an MCP
   client has nothing to record.
 - **The two description documents.** On 2026-12-13 one part, the
