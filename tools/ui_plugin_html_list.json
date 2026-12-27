@@ -10,6 +10,10 @@
   "stroke": "[A-Za-z]+|#[0-9A-Fa-f]{3,8}|var\\(--[a-z0-9-]+\\)",
   "tabindex": "0|-1"
  },
+ "styles": {
+  "atRules": ["container", "keyframes", "layer", "media", "supports"],
+  "functions": ["and", "attr", "calc", "clamp", "color-mix", "conic-gradient", "counter", "counters", "cubic-bezier", "dir", "fit-content", "has", "hsl", "hsla", "is", "lang", "light-dark", "linear", "linear-gradient", "matrix", "max", "min", "minmax", "not", "nth-child", "nth-last-child", "nth-last-of-type", "nth-of-type", "oklab", "oklch", "or", "radial-gradient", "repeat", "repeating-linear-gradient", "rgb", "rgba", "rotate", "scale", "scalex", "scaley", "selector", "skew", "steps", "style", "translate", "translatex", "translatey", "var", "where"]
+ },
  "elements": [
   {"name": "a", "namespace": "http://www.w3.org/1999/xhtml", "attributes": ["data-tehas-path", "href"]},
   {"name": "abbr", "namespace": "http://www.w3.org/1999/xhtml", "attributes": []},

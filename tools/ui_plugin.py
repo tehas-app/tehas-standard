@@ -96,8 +96,9 @@ VALUE_SAYS = {
 
 class HtmlList:
     """The HTML list: a configuration of the browser's Sanitizer API, which
-    names elements and attributes, and `values`, which that API ignores: for
-    an attribute named there, the whole value must match."""
+    names elements and attributes. That API ignores the other two parts:
+    `values`, the pattern the whole value of an attribute must match, and
+    `styles`, the at-rules and functions a style sheet may use."""
 
     def __init__(self, path: Path = LIST) -> None:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -209,13 +210,9 @@ def check_html(text: str, file: str, allowed: HtmlList, acts: set[str] | None = 
 
 # --- CSS ------------------------------------------------------------------
 
-AT_RULES = {"media", "supports", "container", "layer", "keyframes"}
-CSS_CALLS = set(
-    "var calc min max clamp rgb rgba hsl hsla oklch oklab color-mix light-dark repeat minmax fit-content "
-    "linear-gradient radial-gradient conic-gradient repeating-linear-gradient translate translatex translatey "
-    "scale scalex scaley rotate skew matrix cubic-bezier linear steps counter counters attr "
-    "is where not has nth-child nth-last-child nth-of-type nth-last-of-type lang dir and or style selector".split()
-)
+STYLES = json.loads(LIST.read_text(encoding="utf-8"))["styles"]
+AT_RULES = set(STYLES["atRules"])
+CSS_CALLS = set(STYLES["functions"])
 OUTSIDE = re.compile(r":(host(-context)?|root)\b|::(slotted|part|backdrop|view-transition[a-z-]*)\b", re.I)
 
 

@@ -2,8 +2,9 @@
 
 Status: draft, beside [std6-plugin-views.md](std6-plugin-views.md) §4.4. The
 list is [`tools/ui_plugin_html_list.json`](../tools/ui_plugin_html_list.json):
-elements and attributes in the form of the browser's Sanitizer API, and
-`values`, which that API ignores.
+elements and attributes in the form of the browser's Sanitizer API, and two
+parts which that API ignores: `values`, and `styles`, the at-rules and the
+functions a view's style sheet may use. `url` is not one of them.
 
 The rule for the list is short: it holds what shows text, tables, pictures and
 drawings, and one way to press. Anything that loads, types, moves the person
