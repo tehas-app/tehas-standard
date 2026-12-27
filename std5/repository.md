@@ -526,8 +526,12 @@ may be tagged at any grade, but no band may fall below the last grade's.
   A plugin's release package keeps its own shape
   ([plugins.md](plugins.md) §3a). An annex's program tarball and its
   requires file carry the same name and the same top folder, as
-  [plugins.md](plugins.md) §11a gives them. How it is checked: the
-  release workflow writes the names and compares the comment whole,
+  [plugins.md](plugins.md) §11a gives them. A part that attaches its
+  proof receipt to a release names it
+  `<repository>-<tag>-proof-receipt.json`, with its `.sha256` beside it
+  and its `.minisig` where the release's files are signed. How it is
+  checked: the release workflow writes the names and compares the
+  comment whole,
   and the tool `tools/annex_package.py` holds an annex's tarball to
   the shape (§11a); what no checker can reach is asked in review (§5).
   Patterns: [patterns.md](patterns.md) §8.
