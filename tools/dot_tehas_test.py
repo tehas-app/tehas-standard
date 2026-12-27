@@ -1004,5 +1004,83 @@ class Jigs(unittest.TestCase):
         self.assertIn("has no std4/jigs/nope/", out)
 
 
+class Paths(unittest.TestCase):
+    """What the tool writes or removes is a plain path inside the
+    repository, and a run that is refused has changed nothing."""
+
+    def moved(self):
+        s, r = standard(), repository()
+        migrate(r, s)
+        r.commit()
+        s.write("v2.2/coding.md", "# Coding standard v2.2\n")
+        s.write("v2.2/checks/rust.toml", LIBRARY.format(pattern="/api/|Value"))
+        s.commit("v2.2")
+        return s, r
+
+    def test_sync_refuses_a_symlinked_folder_and_writes_nothing_outside(self):
+        s, r = self.moved()
+        outside = Git()
+        outside.write("rust.toml", "# not the library\n")
+        outside.commit()
+        sh("git", "rm", "-q", "-r", ".tehas/checks", cwd=r.root)
+        os.symlink(outside.root, os.path.join(r.root, ".tehas/checks"))
+        code, out = run("sync", "--version", "v2.2", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn(".tehas/checks: a symlink", out)
+        self.assertEqual(outside.read("rust.toml"), b"# not the library\n")
+
+    def test_sync_refuses_a_pinned_path_that_is_not_plain_and_removes_nothing(self):
+        s, r = stamped_standard(), repository()
+        s.write("std4/jigs/program.toml", 'version = "0.4.0"\n')
+        s.commit()
+        stamp(s, "std4.1", "2026-12-05")
+        code, out = run("migrate", "--version", "std4", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 0, out)
+        text = r.read(".tehas/tehas.toml").decode() + '".tehas/jigs/../../src/web.rs" = "' + "0" * 64 + '"\n'
+        r.write(".tehas/tehas.toml", text)
+        r.commit()
+        before = r.tree()
+        code, out = run("sync", "--version", "std4", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertIn(".tehas/jigs/../../src/web.rs: not a plain path", out)
+        self.assertTrue(r.exists("src/web.rs"))
+        self.assertEqual(r.tree(), before)
+
+    def test_sync_that_is_refused_has_written_no_file(self):
+        s, r = self.moved()
+        text = r.read(".tehas/tehas.toml").decode() + '"scripts/verify.sh" = "' + "0" * 64 + '"\n'
+        r.write(".tehas/tehas.toml", text)
+        r.commit()
+        library = r.read(".tehas/checks/rust.toml")
+        code, out = run("sync", "--version", "v2.2", "--root", r.root, "--from", s.root, "--no-run")
+        self.assertEqual(code, 2, out)
+        self.assertEqual(r.read(".tehas/checks/rust.toml"), library)
+
+    def test_migrate_refuses_a_destination_that_is_not_tracked_and_moves_nothing(self):
+        s, r = standard(), repository()
+        os.makedirs(os.path.join(r.root, ".tehas"))
+        with open(os.path.join(r.root, ".tehas/architecture.toml"), "w") as f:
+            f.write("# someone's draft\n")
+        before = r.tree()
+        code, out = migrate(r, s)
+        self.assertEqual(code, 2, out)
+        self.assertIn(".tehas/architecture.toml: here already and not tracked", out)
+        self.assertTrue(r.exists("tehas.toml"))
+        self.assertTrue(r.exists("architecture.toml"))
+        self.assertEqual(r.tree(), before)
+        self.assertEqual(r.read(".tehas/architecture.toml"), b"# someone's draft\n")
+
+    def test_migrate_refuses_a_file_it_cannot_read_and_moves_nothing(self):
+        s, r = standard(), repository()
+        r.write("AGENTS.md", b"\xff\xfe not utf-8, names tehas.toml\n")
+        r.commit()
+        before = r.tree()
+        code, out = migrate(r, s)
+        self.assertEqual(code, 2, out)
+        self.assertIn("AGENTS.md: not UTF-8", out)
+        self.assertTrue(r.exists("tehas.toml"))
+        self.assertEqual(r.tree(), before)
+
+
 if __name__ == "__main__":
     unittest.main()
