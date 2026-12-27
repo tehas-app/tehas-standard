@@ -53,9 +53,6 @@ NAME = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*\Z")
 ACTION = re.compile(r"[a-z][a-z0-9-]*\Z")
 EXTRA = re.compile(r"(stream|device:[a-z][a-z-]*)\Z")
 ORIGIN = re.compile(r"https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?\Z")
-LINK = re.compile(r"https://[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?([/?#][^\s\\\"<>]*)?\Z")
-PATH = re.compile(r"[a-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*\Z")
-OWN_FILE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)*(/[A-Za-z0-9_][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)*)*\Z")
 
 # The keys of a view, for every method and for each.
 COMMON = {"id", "label", "method", "open", "reads", "acts", "area", "group", "order"}
@@ -87,12 +84,25 @@ REF = re.compile(r"&(#[0-9]{1,7}|#x[0-9A-Fa-f]{1,6}|[A-Za-z][A-Za-z0-9]*)?(;?)")
 REFS = {"amp": "&", "lt": "<", "gt": ">", "quot": '"', "apos": "'", "nbsp": "\u00a0"}
 
 
+VALUE_SAYS = {
+    "href": "an https address",
+    "src": "a file of the view's own",
+    "data-tehas-path": "a path below the view's own route",
+    "fill": "a colour by name or number, or a variable",
+    "stroke": "a colour by name or number, or a variable",
+    "tabindex": "0 or -1",
+}
+
+
 class HtmlList:
-    """The HTML list: a configuration of the browser's Sanitizer API."""
+    """The HTML list: a configuration of the browser's Sanitizer API, which
+    names elements and attributes, and `values`, which that API ignores: for
+    an attribute named there, the whole value must match."""
 
     def __init__(self, path: Path = LIST) -> None:
         data = json.loads(path.read_text(encoding="utf-8"))
         self.every = set(data["attributes"])
+        self.values = {name: re.compile(rule) for name, rule in data["values"].items()}
         self.html: dict[str, set[str]] = {}
         self.svg: dict[str, set[str]] = {}
         for e in data["elements"]:
@@ -177,14 +187,9 @@ def check_html(text: str, file: str, allowed: HtmlList, acts: set[str] | None = 
             if value is None:
                 yield Break("U4", file, here, f"{name} on <{tag}> holds a reference that is not strict")
                 continue
-            if name == "href" and not LINK.match(value):
-                yield Break("U5", file, here, f"a link to {value[:60]!r}: only https")
-            if name == "src" and not OWN_FILE.match(value):
-                yield Break("U5", file, here, f"an image from {value[:60]!r}: only a file of the view's own")
-            if name == "data-tehas-path" and not PATH.match(value):
-                yield Break("U5", file, here, f"a path to {value[:60]!r}: only one below the view's own route")
-            if name in ("fill", "stroke") and "(" in value and not re.match(r"var\(--[a-z0-9-]+\)\Z", value):
-                yield Break("U5", file, here, f"{name} is {value[:60]!r}: a colour or a variable only")
+            if name in allowed.values and not allowed.values[name].fullmatch(value):
+                rule = "U4" if name == "tabindex" else "U5"
+                yield Break(rule, file, here, f"{name} is {value[:60]!r}: only {VALUE_SAYS.get(name, 'what the list names')}")
             if name == "data-tehas-action" and acts is not None and value not in acts:
                 yield Break("U8", file, here, f"the button names {value!r}, which the view's acts do not")
             if name == "data-tehas-args":

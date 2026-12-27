@@ -152,7 +152,11 @@ class Html(Case):
         for path in ("../x", "/x", "https://a.example/", "a//b", "a/../b", "a?b", "a#b", ""):
             with self.subTest(path):
                 self.only("U5", self.html(f'<a data-tehas-path="{path}">a</a>'))
-        self.only("U5", self.html('<svg><rect fill="url(https://a.example/)"></rect></svg>'))
+        for colour in ("url(https://a.example/)", "url(#a)", "\\75rl(/a)", "rgb(1 2 3)", "red;", ""):
+            for name in ("fill", "stroke"):
+                with self.subTest(colour, on=name):
+                    self.only("U5", self.html(f'<svg><rect {name}="{colour}"></rect></svg>'))
+        self.only("U4", self.html('<p tabindex="3">a</p>'))
 
     def test_no_sample_is_no_pass(self) -> None:
         self.only("U4", self.run_on(GOOD, {}), "no sample")
@@ -322,6 +326,33 @@ class Whole(Case):
         rules = set(re.findall(r"^  (U[0-9]+) ", up.__doc__ or "", re.M))
         self.assertEqual(rules, set(re.findall(r'"(U[0-9]+)"', Path(up.__file__).read_text(encoding="utf-8"))))
         self.assertEqual(Case.broken, rules)
+
+
+class Hostile(Case):
+    """The hostile documents, which a host runs through its own cleaning."""
+
+    documents = json.loads(Path(__file__).with_name("ui_plugin_hostile.json").read_text(encoding="utf-8"))
+
+    def test_each_document_is_whole_and_named_once(self) -> None:
+        for d in self.documents:
+            self.assertEqual(set(d), {"name", "why", "html", "shows"}, d)
+            self.assertIn("", d["shows"], d["name"])
+        names = [d["name"] for d in self.documents]
+        self.assertEqual(len(names), len(set(names)))
+
+    def test_no_document_would_pass_as_a_plugins_own(self) -> None:
+        for d in self.documents:
+            with self.subTest(d["name"]):
+                self.assertTrue(self.html(d["html"]))
+
+    def test_the_values_read_the_same_in_a_browser(self) -> None:
+        """`values` is read here and as a JavaScript RegExp: only what both take alike."""
+        data = json.loads(up.LIST.read_text(encoding="utf-8"))
+        named = set(data["attributes"]).union(*(e["attributes"] for e in data["elements"]))
+        self.assertLessEqual(set(data["values"]), named)
+        self.assertEqual(set(data["values"]), set(up.VALUE_SAYS))
+        for name, rule in data["values"].items():
+            self.assertNotRegex(rule, r"\(\?|\\[AZzdDwWbB]|[\^$]\Z|\A\^", name)
 
 
 if __name__ == "__main__":
