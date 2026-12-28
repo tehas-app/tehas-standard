@@ -20,13 +20,13 @@ import ui_plugin as up  # noqa: E402
 GOOD = {
     "plugin": 3,
     "name": "coverage",
-    "asks": ["view:report", "action:run-again"],
+    "asks": ["view:report", "action:run-again", "live:status"],
     "actions": {"run-again": {"label": "Run again"}},
     "views": [
         {
             "id": "report",
             "open": "page",
-            "reads": [{"name": "output", "from": "self"}, {"name": "queue", "from": "factory"}],
+            "reads": [{"name": "notes.json", "from": "self"}, {"name": "live:status", "from": "factory"}],
             "acts": [{"name": "run-again", "from": "self"}],
         }
     ],
@@ -97,7 +97,7 @@ class Passes(Case):
     def test_each_method_that_keeps_the_rules(self) -> None:
         self.assertEqual(self.html(), [])
         self.assertEqual(self.code(), [])
-        self.assertEqual(self.code(manifest=component(extras=["stream", "device:microphone"])), [])
+        self.assertEqual(self.code(manifest=component(extras=["stream:terminal", "device:microphone"])), [])
         data = copy.deepcopy(GOOD)
         data["views"][0]["method"] = "data"
         self.assertEqual(self.run_on(data, {}), [])
@@ -222,7 +222,9 @@ class Code(Case):
                 self.only("U11", self.code(page=page))
         self.only("U11", self.run_on(component(), {}), "build first")
         self.only("U11", self.code(manifest=component(entry="dist/view/../../tehas-plugin.json")))
-        self.only("U11", self.code(manifest=component(modules=["dist/view/app.wasm"])), "module")
+        for listed in ({}, {"app": "dist/view/wasm/app.wasm"}, {"app": {"path": "dist/view/wasm/app.wasm"}}, {"app": {"path": "dist/view/term.js"}}):
+            with self.subTest(listed):
+                self.only("U11", self.code(manifest=component(modules=["app"]) | {"view_wasm": listed}), "module 'app'")
 
 
 class Manifest(Case):
@@ -243,7 +245,7 @@ class Manifest(Case):
             self.only("U1", up.check([up.Package(Path(empty))]))
 
     def test_names(self) -> None:
-        for name in ("Coverage", "-a", "a--b", "a_b", "", 1):
+        for name in ("Coverage", "-a", "a--b", "a_b", "", 1, "a" * 33):
             with self.subTest(name):
                 self.only("U2", self.html(manifest=self.change(name=name)))
         self.only("U2", self.html(manifest=self.change({"id": "Report"})))
@@ -267,6 +269,12 @@ class Manifest(Case):
                      {"reads": [{"name": "https://a.example/", "from": "self"}]}, {"reads": [{"name": "queue", "from": "factory", "url": "x"}]}):
             with self.subTest(view):
                 self.only("U8", self.html(manifest=self.change(view)))
+        for kind, name, source in (("reads", "live:running", "factory"), ("reads", "cycles", "industry"), ("acts", "issue:draft", "factory")):
+            with self.subTest(name):
+                self.only("U8", self.html(manifest=self.change({kind: GOOD["views"][0][kind] + [{"name": name, "from": source}]})), f"no ask covers '{name}'")
+        for name in ("live:status", "../a.json", "/a.json", "a//b"):
+            with self.subTest(name):
+                self.only("U8", self.html(manifest=self.change({"reads": [{"name": name, "from": "self"}]})))
         self.only("U8", self.html(manifest=self.change({"acts": []})), "'run-again'")
         self.only("U8", self.html(manifest=self.change(asks=[])), "asks")
         self.only("U8", self.html(manifest=self.change(actions={})), "actions")
@@ -279,9 +287,9 @@ class Manifest(Case):
     def test_extras(self) -> None:
         for method in ("html", "data"):
             with self.subTest(method):
-                self.only("U9", self.html(manifest=self.change({"method": method, "extras": ["stream"]})))
-        self.only("U9", self.code(manifest=component(extras=["stream"]), third_party=True), "vetted")
-        for extra in ("links", "device:", 1):
+                self.only("U9", self.html(manifest=self.change({"method": method, "extras": ["stream:terminal"]})))
+        self.only("U9", self.code(manifest=component(extras=["stream:terminal"]), third_party=True), "vetted")
+        for extra in ("links", "device:", "stream", "stream:", 1):
             with self.subTest(extra):
                 self.only("U9", self.code(manifest=component(extras=[extra])))
 

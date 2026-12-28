@@ -49,7 +49,7 @@ std5 alone. It is kept here so that the subject changes once.
 | cleaning | Keeping only what the HTML list names, before a plugin's HTML enters the page |
 | the sandbox | An opaque frame served by the host, as std5 plugin standard §14 defines it |
 | the HTML list | The elements, attributes and style rules a plugin's HTML may use, kept in this standard |
-| an extra | A power the sandbox takes away that the element carries out for a vetted plugin's view: `stream` or `device:<feature>` |
+| an extra | A power the sandbox takes away that the element carries out for a vetted plugin's view: `stream:<source>` or `device:<feature>` |
 | a vetted plugin | A plugin on the host's signed list (std5 plugin standard §11), also called blessed |
 
 ## 4. Draft rules
@@ -68,12 +68,19 @@ The key words are BCP 14's. "Host" is the program that serves the page.
   | A plugin | `tehas-plugin-<name>` | `tehas-plugin-example` |
   | The host's own page parts | `tehas-interface-` | `tehas-interface-menu` |
 
-- A source with several views adds the view's id after its prefix.
+- An annex's and a plugin's view always adds its id after the prefix, also
+  when there is one view: `tehas-plugin-example-report`. A plugin's name in
+  number 3 is up to 32 characters, words of small letters and digits joined by
+  single hyphens.
 - The host MUST derive a plugin's or an annex's prefix from its approved
   entry, never from what the view says, and MUST refuse a name outside it.
 - Two sources can lead to one name: plugin `a` with view `b-c`, and plugin
   `a-b` with view `c`. The host MUST refuse the second to be turned on, and
   say which name clashes.
+- Where a host gives plugins addresses of their own, no two plugins, of one
+  factory or of two, may get the same one. A name and a domain joined by a
+  hyphen can: the host MUST tell them apart in some other way, or refuse the
+  second. An `html` or a `data` view needs no address.
 
 *Checked:* host tests refuse a name outside the prefix and a clash.
 
@@ -88,6 +95,9 @@ The key words are BCP 14's. "Host" is the program that serves the page.
   when removed. It is drawn with the host's kit (coding rule R11).
 - This is for annexes only. A plugin MUST NOT use it, a vetted one
   included.
+- In manifest number 3 the view of an annex has no `method`, and its `entry` is
+  that script, not a page. A host that cannot run it yet MUST refuse the view
+  and say so.
 
 An annex's component runs with the person's session. Its declared access
 (4.8) catches mistakes and does not contain hostile code. The approval of
@@ -117,8 +127,10 @@ plugin offers.
 
 ### 4.4 `html`
 
-- A run writes the view's HTML as output. Each new output replaces the one
-  before. No plugin code stays running to feed the page.
+- A run writes the view's HTML as output, in the file `<view id>.html`, and its
+  style sheet, if any, in `<view id>.css`. The names are fixed, so the manifest
+  does not name them. Each new output replaces the one before. No plugin code
+  stays running to feed the page.
 - **The HTML list is this standard's.** It is one file in the line's
   `checks/`, written as a configuration of the browser's Sanitizer API, with
   a pattern for the values of some attributes and a set of hostile documents
@@ -162,8 +174,8 @@ plugin offers.
 - **People who use a keyboard or a screen reader.** Replacing the HTML MUST
   NOT move or lose the focus, move what the person is reading, or open or
   close a part they closed or opened. The host puts these back by `id`. While
-  the person has text selected in the view, the host MUST hold the new output,
-  since a selection cannot be put back. An output that is the same as the last
+  the person has text selected in the view, the host MUST hold the new output:
+  a selection can be put back only where its text is still the same. An output that is the same as the last
   changes nothing. While a view loads, the element sets
   `aria-busy="true"`; a progress note stands outside the busy part, in a
   live region, and never uses `role="alert"`.
@@ -199,7 +211,8 @@ place and selection stay.
   host's.
 - **WebAssembly.** A view MAY run a module that draws, on the frame's main
   thread or in a worker:
-  - the manifest names the module, and only then does the policy allow
+  - the view's `modules` holds names of the manifest's `view_wasm`, which has
+    each module's path, source and recipe, and only then does the policy allow
     `'wasm-unsafe-eval'`;
   - the host hands the module's bytes over the port, from the approved
     package;
@@ -217,7 +230,7 @@ page, session, storage or network.
 - Such an app is open to anyone who can reach its address, so it MUST NOT
   show private data on the strength of being framed.
 - The manifest names one exact `https` origin, and an admin MUST approve
-  that origin.
+  that origin. The ask is `view:<id>`, as for any view; there is no other.
 - The origin MUST NOT be the host's, and MUST NOT be able to read a cookie
   of the host.
 - The host SHOULD show it on a route of its own, in one frame the size of
@@ -239,7 +252,19 @@ credentials.
 - The host MUST refuse a call the list does not name, before any work is
   done, and MUST check that this person may make it. A view never gets more
   than the person has.
-- A view's list MUST fit within its plugin's grants.
+- A view's list MUST fit within its plugin's grants, by the same words. `asks`
+  says what the plugin may have, and `reads` and `acts` the part one view uses:
+
+  | Entry | Its `name` is | Needs |
+  | --- | --- | --- |
+  | A read from `factory` or `industry` | the word of the ask, such as `live:status` | that word in `asks` |
+  | A read from `self` | a file of the run's output, such as `notes.json` | nothing more |
+  | An act from `self` | an action of the manifest | `action:<name>` in `asks` |
+  | An act from `factory` or `industry` | the word of the ask, such as `issue:draft` | that word in `asks` |
+
+  An `html` view does not list its own page. A manifest whose view names what
+  no ask covers is refused when it is read. An annex has no asks: its grants
+  are its approved entry's.
 
 A draft of the shape:
 
@@ -247,7 +272,7 @@ A draft of the shape:
 {
   "id": "report",
   "method": "html",
-  "reads": [{"name": "queue", "from": "factory"}],
+  "reads": [{"name": "live:status", "from": "factory"}],
   "acts": [{"name": "run-again", "from": "self"}]
 }
 ```
@@ -263,7 +288,11 @@ make, and a version that asks for more.
   address first. A view cannot open one by itself.
 - Only a vetted plugin MAY hold an extra, and only for a view that asks for
   it by name. A third-party plugin off the list MUST NOT.
-- `stream`: a live two-way stream with a named source of the host. The
+- An extra on a plugin that is not vetted refuses that view, and the host says
+  so. The plugin's other views and parts go on: what is vetted can change, and
+  the manifest does not.
+- `stream:<source>`, such as `stream:terminal`: a live two-way stream with that
+  named source of the host. The
   element holds the connection and passes messages over the port. The view
   never learns an address. The host sets caps in bytes a second, apart from
   the caps on ordinary messages: a draft is 4 MiB a second to the view and
@@ -346,7 +375,7 @@ Each is a small throwaway test, in every browser a host supports. On
 | --- | --- | --- |
 | 1 | The cleaning, against the hostile documents | Holds with both cleaners once values are checked too (4.4). Without that, 21 to 23 faults |
 | 1 | A page of 1 MiB, cleaned and shown | 0.24 to 0.47 s; at worst 0.68 s |
-| 2 | Replacing the HTML under a person | Focus, place and closed parts can be put back by `id`. Selected text cannot |
+| 2 | Replacing the HTML under a person | Focus, place and closed parts can be put back by `id`, and selected text only where it is still the same |
 | 3 | A WebAssembly module that draws in the sandbox | Works, its bytes handed over the port |
 | 4 | The microphone in an opaque frame | Refused in all three. Recorded by the element and passed on: works in Chrome, 50 messages and 31 KiB a second |
 | 5 | A terminal over `stream` | 1 MiB a second for a minute, and a key answered within 0.05 s |
@@ -358,10 +387,10 @@ device. The results are on tehas-app/tehas-interface#193, #194 and #195.
 ## 6. To decide in review
 
 - The first contents of the HTML list ([std6-html-list.md](std6-html-list.md)).
-- How the names in `reads` and `acts` relate to the plugin's `asks`. Proposed:
-  a read from `factory` or `industry` uses the word of the ask that grants it,
-  a read from `self` names an output of the plugin's own run and needs no ask,
-  and an act from `self` names an action of the manifest.
+- What some words of `asks` give: `viewer:login`, `issue:draft`, `pages`,
+  `cycles` and `industry:logs`
+  ([tehas-factory #5828](https://github.com/tehas-app/tehas-factory/issues/5828)).
+  Until a word is settled, a host MUST NOT grant it to a view.
 - How long a host goes on reading manifest number 2.
 - The address of a plugin's page, and whether the path joins the view's
   context.

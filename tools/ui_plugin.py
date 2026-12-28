@@ -50,8 +50,12 @@ OPENS = ("dock", "page", "full")
 VOID = {"br", "col", "hr", "img", "wbr"}
 
 NAME = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*\Z")
+NAME_MAX = 32
 ACTION = re.compile(r"[a-z][a-z0-9-]*\Z")
-EXTRA = re.compile(r"(stream|device:[a-z][a-z-]*)\Z")
+# A word of `asks`, and a file of a run's output.
+ASK = re.compile(r"[a-z][a-z0-9-]*(:[a-z0-9][a-z0-9.-]*)*\Z")
+OUTPUT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)*(/[A-Za-z0-9_][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)*)*\Z")
+EXTRA = re.compile(r"(stream:[a-z][a-z0-9-]*|device:[a-z][a-z-]*)\Z")
 ORIGIN = re.compile(r"https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?\Z")
 
 # The keys of a view, for every method and for each.
@@ -489,7 +493,7 @@ class Package:
         if number != 3:
             yield Break("U1", manifest, 1, f"the manifest's number is {number!r}, not 3")
         name = data.get("name")
-        if not isinstance(name, str) or not NAME.match(name):
+        if not isinstance(name, str) or not NAME.match(name) or len(name) > NAME_MAX:
             yield Break("U2", manifest, 1, f"the name {name!r} cannot begin an element's name")
             return
         self.name = name
@@ -538,7 +542,7 @@ class Package:
             acts = set()
             yield from self.access(view, ident, data, acts)
         if method == "component":
-            yield from self.component(view, ident, prefix, acts)
+            yield from self.component(view, ident, prefix, acts, data.get("view_wasm", {}))
         else:
             yield from self.no_code(ident, method)
             if method == "html":
@@ -554,13 +558,16 @@ class Package:
                 yield Break("U8", at, 1, f"view {ident}: {kind} is not a list; write [] for none")
                 continue
             for entry in entries:
-                fits = isinstance(entry, dict) and set(entry) == {"name", "from"}
-                if not fits or not isinstance(entry["name"], str) or not ACTION.match(entry["name"]):
+                fits = isinstance(entry, dict) and set(entry) == {"name", "from"} and isinstance(entry["name"], str)
+                own = fits and entry["from"] == "self"
+                if not fits or not (ACTION if own and kind == "acts" else OUTPUT if own else ASK).match(entry["name"]):
                     yield Break("U8", at, 1, f"view {ident}: {kind} holds {json.dumps(entry)[:80]}, not a name and a source")
                     continue
                 if entry["from"] not in SOURCES:
                     yield Break("U8", at, 1, f"view {ident}: {entry['name']} is from {entry['from']!r}, not one of {', '.join(SOURCES)}")
                     continue
+                if entry["from"] != "self" and not self.annex and entry["name"] not in asks:
+                    yield Break("U8", at, 1, f"view {ident}: no ask covers {entry['name']!r}")
                 if kind == "acts":
                     acts.add(entry["name"])
                     if entry["from"] == "self" and not self.annex:
@@ -586,15 +593,18 @@ class Package:
         for path in sorted({*folder.glob("*.css"), *(self.root / "dist" / "view" / ident).glob("*.css")}):
             yield from check_css(self.text(path), self.shown(path))
 
-    def component(self, view: dict[str, Any], ident: str, prefix: str, acts: set[str] | None) -> Iterator[Break]:
+    def component(self, view: dict[str, Any], ident: str, prefix: str, acts: set[str] | None, listed: Any) -> Iterator[Break]:
         at = "tehas-plugin.json"
         entry = self.inside(view.get("entry"), "dist/view")
         if entry is None:
             yield Break("U11", at, 1, f"view {ident}: its entry {view.get('entry')!r} is no file under dist/view; build first")
             return
         for module in view.get("modules", []):
-            if self.inside(module, "dist/view") is None:
-                yield Break("U11", at, 1, f"view {ident}: its module {module!r} is no file under dist/view")
+            known = listed.get(module) if isinstance(listed, dict) and isinstance(module, str) else None
+            if not isinstance(known, dict):
+                yield Break("U11", at, 1, f"view {ident}: its module {module!r} is not a name in view_wasm")
+            elif self.inside(known.get("path"), "dist/view/wasm") is None:
+                yield Break("U11", at, 1, f"view {ident}: its module {module!r} has no file under dist/view/wasm")
         if entry.suffix == ".html":
             if self.annex:
                 yield Break("U11", self.shown(entry), 1, "an annex's view is a script the page loads, not a page")
