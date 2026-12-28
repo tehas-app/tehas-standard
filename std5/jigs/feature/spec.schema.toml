@@ -23,7 +23,7 @@ doc = "building or experimental: the day it is shipped, dropped or given a new d
 [fields.why]
 type = "string"
 optional = true
-doc = "building or experimental with no retire-by: why it needs longer"
+doc = "building or experimental with a retire-by more than 90 days after added: why it needs longer"
 
 [fields.removal]
 type = "string"
