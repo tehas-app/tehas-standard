@@ -8,7 +8,7 @@ line's latest stamp, or freezes at one stamp with `stamp` (see
 
 v3 is v2 plus rules for code that runs in a browser or in a plugin
 (R11 to R16), with the plugin rules written for the plugin standard of
-this version ([std6/plugins.md](plugins.md), manifest `"plugin": 2`).
+their version ([std6/plugins.md](plugins.md); manifest `"plugin": 3` here).
 
 std4 is v3 with stronger proof: property tests for every model (R13),
 the Rust proofs before a release candidate as well as a final, and
@@ -17,15 +17,18 @@ decisions with weight made in proved Rust
 major named `stdN`, never `vN`, so a version of the standard is not read
 as a product's release.
 
-std6 is std4 with the changes of §9 below to R11, R12 and R13, beside
-the architecture standard's A7 and its confinement rules A9 to A11. It
-names:
+std5 is std4 with the changes of §9 below to R11, R12 and R13, beside
+the confinement rules A9 to A11 of the architecture standard.
+
+std6 is std5 with one subject changed: how a view gets onto a page (§10
+below). It is a draft, and no repository follows it yet. It names:
 
 | With coding standard std6 | Valid version |
 | --- | --- |
 | Architecture standard | [std6/architecture.md](architecture.md) |
 | External contracts | [std6/contracts.md](contracts.md) |
-| Plugin standard | [std6/plugins.md](plugins.md), manifest `"plugin": 2` |
+| Plugin standard | [std6/plugins.md](plugins.md), manifest `"plugin": 3` |
+| View standard | [std6/views.md](views.md), with [the HTML list's reasons](html-list.md) |
 | Repository conventions | [std6/repository.md](repository.md) |
 | Architecture patterns | [std6/patterns.md](patterns.md): the published patterns the rules rest on |
 | Check libraries | [std6/checks/rust.toml](checks/rust.toml) (repository conventions §1.3) |
@@ -239,8 +242,9 @@ general-purpose runtime library: not React, not a second Solid, not
 Effect, not lodash or RxJS. A page or view that needs something the kit
 lacks asks the host for it (a plugin surface request).
 
-A plugin view is held to R11 as a page is: its view is islands, drawn
-only in render files. A view that builds its DOM by hand, with its own
+An annex's component and a plugin's `component` view are held to R11 as a
+page is: islands, drawn only in render files. An `html` or a `data` view has
+no code to hold; the element that shows it is the host's, and is held. A view that builds its DOM by hand, with its own
 CSS beside `kit.css`, does not meet R11, and the plugin is not listed
 `vetted` (§5) until it does.
 
@@ -482,8 +486,8 @@ example.
 
 ### R16. Front ends: existing code, native features, Modern Web Guidance
 
-SHOULD, strongly: a repository that serves pages, and a plugin with a
-view. [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) 1.x is the
+MUST: a repository that serves pages, an annex with a component, and a
+plugin with a view of any method but `frame`. [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) 1.x is the
 source for the web platform under the kit: guides for HTML, CSS, forms,
 accessibility, performance and security, with browser support for each
 feature, kept by the Chrome, Edge, Firefox and MDN teams. Front-end work
@@ -507,9 +511,6 @@ goes in this order, and is reviewed against it:
 - **The kit still decides.** Where a guide and R11 to R15 differ, the
   rule holds: a guide that brings in a library or a pattern the kit does
   not export is not taken.
-
-A repository that departs writes why in `docs/architecture.md`, as for
-any SHOULD.
 
 *Checked:* `AGENTS.md` names Modern Web Guidance 1.x; in review
 ([std6/repository.md](repository.md) §5): a pull request that changes a
@@ -539,6 +540,12 @@ no security boundary. Plugin code never runs in the host's own page. A
 plugin that wants to change how the host's page looks asks for a surface;
 it does not ship a component into that page.
 
+An annex's component does run in the host's page, with the person's session.
+Nothing in the browser holds it in: the approval of the annex, by its
+package's digest, is the boundary ([std6/views.md](views.md) §2). An `html`
+view runs no code at all: the cleaning and the page's policy hold it (§4
+there).
+
 ## 7. Changes from v2
 
 | v2 | v3 |
@@ -566,10 +573,28 @@ std6 keeps them, but for what §9 changes.
 
 ## 9. Changes from std4
 
-| std4 | std6 |
+| std4 | std5 |
 | --- | --- |
 | R13: a model reads no DOM, Solid, network, clock or storage, checked in its own text | R13: and no randomness; a model imports only models and pure modules (`*.pure.js`), held to the same rule, so it is pure through every import (`model-imports`); `model-pure` names more of the browser's globals |
-| R13: a module older than the move without a property test is a departure | R13: every model and pure module has its property test before the repository writes `std6` (`model-property-test`) |
+| R13: a module older than the move without a property test is a departure | R13: every model and pure module has its property test before the repository writes `std5` (`model-property-test`) |
 | R11: a plugin view on the kit, checked by its imports | R11: and drawn only in render files (`kit-dom-outside-render`); a view drawn by hand is not vetted |
 | A7: a part's screens reach people as views it declares | A7: a declared view is data against the industry's view schema, drawn from the renderer's catalog, one island per component, with an oracle scenario per component; what the catalog cannot express is a plugin view or a new component, never code shipped into the shell |
 | R12: no rule for unsafe Rust; an `#[allow(` is counted, and a crate may forbid `unsafe_code` on its own | R12: every Rust workspace denies `unsafe_code` and every member inherits it (`rs-unsafe-lint`); an allowance sits on the smallest item with a `// SAFETY:` comment, and outside test code it is a departure a person approves |
+
+## 10. Changes from std5
+
+| std5 | std6 |
+| --- | --- |
+| A7: a part never ships code into the shell, and its screens are drawn from one catalog | A7: an annex brings components that run in the page; a plugin brings HTML, data, a framed component or an app's address; the catalog holds for `data` views alone |
+| R11: a plugin view is held as a page is | R11: so are an annex's component and a `component` view; an `html` or a `data` view has no code to hold |
+| R16: SHOULD, strongly | R16: MUST, for each view but a `frame` too |
+| Plugin standard, the manifest: `"plugin": 2` | `"plugin": 3`: each view names its `method`, and what it `reads` and `acts` on. A host MAY go on reading 2 |
+| Plugin standard §2, guarantee 7: a view loads nothing from another site itself | But for a `frame` view, which shows an app from the one address an admin approved |
+| Plugin standard §5: an admin may grant a device to any plugin | Only to a plugin on the vetted list, and so for the new `stream:<source>` |
+| Plugin standard §9: a page view is one frame the size of the page | For a `component` or a `frame` view; an `html` or a `data` view scrolls with the page |
+| Plugin standard §14: HTML in a run's output is escaped | But for the page of an `html` view, which is cleaned against the HTML list and shown |
+| Plugin standard §14: a view's module only computes, in a worker | It may draw, inside the view's frame |
+| Plugin standard §14: a device is delegated to the frame | The host's element uses it, and passes on what it records |
+| No text on names, links, a full page, who pressed or how old a view is | [std6/views.md](views.md) §1, §9, §11 and §13 |
+
+How a follower of std5 moves is in [std6/views.md](views.md) §15.

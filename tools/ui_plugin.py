@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks a UI plugin's package against the view rules drafted for std6.
+"""Checks a UI plugin's package against the view rules of the std6 draft.
 
     python3 -I tools/ui_plugin.py PACKAGE [PACKAGE ...]
     python3 -I tools/ui_plugin.py --third-party PACKAGE
@@ -14,15 +14,17 @@ so the same files give the same answer. It prints one line for each break,
 `<rule> <file>:<line> <what>`, and ends with 1 when there is one. A thing it
 cannot read is a break, never a pass.
 
-The rules (proposals/std6-plugin-views.md):
+The rules (std6/views.md, and which rule holds which section in its §14):
 
   U1  the manifest is number 3, and its views fit the closed shape
   U2  a name starts with its source's prefix, and no two sources share one
   U3  a view with no code of its own ships none
-  U4  HTML holds only what the HTML list names, written strictly
+  U4  HTML holds only what the HTML list names, written strictly, and is
+      at most 1 MiB
   U5  an address is an https link, a path below the view's own route, or a
       file of the view's own
-  U6  a style sheet stays in its view: nothing loaded, nothing outside it
+  U6  a style sheet stays in its view: nothing loaded, nothing outside it;
+      a plugin's is at most 256 KiB
   U7  code reaches nothing but its port: no network, storage, page or person
   U8  what a view does is on its list, and its list fits its grants
   U9  an extra is for a component view of a vetted plugin
@@ -47,6 +49,9 @@ HTML_NS = "http://www.w3.org/1999/xhtml"
 METHODS = ("html", "data", "component", "frame")
 SOURCES = ("industry", "factory", "self")
 OPENS = ("dock", "page", "full")
+# The largest page and style sheet that every host takes, in bytes.
+PAGE_MAX = 1024 * 1024
+SHEET_MAX = 256 * 1024
 VOID = {"br", "col", "hr", "img", "wbr"}
 
 NAME = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*\Z")
@@ -586,11 +591,15 @@ class Package:
         if not pages:
             yield Break("U4", f"tests/views/{ident}", 1, "no sample of the view's HTML, so nothing shows that it fits")
         for path in pages:
+            if (size := path.stat().st_size) > PAGE_MAX:
+                yield Break("U4", self.shown(path), 1, f"the page is {size} bytes, over {PAGE_MAX}")
             try:
                 yield from check_html(self.text(path), self.shown(path), self.allowed, acts)
             except UnicodeDecodeError:
                 yield Break("U4", self.shown(path), 1, "is not UTF-8")
         for path in sorted({*folder.glob("*.css"), *(self.root / "dist" / "view" / ident).glob("*.css")}):
+            if (size := path.stat().st_size) > SHEET_MAX:
+                yield Break("U6", self.shown(path), 1, f"the style sheet is {size} bytes, over {SHEET_MAX}")
             yield from check_css(self.text(path), self.shown(path))
 
     def component(self, view: dict[str, Any], ident: str, prefix: str, acts: set[str] | None, listed: Any) -> Iterator[Break]:
@@ -633,7 +642,7 @@ def check(packages: list[Package]) -> list[Break]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Checks a UI plugin's package against the view rules drafted for std6.")
+    parser = argparse.ArgumentParser(description="Checks a UI plugin's package against the view rules of the std6 draft.")
     parser.add_argument("packages", nargs="+", type=Path, metavar="PACKAGE")
     parser.add_argument("--annex", metavar="NAME", help="the package is the UI of this annex, which runs in the page")
     parser.add_argument("--third-party", action="store_true", help="the plugin is not on the vetted list")

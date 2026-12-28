@@ -1,7 +1,7 @@
 # Plugin standard std6
 
 Part of tehas-standard std6. The rules every plugin and every plugin host
-meet. A manifest that follows this standard says `"plugin": 2`; a host
+meet. A manifest that follows this standard says `"plugin": 3`; a host
 refuses a manifest number it does not know. tehas's own plugin
 specification (2.0.0, "the operator") is the first host's implementation
 of it; what is only that host's is in §12.
@@ -31,7 +31,7 @@ requirement.
 - [SLSA v1.1](https://slsa.dev/spec/v1.1/), Build track, for the provenance of what a host trusts (§11).
 - The [Agent Skills specification](https://agentskills.io/specification), for a skill's folder and its `SKILL.md` (§3c).
 - The [minisign](https://jedisct1.github.io/minisign/) signature format, with its trusted comment, for an annex release's signatures (§11a).
-- [std6/coding.md](coding.md) and [std6/contracts.md](contracts.md) of this tag.
+- [std6/views.md](views.md), how a view gets onto a page, and [std6/coding.md](coding.md) and [std6/contracts.md](contracts.md) of this tag.
 
 ## 1. Terms
 
@@ -39,7 +39,7 @@ requirement.
 | --- | --- |
 | a plugin | An addition to a host that the host vets, approves and runs with the grants it was given: a git repository pinned by commit, whose release package the host runs (§3a), or a sideloaded release package pinned by its digest (§3b), or a plugin embedded in an annex, pinned with it (§11). What a builder writes |
 | a release package | The one archive a plugin's release carries: its manifest, `dist/` and skill files, built by the release workflow from the tagged commit (§3a). What a host runs. Its identity is its digest |
-| a host | The program that pins, vets and runs plugins and serves their views. The factory is the host today. Under architecture rule A7 the industry's shell draws the views (see Open for the owner) |
+| a host | The program that pins, vets and runs plugins and serves their views. The factory is the host today. Under architecture rule A7 the industry's shell shows the views. In [std6/views.md](views.md) "host" is the program that serves the page |
 | the operator | The host's service that runs plugins, each run in a fresh WebAssembly instance |
 | a builder | Whoever writes and builds a plugin |
 | an admin | The person who manages a host's plugins: pins, approves, grants, turns on |
@@ -97,7 +97,9 @@ where §11 says otherwise.
 7. **Signed in, always.** Every address of a plugin is behind the host's
    sign-in, except a view's files, which are public bytes (§9). A view
    loads nothing from another site itself: it reaches one only through the
-   host, under `net:`, over its port (§14). (How a host signs a person in
+   host, under `net:`, over its port (§14). A `frame` view is the one
+   exception: it shows an app from the one address an admin approved
+   ([std6/views.md](views.md) §7). (How a host signs a person in
    is its own.)
 8. **Writes only through the host.** A plugin never writes to the product,
    the code host or the host's store; the host writes what a run returns.
@@ -629,7 +631,8 @@ fail closed; capabilities and least authority; vet the artifact you run.
 
 - One JSON file, `tehas-plugin.json`, under a closed schema the host
   publishes in its `api/`: an unknown field is refused. A size cap holds.
-- `"plugin": 2`. A host refuses a number it does not know.
+- `"plugin": 3`. A host refuses a number it does not know. It MAY go on
+  reading number 2 ([std6/views.md](views.md) §3).
 - The exact keys are the host's schema's; this list is what every host's
   manifest names.
 - It names: the plugin's `name`, `label` and `kind` (`adapter` for an
@@ -641,7 +644,8 @@ fail closed; capabilities and least authority; vet the artifact you run.
   built as one component, §8; none for a cycle plugin, which names
   instead the `agent` it is loaded into and its entry under `dist/agent/`,
   the values the host's, §12); the `timeout` of a run; what it `asks`;
-  its views; the named `actions` a view may press, each with a JSON
+  its views, each with its `method`, what it `reads` and what it `acts`
+  on ([std6/views.md](views.md) §3, §8); the named `actions` a view may press, each with a JSON
   Schema for its arguments; its skills, each by its folder under
   `skills/` (§3c), the folder written `skills/<name>`, the path the host
   schema's pattern takes; each
@@ -699,7 +703,9 @@ does not fit, and an unknown `"plugin"` number.
   keep it, record it, file issues or call the model; `http`, for an adapter
   plugin only (§2a), refused to any other; `cycle:<role>`, for a cycle
   plugin only (§2b), refused to any other; `device:<feature>`, one
-  browser device or powerful feature for a view (§14). A host may add its
+  browser device or powerful feature for a view, and `stream:<source>`, a
+  live stream, both for a vetted plugin's `component` view only
+  ([std6/views.md](views.md) §9, §14 here). A host may add its
   own; it lists them in its spec.
 - **Grants an admin gives by hand.** Turning a plugin on, an embedded
   annex plugin excepted (below), never gives a grant that holds or acts
@@ -709,7 +715,9 @@ does not fit, and an unknown `"plugin"` number.
   - `phase:<id>` (policy `pass` or `hold`);
   - `answer:<kind>` (one plugin per kind; a person's answer always wins;
     an embedded annex plugin's clash over a kind, §11);
-  - `device:<feature>` (the browser still asks the person, §14);
+  - `device:<feature>` and `stream:<source>`, for a view of a plugin on the
+    vetted list only ([std6/views.md](views.md) §9; the browser still asks
+    the person for a device, §14);
   - `cycle:<role>` (a release's default entry for our own cycle plugin
     and an embedded cycle plugin excepted, §2b).
 
@@ -923,7 +931,14 @@ from the binary at every deploy; the rebuild from source runs at vetting.
 
 ## 9. Views
 
-- **The origin is the boundary.** A view is served by the host on an origin
+[std6/views.md](views.md) says how any view gets onto a page: its name, its
+method, its declared access, its links and its extras. This section is what
+holds besides for a view that brings code, method `component`, and for an
+embedded annex plugin's framed view until it becomes the annex's component.
+Its items on the prototype hold for every view of a UI plugin. An `html` or
+a `data` view has no code, no frame and no origin of its own.
+
+- **The origin is the boundary.** A `component` view is served by the host on an origin
   of its own, under a policy the host writes from hashes, and framed
   opaque on every placement (§14: `allow-scripts`, never
   `allow-same-origin`). Plugin code never runs in the host's own pages.
@@ -974,7 +989,9 @@ from the binary at every deploy; the rebuild from source runs at vetting.
   plugin, and view, which names the part the view is shown for apart
   from them (tehas: `/v/<annex>/<view>` on the industry's landing site,
   with the factory in a query; a factory names its own page route in its
-  own spec), holding one frame the size of the page. A host MUST NOT
+  own spec). For a `component` view it holds one frame the size of the page;
+  an `html` or a `data` view scrolls with the page
+  ([std6/views.md](views.md) §11). A host MUST NOT
   draw a page view inline in a bar, and MUST NOT frame it in a dock: a
   bar or a dock only links to its page. Where two plugins of one annex
   give one view id, neither has a page, so an address never picks one of
@@ -996,7 +1013,7 @@ from the binary at every deploy; the rebuild from source runs at vetting.
   compiled output expects; the host refuses one its kit does not carry.
   A builder who types `.tsx` adds `@solidjs/web` at the kit's version as a
   type-only dev dependency.
-- **Heavy view work** runs in a WebAssembly module in a dedicated worker
+- **Heavy view work** SHOULD run in a WebAssembly module in a dedicated worker
   started from a `blob:` URL, under the frame's policy (§14), declared in
   the manifest, under §8's audit. The view's policy allows
   `'wasm-unsafe-eval'` only for a view that declares modules. A view
@@ -1784,7 +1801,9 @@ tehas-standard version it meets:
 
 ## 13. A conformant plugin
 
-- [ ] `tehas-plugin.json` says `"plugin": 2` and passes the host's schema.
+- [ ] `tehas-plugin.json` says `"plugin": 3` and passes the host's schema.
+- [ ] Each view names its method and what it reads and does, and the package
+      passes `tools/ui_plugin.py` in its CI ([std6/views.md](views.md) §14).
 - [ ] `src/` holds the source of all its own code; `dist/` is built from it
       and never tracked.
 - [ ] Each release carries one release package, built, packed and attested
@@ -1800,9 +1819,9 @@ tehas-standard version it meets:
       for a third-party plugin.
 - [ ] Its views reuse existing code, use native features and review
       Modern Web Guidance 1.x, named in its `AGENTS.md` (coding
-      standard R16): SHOULD, for ours too.
-- [ ] Its views are static HTML or one custom element on the kit; its
-      vendor libraries are verified.
+      standard R16).
+- [ ] A `component` view is static HTML or one custom element on the kit;
+      its vendor libraries are verified.
 - [ ] Its WebAssembly modules keep their name sections (a vendored one: its
       upstream hash).
 - [ ] Its tests run in the engine with fake host functions.
@@ -1857,6 +1876,7 @@ runs them reads those sections before §2's tests.
 | Every host | §5, capabilities and grants | Tests refusing an unknown name, showing that turning a plugin on gives no grant an admin gives by hand, an embedded annex plugin excepted (§11), and that a commit asking for more keeps the last that fits running |
 | Every host | §6, the host API and the request gate | The host side generated from the WIT in `api/`, a surface list that only grows, and request gate tests refusing a request outside a plugin's destinations |
 | Every host | §7 and §8, `dist/` and WebAssembly modules | The host's check of `dist/` at vetting and before every deploy, and a module's binary read at every deploy |
+| A host that shows views | [std6/views.md](views.md) §14 | The host's tests in that table, in each browser it supports |
 | A host that serves views | §9, views | The kit export check of each compiled import, a frame policy the host writes from hashes, and its tests of a view file served with no session and with `Access-Control-Allow-Origin: *`, and of every other address of the plugin without them |
 | A host that serves views | §9, the context and placement | Tests of the context sent on each ready before the output with exactly its fields and nothing of the person, a part out of its grammar loading no view, and a page view at its own route in one frame the size of the page, never framed in a bar or a dock |
 | A host that relays an embedded UI plugin's calls | §9, the relay, the person and the framed version | Tests of a path refused off its rule, a call reaching the annex's bridge with the key and a session of the person and nothing else of the browser's headers, a call that is not the page's own refused, the framed version carried, and `reload` ending the call and drawing the host's note and press outside the frame |
@@ -1907,12 +1927,15 @@ every capability it hands out and checks it at run time.
 - **Output is untrusted data.** Everything a run returns is bounded and
   escaped before anyone sees it: terminal control sequences stripped,
   Markdown and HTML escaped, links only as text or to the plugin's own view.
+  The one output shown as HTML is the page of an `html` view, cleaned against
+  the HTML list first ([std6/views.md](views.md) §4).
 - **No precompiled code from a plugin.** The host compiles every module
   itself. `dist/` holding precompiled or native code is refused; the host's
   compiled cache is its own, and each entry's hash is checked before it is
   loaded.
 - **A versioned interface.** The host API's WIT package carries a version
-  (`tehas:plugin@2.0.0`) whose major matches the manifest's `"plugin"`; its
+  (`tehas:plugin@2.0.0`). Its major is its own: manifest number 3 changes
+  views, not what a run may call. The host's spec names which it offers. Its
   functions are on the host's surface list, so they only grow within a
   major.
 - **No secrets out.** What a run returns is scanned for secret patterns and
@@ -1963,7 +1986,7 @@ every capability it hands out and checks it at run time.
   after decompression, and only `gzip` or `identity` encodings are
   accepted.
 
-**In the browser (the view):**
+**In the browser (a `component` view):**
 
 - **The frame is a sandbox.** The host's element frames the view in an
   `<iframe sandbox="allow-scripts">` without `allow-same-origin`: an opaque
@@ -2011,24 +2034,25 @@ every capability it hands out and checks it at run time.
   writes from a view go only through persisted `actions` with the
   person's confirm. An embedded annex plugin has no vetted entry, so in
   this version its views get no credential.
-- **Devices take two keys.** Every device and powerful feature is denied by
+- **Devices take two keys, and a vetted plugin.** Every device and powerful feature is denied by
   `Permissions-Policy`, unless the manifest asks `device:<feature>` and an
   admin grants it (an embedded annex plugin holds it with its annex, §5);
-  then the host element delegates exactly that feature,
-  the browser asks the person, and the element shows a lasting sign naming
-  the plugin while the device is in use.
-- **WebAssembly in the browser is boxed third-party code.** A view module is
-  pure compute: its imports are memory and a short list of glue helpers; an
-  import that binds a web API is refused at vetting. It runs only in a
+  then the host element itself uses exactly that feature, the browser asks
+  the person, and the element shows a lasting sign naming the plugin while
+  the device is in use. The frame gets no device: what is recorded reaches
+  the view as a `stream` ([std6/views.md](views.md) §9).
+- **WebAssembly in the browser is boxed third-party code.** A view module MAY
+  draw: its imports MAY bind web APIs through the plugin's own script, since
+  the frame is the boundary, and vetting lists them
+  ([std6/views.md](views.md) §6). It runs on the frame's main thread, or in a
   dedicated worker that the frame starts from a `blob:` URL (an
   opaque-origin frame can start no other), so the worker runs under the
   frame's own policy. Classic or module is the host's choice, by what
   the browsers start in a sandboxed frame (a `blob:` module worker fails
   there in at least one engine today). Either way it runs under that
   policy, `connect-src 'none'` included, with
-  `'wasm-unsafe-eval'` only for a view that declares modules: no DOM, no
-  network, the module's bytes and its results in and out through
-  `postMessage`. A vendored codec is
+  `'wasm-unsafe-eval'` only for a view that declares modules: no network,
+  and in a worker no DOM. The host hands over the module's bytes on the port. A vendored codec is
   verified by its upstream hash and meets the same rules.
 - **A result reaches the host only through the host element**, under a
   grant, checked for type and size. A plugin never uploads anything itself.
@@ -2042,11 +2066,8 @@ timeouts and bulkheads, origin isolation.
 
 ## Open for the owner
 
-- **Views under one UI layer** (architecture rule A7). A plugin's view is
-  drawn in the industry's shell, not in a factory's page. Open: whether
-  the factory keeps serving the view's origin and the industry frames it,
-  or the industry serves it; who holds the kit a view loads; and whether
-  a view may be an A2UI surface instead of HTML and JS.
+- **The rest of the views' questions** are at the end of
+  [std6/views.md](views.md).
 
 - **Plugin events carried by the host.** A manifest field declaring a
   plugin's events and schemas, the host checking and carrying them,

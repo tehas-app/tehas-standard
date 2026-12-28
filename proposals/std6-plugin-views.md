@@ -1,6 +1,10 @@
 # Proposal: how a view gets onto a page
 
-Status: draft proposal of 2026-12-27. It is not standard text, changes no
+Status: taken into the std6 draft on 2026-12-28, as
+[std6/views.md](../std6/views.md), which is the text to read and to change.
+What follows is kept as it was proposed.
+
+A draft proposal of 2026-12-27. It is not standard text, changes no
 rule, and asks nothing of any repository. The direction is the owner's of
 the same day; the rule text below is a draft for review. Nothing here is
 built.
@@ -135,7 +139,7 @@ plugin offers.
   `checks/`, written as a configuration of the browser's Sanitizer API, with
   a pattern for the values of some attributes and a set of hostile documents
   beside it. A host or a plugin MUST NOT widen it. The reason for each unusual
-  entry is in [std6-html-list.md](std6-html-list.md).
+  entry is in [std6/html-list.md](../std6/html-list.md).
 - **A plugin that uses anything off the list does not conform.** A check of
   this standard runs over the HTML and the style sheets the plugin's tests
   produce, and fails on the first thing the list does not name. A plugin
@@ -386,7 +390,7 @@ device. The results are on tehas-app/tehas-interface#193, #194 and #195.
 
 ## 6. To decide in review
 
-- The first contents of the HTML list ([std6-html-list.md](std6-html-list.md)).
+- The first contents of the HTML list ([std6/html-list.md](../std6/html-list.md)).
 - What some words of `asks` give: `viewer:login`, `issue:draft`, `pages`,
   `cycles` and `industry:logs`
   ([tehas-factory #5828](https://github.com/tehas-app/tehas-factory/issues/5828)).

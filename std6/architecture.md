@@ -81,22 +81,27 @@ shell, it means the industry's release with that program in it. The
 factory, an annex's plant and every other part offer their features through external APIs
 (commands and their `--json` objects, HTTP routes, events, MCP), and no
 feature is reachable through a page alone. A part's screens reach people
-as views it declares, an A2UI surface or a plugin view
-([std6/plugins.md](plugins.md) §9), which the industry draws in its one
-shell: the industry keeps the shell and the renderer, the part keeps its
-views beside its API.
+as views ([std6/views.md](views.md)), which the industry shows in its one
+shell: the industry keeps the shell, the part keeps its views beside its
+API.
 
-A declared view is data, never code: a document checked against the view
+What a part brings depends on what it is:
+
+- **The factory, and any part that is no annex and no plugin,** declares
+  `data` views and ships no page code.
+- **An annex** brings web components that run in the page, or declares `data`
+  views. An annex is our own code, approved whole, by its package's digest.
+- **A plugin** brings HTML, data, a component in a sandboxed frame or the
+  address of an app. Its code never runs in the page.
+
+A `data` view is data, never code: a document checked against the view
 schema the industry owns in its `api/` ([std6/contracts.md](contracts.md),
 schema first), naming only components of the renderer's catalog. The
 renderer draws each catalog component as one kit island under coding
-rule R11, with a pure model under R13, so the shell grows by catalog
-components, not by screens. A screen the catalog cannot express is a
-plugin view, framed ([std6/plugins.md](plugins.md) §9), or a new catalog
-component in the industry; never code a part ships into the shell. Each
-catalog component has an oracle scenario of the shell's prototype
-(coding rule R15), run on the renderer, and each part's declared views are
-checked against the schema in the part's own CI.
+rule R11, with a pure model under R13. The catalog holds for `data` views
+alone. Each catalog component has an oracle scenario of the shell's
+prototype (coding rule R15), run on the renderer, and each part's `data`
+views are checked against the schema in the part's own CI.
 
 Outside this rule: the products a factory builds and their previews, the
 code host's own pages, terminals (the CLI, a session over SSH), and a
@@ -107,8 +112,9 @@ next major release. It takes no new features, and the seam it rests on
 (the host bridge) is frozen ([std6/contracts.md](contracts.md) §2).
 
 *Checked:* in review ([std6/repository.md](repository.md) §5); the
-industry's `oracle` job runs a scenario for each catalog component, and a
-part's CI validates its declared views against the view schema.
+industry's `oracle` job runs a scenario for each catalog component, a
+part's CI validates its `data` views against the view schema, and the
+checks of [std6/views.md](views.md) §14 hold the rest.
 
 *Patterns* ([patterns.md](patterns.md) §9): micro frontends in one
 application shell; islands architecture.

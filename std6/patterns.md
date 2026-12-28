@@ -118,7 +118,7 @@ for the reader; the wording here is ours, not quoted.
 | **Test oracle** | William Howden, "Theoretical and empirical studies of program testing" (1978) | The prototype decides what the built pages must do; where they disagree, the build is wrong | R15 |
 | **Specification by example** | Gojko Adzic, *Specification by Example* (2011) | The prototype's behaviour is named scenarios a person would act out, run on the prototype and on the build | R15 |
 | **Baseline** | the W3C WebDX Community Group (2023); Modern Web Guidance 1.x, which carries browser support for each feature | A page uses the browser's native feature, available across browsers, never an older pattern, a hand-written replacement or a library, and its author reads the feature's guide first | R16 |
-| **Micro frontends in one application shell** | Thoughtworks Technology Radar (2016); Cam Jackson, "Micro Frontends" (2019) | Each part owns its screens as views it declares, as data against one schema; one shell, the industry's, draws them from a catalog of components, each one kit island, so a part's screen changes without a release of the shell and the shell grows by components, not screens | A7 |
+| **Micro frontends in one application shell** | Thoughtworks Technology Radar (2016); Cam Jackson, "Micro Frontends" (2019) | Each part owns its screens as views it brings: an annex's components, a plugin's HTML, data or framed component; one shell, the industry's, shows them all, so a part's screen changes without a release of the shell | A7 |
 
 ## Changes from v2
 
@@ -132,4 +132,6 @@ Baseline rests R16.
 
 std4 added property-based testing to §6 (R13) and extended the proofs of
 the core by bounded model checking to release candidates and to the
-decisions with weight that a page or a plugin needs. std6 keeps both.
+decisions with weight that a page or a plugin needs. std5 keeps both.
+std6 widens what a part may bring to the shell under A7: components, HTML
+and framed apps beside data ([views.md](views.md)).

@@ -77,6 +77,11 @@ follower meets A9 to A11 before their build gates in
 [proposals/std5-confinement.md](proposals/std5-confinement.md) hold is
 open.
 
+The std6 line is a draft, not stamped, and no repository follows it. It is
+std5 with one subject changed, how a view gets onto a page
+([std6/views.md](std6/views.md)); [std6/coding.md](std6/coding.md) §10 lists
+every std5 rule that changes.
+
 [VERSIONS.md](VERSIONS.md) says how versions are numbered (a major is a
 line, a minor a step within one: minors add and refine, removals open a
 new major) and what each holds. [CHANGELOG.md](CHANGELOG.md) says what
@@ -133,6 +138,8 @@ std5/               tehas-standard std5, the current line: std4 plus the
                     confinement rules A9 to A11 and the front-end changes
                     to R11 to R13, its check libraries (std5/checks/), jigs
                     (std5/jigs/) and codemods (std5/codemods/)
+std6/               a draft of the next line: std5 plus the view standard
+                    (std6/views.md) and the HTML list's reasons
 proposals/          drafts for a later line; a proposal changes no rule
 changelog.d/        one file for each change's changelog entry, until the
                     pull request that readies a version collects them
@@ -153,8 +160,8 @@ tools/              tools a part runs (tools/README.md): architecture.py, the
                     repository to .tehas/ and takes a version;
                     release_notes.py and annex_package.py, which hold the
                     shape of release notes and of an annex's package;
-                    oracle/, the oracle kit; ui_plugin.py, a draft check
-                    for std6
+                    oracle/, the oracle kit; ui_plugin.py, the check of
+                    a UI plugin's package for the std6 draft
 .github/workflows/  the jobs every pull request passes: check, oracle, zizmor
 AGENTS.md           the rules for changing this repository
 LICENSE             CC-BY-4.0, for the text
