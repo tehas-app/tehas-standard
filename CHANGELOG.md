@@ -40,6 +40,29 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
+## std5.9
+
+A draft, not stamped yet.
+
+- The draft for std6 views settles what a manifest reader needs: the file names
+  of an `html` view's page and style sheet, `modules` as names of `view_wasm`,
+  one list of words for `asks`, `reads` and `acts`, `stream:<source>`, the view's
+  id always in an element's name, names of up to 32 characters, addresses that
+  no two plugins share, number 3 in an annex, and what an extra on a plugin
+  that is not vetted refuses. `tools/ui_plugin.py` holds them. A draft still: it
+  changes no rule.
+- The draft HTML list for std6 is reviewed: `proposals/std6-html-list.md` gives
+  the reason for each unusual entry, `main` is off the list, and the list
+  gains `values`, the patterns an attribute's value must match. An address in
+  an SVG `fill` or `stroke` is fetched by every browser and kept by both
+  cleaners, so the draft now asks a host to check values after the cleaner.
+- `tools/ui_plugin_hostile.json` and `.mjs`: 56 hostile documents, and the
+  module that runs them through a host's cleaning in a browser.
+- The draft `proposals/std6-plugin-views.md` takes in what the trials showed:
+  the clip outside the element, the person's place and selection when a view
+  is replaced, draft caps for a stream, and the host's element as the one that
+  records sound. A draft still: it changes no rule.
+
 ## std5.8
 
 - `scripts/check.py` refuses a named stamp of a line from std4 too
