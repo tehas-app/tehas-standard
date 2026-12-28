@@ -59,8 +59,6 @@ A draft, not stamped yet.
 
 ## std5.9
 
-A draft, not stamped yet.
-
 - The draft for std6 views settles what a manifest reader needs: the file names
   of an `html` view's page and style sheet, `modules` as names of `view_wasm`,
   one list of words for `asks`, `reads` and `acts`, `stream:<source>`, the view's
