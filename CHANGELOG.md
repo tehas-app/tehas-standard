@@ -40,6 +40,23 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
+## std6.0
+
+A draft, not stamped yet.
+
+- std6 opens as a draft: `std6/` is std5's text with one subject changed, how a
+  view gets onto a page. The new `std6/views.md` holds the view rules, from
+  `proposals/std6-plugin-views.md`. A7 is rewritten, the manifest is
+  `"plugin": 3`, and R16 is a MUST; `std6/coding.md` §10 lists each std5 rule
+  that changes. No repository can follow it before its first stamp, and std5
+  is as it was.
+- New in the draft: whose name counts, who sees what a press returned, how old
+  a view says it is, a hash for each module of an annex's component, frames
+  inside one, a page of at most 1 MiB and a style sheet of at most 256 KiB, and
+  that a plugin with no view need not move to number 3.
+- `tools/ui_plugin.py` holds the two sizes. The reasons for the HTML list move
+  to `std6/html-list.md`.
+
 ## std5.9
 
 A draft, not stamped yet.
