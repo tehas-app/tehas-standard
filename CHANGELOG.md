@@ -62,6 +62,11 @@ A draft, not stamped yet.
   the clip outside the element, the person's place and selection when a view
   is replaced, draft caps for a stream, and the host's element as the one that
   records sound. A draft still: it changes no rule.
+- The feature jig's field `why` says when it is wanted: with a `retire-by`
+  more than 90 days after `added` (`std5/jigs/feature/spec.schema.toml`).
+  It said "with no retire-by", which contracts.md's rule for a building
+  or an experimental feature never allowed: the record always says
+  `retire-by`. The rule is unchanged.
 
 ## std5.8
 
