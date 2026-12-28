@@ -161,6 +161,14 @@ class Html(Case):
     def test_no_sample_is_no_pass(self) -> None:
         self.only("U4", self.run_on(GOOD, {}), "no sample")
 
+    def test_a_page_at_the_cap_and_one_over_it(self) -> None:
+        """In bytes, not characters: the letter here is two bytes."""
+        at = "<p>" + "\u00e4" * ((up.PAGE_MAX - 7) // 2)
+        at += "a" * (up.PAGE_MAX - 4 - len(at.encode())) + "</p>"
+        self.assertEqual(len(at.encode()), up.PAGE_MAX)
+        self.assertEqual(self.html(at), [])
+        self.only("U4", self.html(at.replace("</p>", "a</p>")), "over")
+
     def test_code_beside_a_view_that_has_none(self) -> None:
         for name in ("view.js", "view.mjs", "app.wasm", "index.html", "deep/a.js", "a.svg"):
             with self.subTest(name):
@@ -177,6 +185,11 @@ class Css(Case):
         ):
             with self.subTest(css):
                 self.only("U6", self.html(css=css))
+
+    def test_a_sheet_at_the_cap_and_one_over_it(self) -> None:
+        at = "p{}" + " " * (up.SHEET_MAX - 3)
+        self.assertEqual(self.html(css=at), [])
+        self.only("U6", self.html(css=at + " "), "over")
 
     def test_an_annex_sheet_that_styles_the_page(self) -> None:
         for css in ("body { margin: 0 }", "* { margin: 0 }", ".row { margin: 0 }", "tehas-annex-obeya-room .a, .b { margin: 0 }",

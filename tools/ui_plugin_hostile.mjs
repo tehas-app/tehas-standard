@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Runs the hostile documents of ui_plugin_hostile.json through a host's own
-// cleaning, in a page of the host (proposals/std6-plugin-views.md 4.4). A
+// cleaning, in a page of the host (std6/views.md §4). A
 // host's browser tests load this module in each browser it supports, in a
 // page with the host's real policy:
 //

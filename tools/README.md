@@ -27,12 +27,11 @@
   ([std5/repository.md](../std5/repository.md) §7). Its good cases are
   the real notes in `testdata/release-notes/`.
 - `ui_plugin.py`: checks a UI plugin's built package against the view
-  rules drafted for std6
-  ([proposals/std6-plugin-views.md](../proposals/std6-plugin-views.md)):
+  rules of the std6 draft ([std6/views.md](../std6/views.md)):
   names, the HTML list, addresses, style sheets, declared access, and what
   a view's code may reach. It reads files alone, ends with 1 on any break,
   and treats what it cannot read as a break. The HTML list is
-  `ui_plugin_html_list.json`, a draft in the Sanitizer API's form. Its
+  `ui_plugin_html_list.json`, in the Sanitizer API's form. Its
   tests in `ui_plugin_test.py` hold a case that keeps each rule and cases
   that break it. No repository has to run it before std6.
 - `ui_plugin_hostile.json` and `ui_plugin_hostile.mjs`: hostile documents,

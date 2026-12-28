@@ -1,6 +1,6 @@
 # The HTML list: why each unusual thing is on it or off it
 
-Status: draft, beside [std6-plugin-views.md](std6-plugin-views.md) §4.4. The
+Part of tehas-standard std6, beside [std6/views.md](views.md) §4. The
 list is [`tools/ui_plugin_html_list.json`](../tools/ui_plugin_html_list.json):
 elements and attributes in the form of the browser's Sanitizer API, and two
 parts which that API ignores: `values`, and `styles`, the at-rules and the
