@@ -411,6 +411,7 @@ answers what is mechanical; a review never re-checks it by hand.
 | R8 | Does the core now depend on the shell or an adapter? |
 | R9 | Does a contract term change or go without its parallel step and the release that allows it? |
 | R10 | Does the change keep behaviour where it says it does, and is it small enough to review alone? |
+| §8 fixes | Does a fix leave its cause or the module it was fixed in unnamed, or come without a test that fails without it? Does the same defect stay in code built the same way, neither fixed nor filed? |
 | R11 | Does a page or view now draw without the kit, or load a library that is not verified? |
 | R12 | Does new code skip the checker, or add an escape hatch? |
 | R13 | Does a model or a plugin's core now read the DOM, clock, network or the host API? Does a new or changed model or pure driver module go without its property test? |
@@ -644,6 +645,15 @@ above all, is asked in review (§5).
 - Plain messages that say what changed and why. No tool-generated trailers,
   footers or "generated with" lines.
 - One change per pull request, green on its own (R10).
+- A fix, a pull request that corrects a defect, MUST name in its
+  description the defect's cause and the module it was fixed in, and that
+  module SHOULD be the one that owns the knowledge (R1), not the place where
+  the defect showed. It MUST carry a test that fails without the fix, unless
+  no test can show the defect, which the description then says. Its review
+  looks for the same defect in code built the same way (the other adapters
+  of a port, the other commands, the other plugins): one found is fixed in
+  the same pull request when it is the same change, and filed as an issue
+  when it is not. *Checked:* in review (§5).
 - A gate file (the release workflow, signer lists, the vetting pipeline)
   changes only in a pull request of its own, with the owner's yes.
 - A release workflow whose output a host trusts (an engine, a signed list,

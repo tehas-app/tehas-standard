@@ -57,6 +57,15 @@ A draft, not stamped yet.
 - `tools/ui_plugin.py` holds the two sizes. The reasons for the HTML list move
   to `std6/html-list.md`.
 
+## std5.10
+
+A draft, not stamped yet.
+
+- A fix names its cause and the module it was fixed in, carries a test
+  that fails without it, and its review looks for the same defect in code
+  built the same way, fixing or filing each one found (repository.md §8,
+  a review question in §5). std6's draft takes the same text.
+
 ## std5.9
 
 - The draft for std6 views settles what a manifest reader needs: the file names
