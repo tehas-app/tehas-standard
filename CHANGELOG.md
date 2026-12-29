@@ -59,8 +59,6 @@ A draft, not stamped yet.
 
 ## std5.10
 
-A draft, not stamped yet.
-
 - A fix names its cause and the module it was fixed in, carries a test
   that fails without it, and its review looks for the same defect in code
   built the same way, fixing or filing each one found (repository.md §8,
