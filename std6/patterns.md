@@ -22,7 +22,7 @@ for the reader; the wording here is ours, not quoted.
 ## Normative references
 
 - BCP 14: [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174), the key words.
-- The rules that apply the patterns: [coding.md](coding.md) (R1 to R16), [architecture.md](architecture.md) (A1 to A11), [contracts.md](contracts.md) (C1 to C16), [plugins.md](plugins.md).
+- The rules that apply the patterns: [coding.md](coding.md) (R1 to R19), [architecture.md](architecture.md) (A1 to A11), [contracts.md](contracts.md) (C1 to C16), [plugins.md](plugins.md).
 
 ## 1. Modules and knowledge
 
@@ -33,6 +33,7 @@ for the reader; the wording here is ours, not quoted.
 | **Decomposition by knowledge, not by time order** | Ousterhout, as above | Modules are grouped by what they know, never by kind of code ("all the helpers") or by the order steps run | R5 |
 | **Information leakage** | Ousterhout, as above | The same knowledge in two modules is the defect R1 counts and the architecture test holds at a ratchet; front-end work searches for the existing module before writing one | R1, R16 |
 | **Somewhat general-purpose interfaces** | Ousterhout, as above, held back by **speculative generality** (Martin Fowler and Kent Beck, *Refactoring*) | A port is general enough for two suppliers and no further | R2 |
+| **Width counts the protocol** | Chia Network, chia-gaming, the `modularization` skill (`.agents/skills/modularization/SKILL.md`, Apache-2.0, 2026), after Ousterhout | An interface is as wide as what a caller must know: operations, data shapes, callbacks, lifetime duties, call order. One generic operation or a large context object carries a wide protocol behind a small list | R5 |
 | **Design it twice** | Ousterhout, as above | A port's first design is drafted twice and read by fresh reviewers before one is chosen | review |
 
 ## 2. Boundaries and dependencies
@@ -44,6 +45,10 @@ for the reader; the wording here is ours, not quoted.
 | **Anti-corruption layer** | Eric Evans, *Domain-Driven Design* (2003) | An adapter translates a supplier's model into ours, so a supplier's words never reach the core | R2, A3 |
 | **Ubiquitous language** | Evans, as above | Ports, events and contracts use the system's own words (`ticket`, `change`, `cycle`), not a supplier's (`issue`, `pull_request`) | A3, R2 |
 | **Functional core, imperative shell** | Gary Bernhardt, "Boundaries" (2012) | Decisions are pure functions with their own tests; the shell reads, asks the core, then writes | R3, R13 |
+| **Single writer** | Martin Thompson, "Single Writer Principle", Mechanical Sympathy (2011) | One module decides each change to a fact; the others read it | R17 |
+| **One authority for each changing fact** | Chia Network, chia-gaming, the `modularization` skill (`.agents/skills/modularization/SKILL.md`, Apache-2.0, 2026) | Derived views are refreshed from the authority and never decide its transitions; results report the state the authority reached; a shared resource's lifetime is not its current user's | R17 |
+| **Design by contract** | Bertrand Meyer, *Object-Oriented Software Construction* (1988) | An operation states what must hold before it, what holds after, and what a failure leaves; the kind of success is named | R18 |
+| **Tell, don't ask** | Andy Hunt and Dave Thomas, "The Art of Enbugging", *IEEE Software* (2003) | A caller hands over intent and inputs and the owner completes the operation, never a sequence of setters and a finish the caller must know | R18 |
 | **Write-ahead journal** | common practice in databases and stores | Where a crash must lose nothing, the shell writes what it will do before doing it, so a restart picks up | R3 |
 
 ## 3. Data at the edges
@@ -65,6 +70,7 @@ for the reader; the wording here is ours, not quoted.
 | **Define errors out of existence** | Ousterhout, as above | An adapter answers a supplier's edge cases as normal results (a label already gone counts as removed) | R6 |
 | **Pull complexity downward** | Ousterhout, as above | The adapter keeps time limits, retries and budgets so its callers don't | R6 |
 | **Timeouts, bulkheads, circuit breakers** | Michael Nygard, *Release It!* | Every outside call has a time limit; one failing supplier or plugin can't starve the rest; repeated failures pause the caller | R6, plugin guarantee 11 |
+| **Fail fast** | Jim Shore, "Fail Fast", *IEEE Software* (2004) | A broken invariant stops the work it affects and is reported once; no fallback hides it. Expected failures stay handled | R19 |
 | **Named failure outcomes** | the ports' design | A failure an adapter can't absorb reaches its caller as one of a few named outcomes (`Unreachable`, `SignIn`, `Refused`), reported once | R6 |
 
 ## 5. Change over time
@@ -76,6 +82,7 @@ for the reader; the wording here is ours, not quoted.
 | **Strangler fig** | Martin Fowler (2004) | Features move out of the factory and the industry into plugins and annexes one at a time, each port removing its old code from core in the same release | A small cores |
 | **Feature toggles** | Pete Hodgson, "Feature Toggles (aka Feature Flags)", on martinfowler.com (2017) | Only an unfinished feature has a flag, off until a person turns it on, listed in the repository's record and generated into each language; the flag is read once in the shell and tested at one seam, and the change that ships the feature strips it out | C11 |
 | **Preparatory refactoring** | Kent Beck, in Fowler's *Refactoring*: "make the change easy, then make the easy change" | A move earns its place by making a named change easier, lands as an ordinary pull request and keeps behaviour | R10 |
+| **Finish the move** | Chia Network, chia-gaming, the `modularization` skill (`.agents/skills/modularization/SKILL.md`, Apache-2.0, 2026) | A responsibility moves whole, with its state, checks, retries and lifetime; the forwarding and glue the move makes needless go, and glue kept has a named removal | R10, review |
 | **Ratchet** | common CI practice | Each architecture check holds today's count and may only fall; a raised count needs a written reason | [repository.md](repository.md) §4 |
 
 ## 6. Tests
@@ -135,3 +142,11 @@ the core by bounded model checking to release candidates and to the
 decisions with weight that a page or a plugin needs. std5 keeps both.
 std6 widens what a part may bring to the shell under A7: components, HTML
 and framed apps beside data ([views.md](views.md)).
+
+## Changes from std5
+
+std6 adds R17 to R19 and widens R5's measure, from a review of the
+modularization skill of Chia Network's chia-gaming repository: width
+counts the protocol (§1), single writer, one authority for each changing
+fact, design by contract and tell, don't ask (§2), fail fast (§4), and
+finish the move (§5).
