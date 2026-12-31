@@ -57,6 +57,14 @@ A draft, not stamped yet.
 - `tools/ui_plugin.py` holds the two sizes. The reasons for the HTML list move
   to `std6/html-list.md`.
 
+## std5.11
+
+- Tests while working are targeted: an agent runs only the tests of what it
+  changes between edits, runs the repository's changed-only check once when
+  the change is done and quotes it, and never runs the whole gate after each
+  edit (repository.md §8, a review question in §5). std6's draft takes the
+  same text.
+
 ## std5.10
 
 - A fix names its cause and the module it was fixed in, carries a test
