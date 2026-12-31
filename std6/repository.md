@@ -412,6 +412,7 @@ answers what is mechanical; a review never re-checks it by hand.
 | R9 | Does a contract term change or go without its parallel step and the release that allows it? |
 | R10 | Does the change keep behaviour where it says it does, and is it small enough to review alone? |
 | §8 fixes | Does a fix leave its cause or the module it was fixed in unnamed, or come without a test that fails without it? Does the same defect stay in code built the same way, neither fixed nor filed? |
+| §8 tests | Does the pull request lack a quoted changed-only run, or show the whole gate run after each edit? |
 | R11 | Does a page or view now draw without the kit, or load a library that is not verified? |
 | R12 | Does new code skip the checker, or add an escape hatch? |
 | R13 | Does a model or a plugin's core now read the DOM, clock, network or the host API? Does a new or changed model or pure driver module go without its property test? |
@@ -655,6 +656,17 @@ above all, is asked in review (§5).
   of a port, the other commands, the other plugins): one found is fixed in
   the same pull request when it is the same change, and filed as an issue
   when it is not. *Checked:* in review (§5).
+- Tests while working are targeted. Between edits an agent runs only the
+  tests of what it changes: one test, one test file or one package, by
+  name. It runs the repository's changed-only check (the mode of its
+  verify script that runs what a change can affect) once, when the change
+  is done, and quotes that output in its handoff or pull request. It MUST
+  NOT run the whole gate after each edit; the whole gate runs in CI, and
+  by hand once on the final state when no CI runs it. A repository's
+  verify script SHOULD offer a changed-only mode; until it does, the check
+  is the tests of the packages the change touched. *Checked:* in review
+  (§5): the pull request quotes a changed-only run, not a whole-gate run
+  repeated per edit.
 - A gate file (the release workflow, signer lists, the vetting pipeline)
   changes only in a pull request of its own, with the owner's yes.
 - A release workflow whose output a host trusts (an engine, a signed list,
