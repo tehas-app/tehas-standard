@@ -20,8 +20,9 @@ as a product's release.
 std5 is std4 with the changes of §9 below to R11, R12 and R13, beside
 the confinement rules A9 to A11 of the architecture standard.
 
-std6 is std5 with one subject changed: how a view gets onto a page (§10
-below). It is a draft, and no repository follows it yet. It names:
+std6 is std5 with two subjects changed: how a view gets onto a page, and
+who owns what a program holds while it runs (R17 to R19, and R5 measured
+by what crosses an interface) (§10 below). It is a draft, and no repository follows it yet. It names:
 
 | With coding standard std6 | Valid version |
 | --- | --- |
@@ -152,10 +153,16 @@ functions and public items outside the adapters, kept until it is zero.
 what it hides. A module that only passes calls on is folded into its
 caller or callee. A module grouped by kind of code ("all the helpers") is
 regrouped by what it knows.
+A module's width is what crosses its interface and what a caller must
+know to use it: the operations, the shapes of their data, the callbacks,
+what a caller must keep alive or close, and the order the calls must come
+in. One generic operation (`dispatch(any)`, a large context object, a
+bundle of callbacks) is as wide as the protocol it carries.
 *Checked:* public items per module are reported; a rise is a question in
-review, not a failure.
+review, not a failure. Review counts the rest of the width (R4's count
+holds the untyped part).
 
-*Patterns* ([patterns.md](patterns.md) §1): deep modules; decomposition by knowledge, not by time order.
+*Patterns* ([patterns.md](patterns.md) §1): deep modules; decomposition by knowledge, not by time order; width counts the protocol.
 
 **R6. Failures handled where they can be.** MUST for adapters. An adapter
 sets its own time limits, retries what is safe to retry, keeps a
@@ -204,7 +211,8 @@ rewrite.
 
 R11 to R16 bind the code a repository ships to a browser or runs as a
 plugin. A repository with neither (a Rust service with no pages) is at
-`std6` as soon as it meets R1 to R10 and the std6 repository conventions.
+`std6` as soon as it meets R1 to R10, R17 to R19 and the std6 repository
+conventions.
 
 **Where the checks look.** A page is checked where it is served from,
 since a page's files load as they are written. A plugin is checked in
@@ -528,7 +536,7 @@ Baseline.
 | The host, at vetting | the plugin standard's `dist/` rules (§7 there): it refuses unsafe code, never code for its style |
 | The vetted list | a plugin of ours is listed `vetted` only at `v3` or later with its architecture test green at the vetted commit |
 | The starter | `tehas plugin new`, which scaffolds and checks `src/` and `dist/`, from a template repository at `std6`: `.tehas/tehas.toml` with the pin, `.tehas/architecture.toml`, the script at its stamp's hash, one view island on the kit, a pure model with a test, a `prototype/` with its oracle and one scenario (R15, recommended), the `types` and `plugin` jobs, `src/`, and the release workflow that builds, packs and attests the release package (plugin standard §3a) |
-| Review | the review questions of [std6/repository.md](repository.md) §5, R11 to R16 and the proofs question included |
+| Review | the review questions of [std6/repository.md](repository.md) §5, R11 to R19 and the proofs question included; R17 to R19 are checked in review only |
 | The release gate | the Rust proofs and the property tests at their larger number, before a release candidate or a final ([std6/repository.md](repository.md) §7) |
 
 ## 6. Isolation is the frame, not the component
@@ -596,5 +604,97 @@ std6 keeps them, but for what §9 changes.
 | Plugin standard §14: a view's module only computes, in a worker | It may draw, inside the view's frame |
 | Plugin standard §14: a device is delegated to the frame | The host's element uses it, and passes on what it records |
 | No text on names, links, a full page, who pressed or how old a view is | [std6/views.md](views.md) §1, §9, §11 and §13 |
+| R5: width is the count of public items | R5: width also counts what crosses the interface: data shapes, callbacks, what a caller must keep alive or close, and call order |
+| No rule for who decides a fact that changes while a program runs | R17: one authority for each changing fact (§11) |
+| No rule for what an operation promises | R18: an operation states its contract (§11) |
+| No rule for fallbacks | R19: fail fast on a broken invariant (§11) |
 
-How a follower of std5 moves is in [std6/views.md](views.md) §15.
+How a follower of std5 moves is in [std6/views.md](views.md) §15. For
+R17 to R19 a follower lists, in `docs/architecture.md`, the authority of
+each changing fact that crosses a seam and every fallback it keeps
+(§11), and takes the rest pull request by pull request under R10.
+
+## 11. The rules std6 adds
+
+R1 to R10 say who owns each piece of knowledge: a decision written in
+code that could change. R17 to R19 say who owns what a program holds while
+it runs: a fact that changes, an operation's promise, and what happens
+when the code's own invariants break. They apply to every repository in
+scope, with or without pages. They are checked in review
+([std6/repository.md](repository.md) §5) and graded like the other rules
+([std6/repository.md](repository.md) §6).
+
+### R17. One authority for each changing fact
+
+MUST. Each fact that changes while a program runs (a ticket's state,
+whether a worker is ready, who holds a lease) has one authority: the
+module that decides each change to it and keeps its invariants. The
+authority also owns the fact's lifetime: what creates it and what
+retires it. A module that only uses a shared resource for a while uses
+it; it does not retire it, and replacing it does not rebuild state that
+does not depend on it.
+
+Other modules may keep a view derived from the authority, refreshed from
+it, and never decide a change of the same fact themselves. A result or an
+event says the state the authority reached: an operation the authority
+refuses was not reported as done before, and no caller keeps state to
+undo such a report. Two flags that say the same thing and can disagree
+are one fact with two owners. A cache names what it is derived from,
+when it is refreshed and when it goes.
+
+*Checked:* in review. The knowledge map in `docs/architecture.md` names
+the authority of each changing fact that crosses a seam
+([std6/repository.md](repository.md) §2.1).
+
+*Patterns* ([patterns.md](patterns.md) §2): single writer; one authority for each changing fact.
+
+### R18. An operation states its contract
+
+MUST for a port's operations and an external API's commands and routes;
+SHOULD for every other public operation. Each operation says, where its
+caller reads it (its doc comment, the contract document):
+
+- **before:** what must hold when it is called. A condition the operation
+  can bring about or check itself is not the caller's.
+- **success:** what holds when it returns, and which kind of success it
+  is: checked, queued, applied, or stored to survive a crash.
+- **failure:** each failure, and what it leaves behind: the state, and the
+  effects seen outside. An operation is atomic only where the code makes
+  it so.
+- **time:** for work that goes on after the call, when results arrive,
+  whether a callback can come back into the caller, and what cancelling
+  or closing does to work in flight.
+
+A caller hands over its intent and the inputs; the owner carries out the
+whole operation. A caller does not set fields, register callbacks and
+call a finish in an order it has to know. A value that is all a module
+needs is passed as a value, not fetched through a callback.
+
+*Checked:* in review; for a port, the fakes of R6 fail at each named
+failure and a test checks what each leaves behind.
+
+*Patterns* ([patterns.md](patterns.md) §2): design by contract; tell, don't ask.
+
+### R19. Fail fast on a broken invariant
+
+MUST. A condition the code's own invariants rule out is not handled as a
+case: no fallback, no invented default, no older code path kept for it.
+Where it is found, the program stops the work it affects and reports it
+once, with what is needed to find the cause. One catch at the edge of a
+unit of work (a request, a cycle, a job) MAY hold it there, so the rest
+of the program goes on.
+
+An expected failure is a different thing: input that does not parse, a
+supplier that does not answer, a case the contract supports. Those are
+handled, under R4 and R6. That a fallback is old or seldom taken does not
+show that it can go; its callers, the contract and the tests do. Code
+kept "just in case" is removed.
+
+A fallback kept for a known defect that the change cannot fix names the
+defect and the issue that removes it.
+
+*Checked:* in review. Each fallback kept is listed in
+`docs/architecture.md` (arc42 section 11) with its defect and issue; an
+unlisted one is a break of the rule when graded.
+
+*Patterns* ([patterns.md](patterns.md) §4): fail fast.

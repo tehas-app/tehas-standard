@@ -78,9 +78,10 @@ follower meets A9 to A11 before their build gates in
 open.
 
 The std6 line is a draft, not stamped, and no repository follows it. It is
-std5 with one subject changed, how a view gets onto a page
-([std6/views.md](std6/views.md)); [std6/coding.md](std6/coding.md) §10 lists
-every std5 rule that changes.
+std5 with two subjects changed: how a view gets onto a page
+([std6/views.md](std6/views.md)), and who owns what a program holds while
+it runs (R17 to R19, and R5's width). [std6/coding.md](std6/coding.md) §10
+lists every std5 rule that changes.
 
 [VERSIONS.md](VERSIONS.md) says how versions are numbered (a major is a
 line, a minor a step within one: minors add and refine, removals open a
