@@ -7,8 +7,8 @@
 - `api_changes.py`: the API changes between two commits of a part
   (contracts C3), its lists, its JSON Schemas and its `openapi.yaml`.
 - `architecture.py`: the architecture script. It runs every line from v2
-  to std5
-  ([std5/architecture-script.md](../std5/architecture-script.md)), with its
+  to std6
+  ([std6/architecture-script.md](../std6/architecture-script.md)), with its
   tests in `architecture_test.py`. It knows no repository: what it checks
   is the repository's own `.tehas/architecture.toml` (or `architecture.toml`
   at the root, before the move), merged with the check libraries the
