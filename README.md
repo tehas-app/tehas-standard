@@ -77,8 +77,8 @@ follower meets A9 to A11 before their build gates in
 [proposals/std5-confinement.md](proposals/std5-confinement.md) hold is
 open.
 
-The std6 line is stamped. Its first stamp, std6.0, is `2027-01-01`, where
-the head `std6` sits. It is not verified: no release of a reference
+The std6 line is stamped. Its first stamp, std6.0, is `2027-01-01`; the
+latest, std6.1, is `2027-01-01.2`, where the head `std6` sits. Neither is verified: no release of a reference
 declares std6 yet. tehas-app/tehas-industry's 2.6, 2.7 and 2.8 follow it
 (the owner, 2027-01-01). It is std5 with two subjects changed: how a view gets onto a page
 ([std6/views.md](std6/views.md)), and who owns what a program holds while
