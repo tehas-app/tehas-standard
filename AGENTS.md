@@ -17,9 +17,9 @@ every major from `v3`. Read README.md and VERSIONS.md first.
   stays as at its last stamp, `2026-12-06.3`, and `scripts/check.py`
   fails if it changes. What came after it went to `std4/`, which holds
   all of v3.5, and now goes to the latest line.
-- **A rule or a fix lands in the latest line**, `std5/` today
+- **A rule or a fix lands in the latest line**, `std6/` today
   (VERSIONS.md names the lines). A change to an earlier living line
-  (`std4/`) is a minor of that line too: it gets its own section in
+  (`std4/`, `std5/`) is a minor of that line too: it gets its own section in
   CHANGELOG.md and its own stamp, and every later line takes the same
   text in the same pull request.
 - **A living line is edited on purpose.** `v2/` from v2.1 and, from

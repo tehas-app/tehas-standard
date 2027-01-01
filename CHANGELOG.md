@@ -42,6 +42,10 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 
 ## std6.0
 
+Stamped as `2027-01-01` at 933af73, not verified: no released reference
+declares std6 yet. The head `std6` sits there. A repository follows it
+with `version = "std6"`, or freezes there with `stamp`.
+
 - std6 opens as a draft: `std6/` is std5's text with one subject changed, how a
   view gets onto a page. The new `std6/views.md` holds the view rules, from
   `proposals/std6-plugin-views.md`. A7 is rewritten, the manifest is
