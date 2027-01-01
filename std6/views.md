@@ -2,7 +2,7 @@
 
 Part of tehas-standard std6. How a piece of a page that a part other than
 the host supplies gets onto that page: its name, how it is drawn, what it
-may read and do, and what holds it in. A draft: no part follows it yet.
+may read and do, and what holds it in.
 
 - **An annex's view** is a web component in the page. An annex is our own
   code.

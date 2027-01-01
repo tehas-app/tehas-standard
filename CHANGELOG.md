@@ -42,8 +42,6 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 
 ## std6.0
 
-A draft, not stamped yet.
-
 - std6 opens as a draft: `std6/` is std5's text with one subject changed, how a
   view gets onto a page. The new `std6/views.md` holds the view rules, from
   `proposals/std6-plugin-views.md`. A7 is rewritten, the manifest is
@@ -56,6 +54,25 @@ A draft, not stamped yet.
   that a plugin with no view need not move to number 3.
 - `tools/ui_plugin.py` holds the two sizes. The reasons for the HTML list move
   to `std6/html-list.md`.
+- std6 adds three rules on who owns what a program holds while it runs,
+  checked in review: R17, one authority for each changing fact; R18, an
+  operation states what must hold before it, which kind of success it
+  returns, what a failure leaves and what cancelling does; R19, fail fast
+  on a broken invariant, with each fallback kept for a known defect listed.
+  R5's width counts what crosses an interface, not only its public items.
+  The review questions of R5, R7 and R10 ask about production lines apart
+  from tests and generated files, test expectations rewritten to fit,
+  moves left half done, and suspicious behaviour reported rather than
+  changed. `std6/coding.md` §10 and §11; `std6/repository.md` §2.1, §5;
+  `std6/patterns.md`, from the modularization skill of Chia Network's
+  chia-gaming repository.
+- The std6 script files a check under R1 to R19, with R17 to R19 asked in
+  review and no check required for them (`std6/architecture-script.md`).
+- The architecture script becomes std6's (`# tehas-standard std6`): it
+  knows the line `std6` and its stamps and files a check under R1 to R19.
+  std6 adds no mechanical check, so a repository at std6 is checked as one
+  at std5; std7 is refused by name. The std6 texts no longer call
+  themselves a draft, ahead of the line's first stamp.
 
 ## std5.11
 
