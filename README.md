@@ -77,8 +77,10 @@ follower meets A9 to A11 before their build gates in
 [proposals/std5-confinement.md](proposals/std5-confinement.md) hold is
 open.
 
-The std6 line is a draft, not stamped, and no repository follows it. It is
-std5 with two subjects changed: how a view gets onto a page
+The std6 line is stamped. Its first stamp, std6.0, is `2027-01-01`, where
+the head `std6` sits. It is not verified: no release of a reference
+declares std6 yet. tehas-app/tehas-industry's 2.6, 2.7 and 2.8 follow it
+(the owner, 2027-01-01). It is std5 with two subjects changed: how a view gets onto a page
 ([std6/views.md](std6/views.md)), and who owns what a program holds while
 it runs (R17 to R19, and R5's width). [std6/coding.md](std6/coding.md) §10
 lists every std5 rule that changes.
@@ -139,7 +141,7 @@ std5/               tehas-standard std5, the current line: std4 plus the
                     confinement rules A9 to A11 and the front-end changes
                     to R11 to R13, its check libraries (std5/checks/), jigs
                     (std5/jigs/) and codemods (std5/codemods/)
-std6/               a draft of the next line: std5 plus the view standard
+std6/               the latest line: std5 plus the view standard
                     (std6/views.md) and the HTML list's reasons
 proposals/          drafts for a later line; a proposal changes no rule
 changelog.d/        one file for each change's changelog entry, until the
