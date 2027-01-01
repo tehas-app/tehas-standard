@@ -23,9 +23,10 @@ tehas-standard and a minor or a major, by the size of the step. Repositories tak
 
 ## What std6 changes
 
-std6 adds three mechanical checks, required where they apply as v3's are
-(at any `max`, with a `why` above 0): `kit-dom-outside-render` (R11) where
-the repository has pages or views, and `model-imports` and
+std6 adds no mechanical check. It keeps the three that std5 added, required
+where they apply as v3's are (at any `max`, with a `why` above 0):
+`kit-dom-outside-render` (R11) where the repository has pages or views, and
+`model-imports` and
 `model-property-test` (R13) where it has pages, views or a plugin's core
 ([coding.md](coding.md) R11, R13). Its other rules are run by the release
 gate and the tagging tool (the proofs, the property tests at their
@@ -39,7 +40,7 @@ by `js-inward`, its `only` the models and pure modules
 pure module that no file matching its `only` (the test files) names
 beside an import of fast-check. The std6 script knows the line `std6` and its stamps as the v3
 script knows `v3`, holds a repository at `std6` to every check it holds
-one at `v3` to and these three, and refuses a later major by name.
+one at `std5` to, and refuses a later major by name.
 
 From std4 a major is named `stdN`, so a version of the standard is never
 read as a release of a product (`v2.2.0`). The majors before it keep
