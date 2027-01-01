@@ -94,12 +94,11 @@ with `version = "std6"`, or freezes there with `stamp`.
 
 ## std5.13
 
-- Test time is seen: the gate prints the slowest tests, and a test over 30
-  seconds on the CI runner says why. A test waits for an event or a fake
-  clock, not a sleep. A test that changes what the whole process shares
-  runs in a process of its own or under a lock every reader takes
-  (repository.md §8, two review questions in §5). std6 takes the same
-  text.
+- Test time is seen: the gate prints the tests over 30 seconds, and such a
+  test says why. A test waits for an event or a fake clock, not a sleep.
+  A test that changes what the whole process shares keeps other tests
+  from seeing it and puts it back when it ends (repository.md §8, two
+  review questions in §5). std6 takes the same text.
 
 ## std5.12
 
