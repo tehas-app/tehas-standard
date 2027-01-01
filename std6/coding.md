@@ -22,7 +22,7 @@ the confinement rules A9 to A11 of the architecture standard.
 
 std6 is std5 with two subjects changed: how a view gets onto a page, and
 who owns what a program holds while it runs (R17 to R19, and R5 measured
-by what crosses an interface) (§10 below). It is a draft, and no repository follows it yet. It names:
+by what crosses an interface) (§10 below). It names:
 
 | With coding standard std6 | Valid version |
 | --- | --- |
