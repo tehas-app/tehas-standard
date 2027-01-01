@@ -40,6 +40,17 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
   four tools hold the living set as one constant each: `v2` from
   `v2.1`, and every major from `v3`.
 
+## std6.1
+
+- std6 takes std5.12's text: the CI run on a pull request is its gate. An
+  agent working by hand opens the pull request with its targeted runs
+  quoted and does not run the changed-only check or the whole gate itself
+  first (repository.md §8, the review question in §5).
+- `std6/architecture-script.md` said that std6 adds three mechanical checks.
+  It adds none: they are the three std5 added, and std6 keeps them. The
+  script does not change. Its tests now cover a check under R18, a minor of
+  std6, and a repository that goes from std6 back to std5.
+
 ## std6.0
 
 Stamped as `2027-01-01` at 933af73, not verified: no released reference
