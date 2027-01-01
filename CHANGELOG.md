@@ -78,6 +78,14 @@ with `version = "std6"`, or freezes there with `stamp`.
   at std5; std7 is refused by name. The std6 texts no longer call
   themselves a draft, ahead of the line's first stamp.
 
+## std5.12
+
+- The CI run on a pull request is its gate: an agent opens the pull
+  request with its targeted runs quoted and does not run the changed-only
+  check or the whole gate itself first. It runs the changed-only check
+  only where no CI runs the gate (repository.md §8, the review question in
+  §5). std6's draft takes the same text.
+
 ## std5.11
 
 - Tests while working are targeted: an agent runs only the tests of what it
