@@ -413,6 +413,8 @@ answers what is mechanical; a review never re-checks it by hand.
 | R10 | Does the change keep behaviour where it says it does, and is it small enough to review alone? |
 | §8 fixes | Does a fix leave its cause or the module it was fixed in unnamed, or come without a test that fails without it? Does the same defect stay in code built the same way, neither fixed nor filed? |
 | §8 tests | Does the pull request lack its quoted targeted runs, or a green CI run (where no CI runs, a quoted changed-only run), or show the whole gate run after each edit? |
+| §8 test time | Does a new test take more than 30 seconds without saying why, or wait with a sleep where it could wait on the event? |
+| §8 shared state | Does a test change the environment, the working directory or a global switch while other tests may run in the same process? |
 | R11 | Does a page or view now draw without the kit, or load a library that is not verified? |
 | R12 | Does new code skip the checker, or add an escape hatch? |
 | R13 | Does a model or a plugin's core now read the DOM, clock, network or the host API? Does a new or changed model or pure driver module go without its property test? |
@@ -669,6 +671,24 @@ above all, is asked in review (§5).
   until it does, the check is the tests of the packages the change
   touched. *Checked:* in review (§5): the pull request quotes its targeted
   runs and its CI run is green, with no whole-gate run repeated per edit.
+- Test time is seen. The gate prints its slowest tests, as nextest's
+  slow-test lines, `pytest --durations` or a JavaScript runner's
+  slow-test threshold show them. A test that takes more than 30 seconds
+  on the CI runner SHOULD say in a comment why it needs that time, and a
+  pull request that adds one names it. *Checked:* in review (§5), from
+  the gate's output.
+- A test waits for an event, not for the clock. It SHOULD NOT sleep to
+  let something happen: it waits on the event itself, a channel, a file
+  or a socket, with a time limit, or it drives a fake clock. A sleep that
+  stays says in a comment what it waits for and why no event shows it.
+  *Checked:* in review (§5).
+- A test that changes what the whole process shares (environment
+  variables, the working directory, a global switch, a signal handler)
+  MUST run in a process of its own, or hold a lock that every test reading
+  that state takes, so no other test runs while the state is changed. A
+  runner that gives each test its own process, as nextest does, meets
+  this; a runner that shares one process, as `cargo test`, pytest and
+  Jest can, needs the test kept apart. *Checked:* in review (§5).
 - A gate file (the release workflow, signer lists, the vetting pipeline)
   changes only in a pull request of its own, with the owner's yes.
 - A release workflow whose output a host trusts (an engine, a signed list,
