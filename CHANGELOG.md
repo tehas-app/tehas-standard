@@ -42,6 +42,9 @@ Tagged 2026-11-30 at 9d0d86f. A repository that follows it links
 
 ## std6.1
 
+Stamped as `2027-01-01.2` at 6b8cb0d, not verified: no released reference
+declares std6 yet. The head `std6` sits there.
+
 - std6 takes std5.12's text: the CI run on a pull request is its gate. An
   agent working by hand opens the pull request with its targeted runs
   quoted and does not run the changed-only check or the whole gate itself
