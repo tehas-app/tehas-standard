@@ -30,7 +30,8 @@ the repository has pages or views, and `model-imports` and
 ([coding.md](coding.md) R11, R13). Its other rules are run by the release
 gate and the tagging tool (the proofs, the property tests at their
 larger number) and asked in review. A check may be filed under R1 to
-R16. Two of the three are counted by the script's standard counters,
+R19. R17 to R19 ([coding.md](coding.md) §11) have no mechanical check:
+they are asked in review, and no check is required for them. Two of the three are counted by the script's standard counters,
 named with `standard`, as `rust-inward` and the others are: `model-imports`
 by `js-inward`, its `only` the models and pure modules
 (`**/*.model.js`, `**/*.pure.js`, `**/*.pure.ts`), and
