@@ -92,6 +92,14 @@ with `version = "std6"`, or freezes there with `stamp`.
   at std5; std7 is refused by name. The std6 texts no longer call
   themselves a draft, ahead of the line's first stamp.
 
+## std5.13
+
+- Test time is seen: the gate prints the tests over 30 seconds, and such a
+  test says why. A test waits for an event or a fake clock, not a sleep.
+  A test that changes what the whole process shares keeps other tests
+  from seeing it and puts it back when it ends (repository.md §8, two
+  review questions in §5). std6 takes the same text.
+
 ## std5.12
 
 - The CI run on a pull request is its gate: an agent working by hand

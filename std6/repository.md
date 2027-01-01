@@ -413,6 +413,8 @@ answers what is mechanical; a review never re-checks it by hand.
 | R10 | Does the change keep behaviour where it says it does, and is it small enough to review alone? Did a move leave the state, checks, retries or lifetime it needs behind, so either side still tells the other how to do its half, or does a caller pass an old object through the new interface to reach inside it? Does glue kept for a move lack the change that removes it? Did the change alter behaviour it only found suspicious, instead of keeping it and reporting the finding with its evidence to whoever decides? |
 | §8 fixes | Does a fix leave its cause or the module it was fixed in unnamed, or come without a test that fails without it? Does the same defect stay in code built the same way, neither fixed nor filed? |
 | §8 tests | Does the pull request lack its quoted targeted runs, or a green CI run (where no CI runs, a quoted changed-only run), or show the whole gate run after each edit? |
+| §8 test time | Does the gate hide tests over 30 seconds? Does a new test take longer without saying why, or without the pull request naming it? Does it sleep where it could wait on the event? |
+| §8 shared state | Does a test change the environment, the working directory, a global switch or a signal handler where another test can see it, at the same time or after it ends? |
 | R11 | Does a page or view now draw without the kit, or load a library that is not verified? |
 | R12 | Does new code skip the checker, or add an escape hatch? |
 | R13 | Does a model or a plugin's core now read the DOM, clock, network or the host API? Does a new or changed model or pure driver module go without its property test? |
@@ -673,6 +675,31 @@ above all, is asked in review (§5).
   until it does, the check is the tests of the packages the change
   touched. *Checked:* in review (§5): the pull request quotes its targeted
   runs and its CI run is green, with no whole-gate run repeated per edit.
+- Test time is seen. The gate MUST print the tests that took longer than
+  30 seconds: nextest with `slow-timeout = "30s"`, pytest with
+  `--durations=0 --durations-min=30`, Vitest with `slowTestThreshold`
+  set to 30000 milliseconds. Jest reports slow test files, not tests, so
+  a Jest gate lists its slowest files instead. A test that takes more
+  than 30 seconds on the CI runner SHOULD say in a comment why it needs
+  that time, and a pull request that adds one names it. *Checked:* in
+  review (§5), from the gate's output.
+- A test waits for an event, not for the clock. It SHOULD NOT sleep to
+  let something happen: it waits on the event itself, a channel or a
+  socket, with a time limit, or it drives a fake clock. A short poll with
+  a deadline, for a file or a state that has no event, counts as waiting
+  on the event. A sleep that stays says in a comment what it waits for
+  and why no event shows it. *Checked:* in review (§5).
+- A test that changes what the whole process shares (environment
+  variables, the working directory, a global switch, a signal handler)
+  MUST keep any other test from seeing the change. It runs in a process
+  of its own, or under a lock that every test reading that state takes,
+  or under a runner that runs no other test in that process at the same
+  time, as pytest without workers and Jest within one file do. In every
+  case it puts the state back before it ends, as pytest's `monkeypatch`
+  or a Jest `afterEach` does. Under `cargo test`, which runs tests in
+  threads of one process, it needs a process of its own (nextest gives
+  one): a lock does not guard the C library's readers of the environment.
+  *Checked:* in review (§5).
 - A gate file (the release workflow, signer lists, the vetting pipeline)
   changes only in a pull request of its own, with the owner's yes.
 - A release workflow whose output a host trusts (an engine, a signed list,
